@@ -13,10 +13,16 @@ android {
         targetSdk 35
         versionCode 2
         versionName '1.0.1'
-        ndk { abiFilters.addAll(project.hasProperty('arm64Only') ? ['arm64-v8a'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64']) }
+
     }
     buildTypes {
-        debug { applicationIdSuffix '.debug' }
+        debug {
+            applicationIdSuffix '.debug'
+            ndk { abiFilters.addAll(project.hasProperty('emulatorOnly') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64']) }
+        }
+        release {
+            ndk { abiFilters.addAll(project.hasProperty('arm64Only') ? ['arm64-v8a'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64']) }
+        }
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions {

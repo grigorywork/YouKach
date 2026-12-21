@@ -6,7 +6,7 @@
       "audio"
     ],
     "bytes": 62410,
-    "seconds": 1.65
+    "seconds": 1.25
   },
   {
     "case": "silent",
@@ -14,16 +14,16 @@
       "video"
     ],
     "bytes": 43551,
-    "seconds": 1.092
+    "seconds": 0.988
   },
   {
     "case": "missing",
     "rejected": true,
-    "seconds": 1.125
+    "seconds": 0.958
   },
   {
     "case": "truncated",
     "rejected": true,
-    "seconds": 1.162
+    "seconds": 1.029
   }
 ]

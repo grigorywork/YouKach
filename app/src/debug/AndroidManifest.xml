@@ -1,3 +1,3 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <instrumentation android:name=".EngineProbe" android:targetPackage="${applicationId}"/>
+    <instrumentation android:name="ru.youkach.app.EngineProbe" android:targetPackage="${applicationId}"/>
 </manifest>

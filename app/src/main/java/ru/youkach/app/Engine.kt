@@ -2,6 +2,7 @@ package ru.youkach.app
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.core.content.edit
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -40,7 +41,7 @@ object Engine {
                 temp.outputStream().use { out -> check(input.copyTo(out) == EXPECTED_BYTES) }
             }
             check(temp.renameTo(binary))
-            prefs.edit().putString("version", VERSION).apply()
+            prefs.edit { putString("version", VERSION) }
         } finally {
             temp.delete()
         }
