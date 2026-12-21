@@ -48,9 +48,9 @@ internal object DownloadRequests {
             .addOption("--extractor-retries", 1)
     }
 
-    fun list(url: String): YoutubeDLRequest {
+    fun list(url: String, metadata: File? = null): YoutubeDLRequest {
         require(Links.collection(url))
-        return request(url)
+        return request(url, metadata)
             .addOption("--flat-playlist")
             .addOption("--lazy-playlist")
             .addOption("--skip-download")

@@ -11,6 +11,8 @@ out="verification/audit-1.0.1/$stage"
 mkdir -p "$out"
 probe="EngineProbe"
 if [[ "$stage" == stage5 || "${2:-}" == queue ]]; then probe="QueueProbe"; fi
+if [[ "${2:-}" == catalog ]]; then probe="CatalogProbe"; fi
+if [[ "${2:-}" == history ]]; then probe="HistoryProbe"; fi
 instrument="ru.youkach.app.debug/ru.youkach.app.$probe"
 log="$out/$probe.log"
 adb shell pm list instrumentation | grep -F "$instrument" > /dev/null

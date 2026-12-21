@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: check=FAILED IllegalStateException
+INSTRUMENTATION_RESULT: end_ms=44304
+INSTRUMENTATION_RESULT: line=ru.youkach.app.CatalogProbe$exercise$2.invokeSuspend(CatalogProbe.kt:70)
+INSTRUMENTATION_RESULT: preview_count=0
+INSTRUMENTATION_RESULT: preview_ms=44301
+INSTRUMENTATION_RESULT: problem=В списке нет доступных видео.
+INSTRUMENTATION_RESULT: rows=0
+INSTRUMENTATION_RESULT: unique=0
+INSTRUMENTATION_CODE: 1
