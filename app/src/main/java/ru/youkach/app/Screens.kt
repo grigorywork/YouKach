@@ -23,6 +23,10 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
@@ -69,14 +73,16 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
 }
 
 @Composable
-fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
+internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layout:LayoutPolicy){
     val ctx=LocalContext.current
     val keyboard=LocalSoftwareKeyboardController.current
+    val keyboardHidden = WindowInsets.ime.getBottom(LocalDensity.current) == 0
     val video=m.video
     val catalog=m.catalog
     val listing=catalog?.state?.collectAsStateWithLifecycle()?.value
     val modes=listOf("Видео","Плейлист","Канал")
-    val hints=listOf("YouTube или Instagram","Ссылка на плейлист","Ссылка на канал")
+    val hints = if (layout.stackedSettings) listOf("Ссылка", "Плейлист", "Канал")
+        else listOf("YouTube или Instagram", "Ссылка на плейлист", "Ссылка на канал")
     val values=listing?.videos.orEmpty()
     val count=if(m.all) values.size-m.exceptions.size else m.exceptions.size
     val selected=m.option
@@ -90,9 +96,11 @@ fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
     }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=6.dp)){
-            if(m.input.isBlank() && m.problem==null) item {
+            if (m.input.isBlank() && m.problem == null && keyboardHidden) item {
                 Column(Modifier.fillMaxWidth().padding(top=14.dp,bottom=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.size(198.dp,110.dp)) {
+                    if (layout.compactIntro) {
+                        Icon(painterResource(R.drawable.ic_download), null, Modifier.size(36.dp), tint = colors.primary)
+                    } else Box(Modifier.size(198.dp,110.dp)) {
                         Box(Modifier.align(Alignment.CenterStart).padding(start=12.dp).rotate(-12f).size(116.dp,74.dp)
                             .background(Brush.linearGradient(listOf(Color(0xffa454f0),Color(0xff665ade),Color(0xff399de5))),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
                             Icon(Icons.Default.PlayArrow,null,Modifier.size(54.dp),tint=Color.White)
@@ -101,19 +109,23 @@ fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
                             Icon(painterResource(R.drawable.ic_download),null,Modifier.padding(13.dp),tint=colors.primary)
                         }
                     }
-                    Text("Видео в телефоне",fontSize=24.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.6).sp)
+                    Text("Видео в телефоне", fontSize = if (layout.compactIntro) 20.sp else 24.sp,
+                        fontWeight=FontWeight.Bold, letterSpacing=(-.6).sp, textAlign=TextAlign.Center)
                     Note("YouTube и Instagram")
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth()) {
+                val tabs = if (layout.scrollTabs) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+                Row(Modifier.fillMaxWidth().then(tabs)) {
                     modes.forEachIndexed { index,name->
                         val active=m.mode==index
-                        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                        val tab = if (layout.scrollTabs) Modifier.widthIn(min = 100.dp).width(IntrinsicSize.Max) else Modifier.weight(1f)
+                        Column(tab, horizontalAlignment=Alignment.CenterHorizontally) {
                             TextButton(onClick={
                                 if(index==1 && playlist!=null)analyze(playlist)
                                 else if(!active){m.edit("");m.mode=index}
-                            },contentPadding=PaddingValues(horizontal=4.dp),modifier=Modifier.fillMaxWidth()) {
+                            },contentPadding=PaddingValues(horizontal=4.dp),modifier=Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .semantics { role = Role.Tab; this.selected = active }) {
                                 Text(name,fontSize=14.sp,color=if(active)colors.primary else colors.onSurfaceVariant)
                             }
                             HorizontalDivider(thickness=2.dp,color=if(active)colors.primary else Color.Transparent)
@@ -123,7 +135,7 @@ fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
             }
             item {
                 OutlinedTextField(m.input,m::edit,singleLine=true,modifier=Modifier.fillMaxWidth(),
-                    placeholder={Text(hints[m.mode],fontSize=14.sp)},shape=MaterialTheme.shapes.medium,
+                    placeholder={Text(hints[m.mode],fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},shape=MaterialTheme.shapes.medium,
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,imeAction=ImeAction.Go),
                     keyboardActions=KeyboardActions(onGo={analyze(m.input)}),
                     leadingIcon={Icon(painterResource(R.drawable.ic_link),null,Modifier.size(20.dp))},
@@ -181,7 +193,7 @@ fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
                     listing.problem?.let {Text(it,color=colors.error)}
                 }
                 items(values,key={it.url}) { entry->
-                    Surface(onClick={m.choose(entry.url)},shape=MaterialTheme.shapes.small,border=BorderStroke(1.dp,colors.outlineVariant),color=if(m.marked(entry.url))colors.primaryContainer else colors.surface){
+                    Surface(onClick={m.choose(entry.url)},modifier=Modifier.semantics { this.selected = m.marked(entry.url) },shape=MaterialTheme.shapes.small,border=BorderStroke(1.dp,colors.outlineVariant),color=if(m.marked(entry.url))colors.primaryContainer else colors.surface){
                         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){
                                 Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium,fontSize=14.sp)

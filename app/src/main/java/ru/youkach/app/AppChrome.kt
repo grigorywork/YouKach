@@ -1,0 +1,176 @@
+package ru.youkach.app
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun Style(m:ScreenModel,content:@Composable ()->Unit){
+    val dark=when(m.theme){1->false;2->true;else->isSystemInDarkTheme()}
+    fun shade(a:Long,b:Long)=Color(if(dark)b else a)
+    val ink=shade(0xff202235,0xfff0f1f8)
+    val muted=shade(0xff62667d,0xffb2b6ca)
+    val edge=shade(0xffdde0ea,0xff42465c)
+    val paper=shade(0xfff5f6fa,0xff171923)
+    val white=shade(0xffffffff,0xff222533)
+    val accent=listOf(shade(0xff006782,0xff57ddfc),shade(0xff5542a4,0xffcebbff),shade(0xff16664e,0xff77e4c4))[m.accent]
+    val colors=(if(dark) darkColorScheme() else lightColorScheme()).copy(primary=accent,onPrimary=shade(0xffffffff,0xff071d2b),
+        primaryContainer=lerp(white,accent,.12f),onPrimaryContainer=accent,surface=white,background=paper,
+        onBackground=ink,onSurface=ink,onSurfaceVariant=muted,outlineVariant=edge,outline=muted,
+        surfaceContainer=white,surfaceContainerHigh=white,surfaceContainerLow=white)
+    val shape=RoundedCornerShape(if(m.glass)22.dp else 11.dp)
+    MaterialTheme(colorScheme=colors,shapes=Shapes(medium=shape,small=RoundedCornerShape(8.dp))) {
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground,content=content)
+    }
+}
+
+@Composable
+internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (Transfer?) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val jobs by m.queue.items.collectAsStateWithLifecycle()
+    val busy = jobs.count { it.active }
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val layout = layoutPolicy(
+        (window.width / density.density).toInt().coerceAtMost(650),
+        (window.height / density.density).toInt(), density.fontScale, busy > 0,
+        share || WindowInsets.ime.getBottom(density) > 0
+    )
+    val background = if (m.glass) Modifier.background(Brush.linearGradient(listOf(
+        lerp(colors.background, colors.primary, .18f), colors.background,
+        lerp(colors.background, Color(0xff9951ee), .15f)
+    ))) else Modifier.background(colors.background)
+    val insets = if (share) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
+    Box(Modifier.fillMaxSize().then(background).then(insets), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 650.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+            TopBar(m, share, close, busy, layout.iconNavigation)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    m.settings -> Settings(m, layout.stackedSettings)
+                    m.page == 1 -> Downloads(m, jobs, start)
+                    else -> Home(m, jobs, start, layout)
+                }
+            }
+            if (layout.showFooter) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Note("Загрузки / YouKach")
+                    Note("MSS9LN")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int, compact: Boolean) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (m.settings) {
+            IconButton(onClick = { m.settings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+        } else {
+            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(33.dp))
+        }
+        Text(if (m.settings) "Настройки" else "YouKach", Modifier.padding(start = 9.dp).weight(1f),
+            fontSize = 22.sp, letterSpacing = (-.7).sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
+        if (share) {
+            IconButton(onClick = close) { Icon(Icons.Default.Close, "Закрыть") }
+        } else if (!m.settings) {
+            val label = when {
+                m.page == 1 -> "К ссылке"
+                busy > 0 -> "Загрузки ($busy)"
+                else -> "Загрузки"
+            }
+            val navigate = { m.page = 1 - m.page }
+            if (compact) {
+                IconButton(onClick = navigate) {
+                    BadgedBox(badge = {
+                        if (busy > 0 && m.page == 0) Badge { Text(if (busy > 99) "99+" else busy.toString()) }
+                    }) {
+                        val icon = if (m.page == 1) R.drawable.ic_link else R.drawable.ic_download
+                        Icon(painterResource(icon), label, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            } else {
+                TextButton(onClick = navigate) { Text(label) }
+            }
+            IconButton(onClick = { m.settings = true }) { Icon(Icons.Default.Settings, "Настройки") }
+        }
+    }
+}
+
+@Composable fun Note(text:String,modifier:Modifier=Modifier)=Text(text,modifier,fontSize=12.sp,lineHeight=17.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable fun Panel(modifier:Modifier=Modifier,body:@Composable ColumnScope.()->Unit) {
+    val c=MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(),color=c.surface.copy(alpha=.93f),shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,c.outlineVariant)) {
+        Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=body)
+    }
+}
+@Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) {
+    Button(onClick=click,enabled=enabled,shape=MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {
+        Icon(painterResource(R.drawable.ic_download),null,Modifier.size(20.dp))
+        Spacer(Modifier.width(9.dp)); Text(label,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+    }
+}
+@Composable fun Picker(label:String,values:List<String>,pick:(Int)->Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick={expanded=true}) { Text(label);Icon(Icons.Default.ArrowDropDown,"Выбрать") }
+        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+            values.forEachIndexed { index,item -> DropdownMenuItem(text={Text(item)},onClick={pick(index);expanded=false}) }
+        }
+    }
+}
+val limits=listOf(0,2160,1080,720,480,360)
+val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
+@Composable fun Limit(m:ScreenModel) {
+    Picker(labels[limits.indexOf(m.limit)],labels){ m.limit=limits[it];m.rememberSettings() }
+}
+@Composable fun Line(name:String,body:@Composable ()->Unit) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text(name,Modifier.weight(1f),fontWeight=FontWeight.Medium,fontSize=14.sp)
+        body()
+    }
+}
+@Composable private fun SettingLine(name: String, stacked: Boolean, body: @Composable () -> Unit) {
+    if (stacked) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            body()
+        }
+    } else Line(name, body)
+}
+
+@Composable fun Settings(m:ScreenModel, stacked: Boolean){
+    val themes=listOf("Системная","Светлая","Тёмная")
+    val accents=listOf("Морской","Фиолетовый","Зелёный")
+    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(15.dp)){
+        Panel {
+            SettingLine("Тема", stacked){Picker(themes[m.theme],themes){m.theme=it;m.rememberSettings()}}
+            SettingLine("Акцент", stacked){Picker(accents[m.accent],accents){m.accent=it;m.rememberSettings()}}
+            Line("Матовое стекло"){Switch(checked=m.glass,onCheckedChange={m.glass=it;m.rememberSettings()})}
+        }
+        Panel {
+            SettingLine("Качество по умолчанию", stacked){Limit(m)}
+            Note("Для подборок используется доступное качество в пределах выбранного разрешения.")
+            HorizontalDivider()
+            Text("Загрузки / YouKach",fontWeight=FontWeight.Medium)
+            Note("Файлы останутся на устройстве после очистки истории.")
+        }
+        Note("YouKach ${BuildConfig.VERSION_NAME} · MSS9LN\nyt-dlp ${Engine.VERSION} · FFmpeg · youtubedl-android 0.18.1")
+        Note("Сохраняйте только видео, на скачивание которых у вас есть разрешение.")
+    }
+}
