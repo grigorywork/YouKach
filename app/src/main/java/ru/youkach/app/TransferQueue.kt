@@ -1,0 +1,132 @@
+package ru.youkach.app
+
+import android.app.Application
+import android.content.Intent
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+
+enum class Submission { ADDED, DUPLICATE, FAILED }
+
+open class YouKach : Application() {
+    internal open suspend fun download(t: Transfer, directory: File, report: (Int) -> Unit): File =
+        Engine.download(this, t, directory, report)
+
+    val queue by lazy { TransferQueue(this) }
+}
+
+class TransferQueue(private val app: Application) {
+    private val db=TransferDatabase(app)
+    private val storage=CoroutineScope(SupervisorJob()+Dispatchers.IO.limitedParallelism(1))
+    private val state=MutableStateFlow<List<Transfer>>(emptyList())
+    val items = state.asStateFlow()
+    internal var cancelDownload: ((String) -> Unit)? = null
+    private val feeds=mutableSetOf<Catalog>()
+    val scanning=MutableStateFlow(0)
+    val warning=MutableStateFlow<String?>(null)
+    val wake=kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    init {
+        storage.launch {
+            val past=runCatching { db.load() }.onFailure {
+                warning.value = "Не удалось прочитать историю загрузок."
+            }.getOrDefault(emptyList())
+            withContext(Dispatchers.Main) { state.value=state.value + past }
+        }
+    }
+    private fun persist(list:List<Transfer>,delete:Boolean=false) {
+        if (list.isEmpty()) return
+        storage.launch {
+            try { db.write(list,delete) }
+            catch(_:Exception){ warning.value="Не удалось сохранить историю загрузок." }
+        }
+    }
+    fun change(t:Transfer,persist:Boolean=true) {
+        val list=state.value
+        val ix=list.indexOfFirst { it.id==t.id }
+        if(ix<0) return
+        state.value=list.toMutableList().apply { set(ix,t) }
+        if(persist) persist(listOf(t))
+    }
+    fun clear() {
+        persist(state.value.filterNot { it.active },true)
+        state.value=state.value.filter { it.active }
+        warning.value=null
+    }
+    private fun add(tasks:List<Transfer>):List<Transfer> {
+        val added=queueAdditions(state.value,tasks)
+        if(added.isNotEmpty()){
+            val ids=added.mapTo(hashSetOf()){it.id}
+            state.value=added.asReversed()+state.value.filterNot { it.id in ids }
+            persist(added)
+            wake.trySend(Unit)
+        }
+        return added
+    }
+    fun start(tasks: List<Transfer>, feed:Catalog?=null,limit:Int=0):Submission {
+        val added=add(tasks)
+        if (added.isEmpty() && feed == null) return Submission.DUPLICATE
+        if(feed!=null && feed.state.value.loading){
+            feeds.add(feed)
+            scanning.value=feeds.size
+            feed.follow({ more -> add(more.map { it.task(limit) }) }) { message ->
+                if(message!=null) warning.value=message
+                feeds.remove(feed)
+                scanning.value=feeds.size
+                wake.trySend(Unit)
+            }
+        }
+        try {
+            app.startForegroundService(Intent(app,TransferService::class.java))
+        } catch (_:Exception) {
+            feed?.stop()
+            feeds.remove(feed)
+            scanning.value=feeds.size
+            val ids = added.mapTo(hashSetOf()) { it.id }
+            val message = "Не удалось начать загрузку. Откройте приложение и повторите."
+            updateBatch({ it.id in ids && it.stage == Stage.WAIT }) {
+                it.copy(stage = Stage.FAILED, error = message)
+            }
+            warning.value = message
+            return Submission.FAILED
+        }
+        return Submission.ADDED
+    }
+
+    fun stopFeeds() {
+        feeds.forEach { it.stop() }
+        feeds.clear()
+        scanning.value=0
+        wake.trySend(Unit)
+    }
+    private fun updateBatch(match: (Transfer) -> Boolean, update: (Transfer) -> Transfer) {
+        val changed = mutableListOf<Transfer>()
+        val next = state.value.map { if (match(it)) update(it).also(changed::add) else it }
+        if (changed.isNotEmpty()) {
+            state.value = next
+            persist(changed)
+        }
+    }
+
+    fun interrupt() {
+        stopFeeds()
+        updateBatch({ it.stage == Stage.WAIT || it.stage == Stage.FETCHING }) {
+            it.copy(stage = Stage.FAILED, error = "Android остановил фоновую загрузку. Повторите позже.")
+        }
+    }
+
+    fun stopAll() {
+        stopFeeds()
+        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.CANCELED) }
+        state.value.filter { it.stage == Stage.FETCHING }.forEach { cancelDownload?.invoke(it.id) }
+        wake.trySend(Unit)
+    }
+    fun cancel(t: Transfer) {
+        val current=state.value.find { it.id==t.id } ?: return
+        when (current.stage) {
+            Stage.WAIT -> change(current.copy(stage=Stage.CANCELED))
+            Stage.FETCHING -> cancelDownload?.invoke(current.id)
+            else -> Unit
+        }
+    }
+}

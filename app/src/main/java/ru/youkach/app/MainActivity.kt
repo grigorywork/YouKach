@@ -122,8 +122,10 @@ open class MainActivity: ComponentActivity() {
                 }
                 val start: (Transfer?)->Unit = { retry ->
                     permit {
-                        if (retry!=null) model.queue.start(listOf(retry.copy(stage=Stage.WAIT,error="",progress=-1)))
-                        else submit()
+                        if (retry != null) {
+                            val task = retry.copy(stage = Stage.WAIT, error = "", progress = -1)
+                            reportSubmission(model.queue.start(listOf(task)))
+                        } else submit()
                     }
                 }
                 if(share){
@@ -144,10 +146,19 @@ open class MainActivity: ComponentActivity() {
         else catalog?.state?.value?.videos.orEmpty().filter { model.marked(it.url) }.map { it.task(model.limit) }
         val follow=catalog?.takeIf { model.all && model.exceptions.isEmpty() && it.state.value.loading }
         if(allTasks.isEmpty())return
-        if(!model.queue.start(allTasks,follow,model.limit))toast("Уже в очереди")
+        if (!reportSubmission(model.queue.start(allTasks, follow, model.limit))) return
         model.edit("")
         if(share) { toast("Добавлено в загрузки");finish() } else model.page=1
     }
+    private fun reportSubmission(result: Submission): Boolean {
+        when (result) {
+            Submission.DUPLICATE -> toast("Уже в очереди")
+            Submission.FAILED -> toast("Не удалось начать загрузку. Повторите позже.")
+            Submission.ADDED -> return true
+        }
+        return false
+    }
+
     private fun route(intent:Intent) {
         if(share && intent.action==Intent.ACTION_SEND) {
             model.open(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())

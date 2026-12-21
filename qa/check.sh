@@ -18,3 +18,6 @@ fi
 if [[ "$stage" == stage3 || "$stage" == stage6 ]]; then
     python3 qa/quality.py > "verification/audit-1.0.1/$stage/quality.json"
 fi
+if [[ "$stage" == stage5 || "$stage" == stage6 ]]; then
+    python3 qa/catalog.py > "verification/audit-1.0.1/$stage/catalog.json"
+fi

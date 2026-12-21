@@ -9,8 +9,11 @@ case "$stage" in
 esac
 out="verification/audit-1.0.1/$stage"
 mkdir -p "$out"
-instrument="ru.youkach.app.debug/ru.youkach.app.EngineProbe"
+probe="EngineProbe"
+if [[ "$stage" == stage5 || "${2:-}" == queue ]]; then probe="QueueProbe"; fi
+instrument="ru.youkach.app.debug/ru.youkach.app.$probe"
+log="$out/$probe.log"
 adb shell pm list instrumentation | grep -F "$instrument" > /dev/null
-adb shell am instrument -w "$instrument" | tee "$out/probe.log"
-grep -q '^INSTRUMENTATION_RESULT: check=PASS' "$out/probe.log"
-grep -q '^INSTRUMENTATION_CODE: -1' "$out/probe.log"
+adb shell am instrument -w "$instrument" | tee "$log"
+grep -q '^INSTRUMENTATION_RESULT: check=PASS' "$log"
+grep -q '^INSTRUMENTATION_CODE: -1' "$log"

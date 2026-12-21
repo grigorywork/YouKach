@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import org.json.JSONObject
 
 class TransferDatabase(c: Context) : SQLiteOpenHelper(c,"history.db",null,1) {
@@ -20,8 +21,7 @@ class TransferDatabase(c: Context) : SQLiteOpenHelper(c,"history.db",null,1) {
     }
     fun write(tasks: List<Transfer>, delete:Boolean=false) {
         val db=writableDatabase
-        db.beginTransaction()
-        try {
+        db.transaction {
             for(t in tasks) {
                 val where=arrayOf(t.id)
                 if(delete) db.delete("task","id=?",where)
@@ -30,7 +30,6 @@ class TransferDatabase(c: Context) : SQLiteOpenHelper(c,"history.db",null,1) {
                     if(db.update("task",values,"id=?",where)==0) db.insertOrThrow("task",null,values)
                 }
             }
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        }
     }
 }

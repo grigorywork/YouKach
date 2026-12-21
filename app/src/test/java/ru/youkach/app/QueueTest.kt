@@ -27,4 +27,31 @@ class QueueTest {
             assertEquals(if(task.active)Stage.FAILED else s,restored.stage)
         }
     }
+
+    @Test fun collectionSkipsAnAlreadyRunningSingleDownload() {
+        val single = t(8,Stage.FETCHING).copy(selector="137+140")
+        val sameUrl = t(8).copy(id="extra")
+        assertTrue(queueAdditions(listOf(single),listOf(sameUrl)).isEmpty())
+        assertTrue(queueAdditions(listOf(sameUrl),listOf(single.copy(stage=Stage.WAIT))).isEmpty())
+        assertEquals(1,queueAdditions(emptyList(),listOf(single.copy(stage=Stage.WAIT), sameUrl)).size)
+    }
+    @Test fun workerIdsCannotCollide() {
+        val first=t(1)
+        val collision=t(2).copy(id=first.id)
+        assertTrue(queueAdditions(listOf(first),listOf(collision)).isEmpty())
+        assertEquals(listOf(first),queueAdditions(emptyList(),listOf(first,collision)))
+    }
+    @Test fun requestingTwoExplicitQualitiesIsAllowed() {
+        val first=t(1).copy(selector="22")
+        val another=t(1).copy(selector="18",id="new")
+        assertEquals(listOf(another),queueAdditions(listOf(first),listOf(another)))
+    }
+
+    @Test fun rapidRetryWaitsForPreviousAttemptCleanup() {
+        val retry=t(1)
+        val other=t(2)
+        assertEquals(other,nextPending(listOf(other,retry),setOf(retry.id)))
+        assertNull(nextPending(listOf(retry),setOf(retry.id)))
+        assertEquals(retry,nextPending(listOf(retry),emptySet()))
+    }
 }

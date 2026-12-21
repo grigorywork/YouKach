@@ -1,0 +1,136 @@
+package ru.youkach.app
+
+import android.app.Instrumentation
+import androidx.core.net.toUri
+import android.os.Bundle
+import android.provider.MediaStore
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+
+// Only this debug application can substitute the source. Service, database and storage are real.
+class TestApp : YouKach() {
+    var testFetch: (suspend (Transfer, File, (Int) -> Unit) -> File)? = null
+    override suspend fun download(t: Transfer, directory: File, report: (Int) -> Unit): File =
+        testFetch?.invoke(t,directory,report) ?: super.download(t,directory,report)
+}
+
+class QueueProbe : Instrumentation() {
+    private val result = Bundle()
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    override fun onStart() {
+        try {
+            runBlocking { withTimeout(300_000) { exercise(targetContext.applicationContext as TestApp) } }
+            result.putString("check","PASS")
+        } catch (e: Exception) {
+            result.putString("check","FAILED ${e.javaClass.simpleName}")
+            result.putString("line",e.stackTrace.firstOrNull { it.fileName=="QueueProbe.kt" }.toString())
+        }
+        finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    private suspend fun exercise(app: TestApp) {
+        val key = UUID.randomUUID().toString().take(6)
+        val tasks=(1..4).map { n ->
+            Transfer("https://www.youtube.com/watch?v=QAtk$key$n","YouKach-$key","auto",180,"mp4",0)
+        }
+        val ids=tasks.mapTo(hashSetOf()) { it.id }
+        val queue=app.queue
+        val release=CompletableDeferred<Unit>()
+        val started=CompletableDeferred<Unit>()
+        val retried=CompletableDeferred<Unit>()
+        val current=AtomicInteger(0)
+        val peak=AtomicInteger(0)
+        val attempts=AtomicInteger(0)
+        val bytes=app.assets.open("check.mp4").use { it.readBytes() }
+        // Add an empty ISO BMFF free atom so the two MP4 files remain valid and distinct.
+        val second = bytes + byteArrayOf(0,0,0,8,102,114,101,101)
+        fun expected(id: String) = if (id == tasks[2].id) second else bytes
+        val db=TransferDatabase(app)
+        app.testFetch={ t,dir,report ->
+            check(t.id in ids)
+            val active=current.incrementAndGet()
+            peak.updateAndGet { maxOf(it,active) }
+            try {
+                check(active<=2)
+                if (active == 2) started.complete(Unit)
+                report(15)
+                if (t.id==tasks[2].id) {
+                    if (attempts.incrementAndGet() == 1) throw IOException("network disconnected")
+                    retried.complete(Unit)
+                }
+                check(t.id!=tasks.last().id)
+                release.await()
+                withContext(Dispatchers.IO) { File(dir,"clip.mp4").apply { writeBytes(expected(t.id)) } }
+            } finally { current.decrementAndGet() }
+        }
+
+        try {
+            result.putString("phase","start")
+            withContext(Dispatchers.Main) {
+                check(queue.start(tasks)==Submission.ADDED)
+                check(queue.start(tasks)==Submission.DUPLICATE)
+            }
+            started.await()
+            result.putString("phase","cancel")
+            withContext(Dispatchers.Main) {
+                queue.cancel(tasks[3])
+                queue.cancel(tasks[0])
+            }
+            fun List<Transfer>.state(i: Int) = firstOrNull { it.id==tasks[i].id }?.stage
+            queue.items.first {
+                it.state(0)==Stage.CANCELED && it.state(3)==Stage.CANCELED && it.state(2)==Stage.FAILED
+            }
+            result.putString("phase","retry")
+            withContext(Dispatchers.Main) { check(queue.start(listOf(tasks[2])) == Submission.ADDED) }
+            retried.await()
+            release.complete(Unit)
+            result.putString("phase","publication")
+            val finished=queue.items.first { it.state(1)==Stage.FINISHED && it.state(2)==Stage.FINISHED }
+                .filter { it.id in ids && it.stage==Stage.FINISHED }
+            result.putInt("unique_uris", finished.map { it.uri }.distinct().size)
+            check(finished.size==2 && result.getInt("unique_uris")==2)
+            val names = mutableSetOf<String>()
+            for (record in finished) {
+                val fields=arrayOf(MediaStore.MediaColumns.DISPLAY_NAME)
+                app.contentResolver.query(record.uri.toUri(),fields,null,null,null)!!.use { cursor ->
+                    check(cursor.moveToFirst())
+                    val name=cursor.getString(0)
+                    check(name.startsWith("YouKach-$key") && name.endsWith(".mp4"))
+                    names.add(name)
+                }
+                val read=app.contentResolver.openInputStream(record.uri.toUri())!!.use { it.readBytes() }
+                check(expected(record.id).contentEquals(read))
+            }
+            result.putInt("unique_names", names.size)
+            check(names.size==2)
+            result.putString("phase","history")
+            while (true) {
+                val saved=db.load().filter { it.id in ids }
+                if (saved.state(0)==Stage.CANCELED && saved.state(3)==Stage.CANCELED &&
+                    saved.state(1)==Stage.FINISHED && saved.state(2)==Stage.FINISHED) break
+                delay(150)
+            }
+            check(peak.get()==2 && attempts.get()==2)
+            result.putInt("peak",peak.get())
+            result.putInt("retry_attempts",attempts.get())
+            result.putInt("canceled",2)
+            result.putInt("saved",finished.size)
+            result.putString("phase","done")
+        } finally {
+            app.testFetch=null
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) { tasks.forEach { queue.cancel(it) } }
+                release.complete(Unit)
+                queue.items.value.filter { it.id in ids && it.uri.isNotBlank() }.forEach {
+                    app.contentResolver.delete(it.uri.toUri(),null,null)
+                }
+                db.write(tasks,delete=true)
+                db.close()
+            }
+        }
+    }
+}

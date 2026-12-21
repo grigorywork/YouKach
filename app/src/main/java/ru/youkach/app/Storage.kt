@@ -16,6 +16,7 @@ import androidx.core.net.toUri
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.UUID
 
 private val mime = mapOf(
     "mp4" to "video/mp4", "webm" to "video/webm",
@@ -73,11 +74,15 @@ internal fun <T> writePending(
     }
 }
 
+private val publicationLock = Any()
+
 @RequiresApi(29)
 private fun saveToDownloads(c: Context, file: File, length: Long, name: String, type: String): Uri {
     val resolver = c.contentResolver
     val content = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        // Some Android 11 providers return the same pending row on simultaneous
+        // inserts with identical display names. Never open that row for a second writer.
+        put(MediaStore.MediaColumns.DISPLAY_NAME, "YouKach-${UUID.randomUUID()}.${file.extension}")
         put(MediaStore.MediaColumns.MIME_TYPE, type)
         put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/YouKach")
         put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -88,8 +93,12 @@ private fun saveToDownloads(c: Context, file: File, length: Long, name: String, 
         rollback = { resolver.delete(destination, null, null) }
     ) {
         content.clear()
+        content.put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         content.put(MediaStore.MediaColumns.IS_PENDING, 0)
-        check(resolver.update(destination, content, null, null) == 1)
+        // The large writes run concurrently. Only the final name assignment is serialized.
+        synchronized(publicationLock) {
+            check(resolver.update(destination, content, null, null) == 1)
+        }
         destination
     }
 }
