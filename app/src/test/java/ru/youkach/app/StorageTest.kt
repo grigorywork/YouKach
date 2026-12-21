@@ -40,4 +40,18 @@ class StorageTest {
         assertEquals("Они я",name)
         assertEquals(name,cleanName(name))
     }
+
+    @Test fun neverPublishesZeroByteVideo() {
+        val temp = folder.newFile("empty.part")
+        assertThrows(IllegalArgumentException::class.java) {
+            publishLegacy(temp,folder.root,"empty","mp4")
+        }
+        assertFalse(File(folder.root,"empty.mp4").exists())
+    }
+
+    @Test fun recognizesStorageErrorReportedByInnerStream() {
+        val disk = java.io.IOException("ENOSPC")
+        val problem = java.io.IOException("Failed to close descriptor", disk)
+        assertTrue(userError(problem).contains("места"))
+    }
 }

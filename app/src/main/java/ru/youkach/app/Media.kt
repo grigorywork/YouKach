@@ -74,7 +74,8 @@ fun cleanName(title: String): String {
 
 fun userError(ex: Exception): String {
     if (ex is UserProblem) return ex.message.orEmpty()
-    val msg = ex.message.orEmpty().lowercase()
+    val msg = generateSequence<Throwable>(ex) { it.cause }.take(6)
+        .joinToString(" ") { it.message.orEmpty() }.lowercase()
     return when {
         "no space" in msg || "enospc" in msg -> "Недостаточно места. Освободите память и повторите."
         "rate-limit" in msg || "429" in msg -> "Слишком много запросов. Попробуйте позже."

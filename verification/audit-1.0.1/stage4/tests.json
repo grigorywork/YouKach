@@ -1,0 +1,20 @@
+{
+  "utc": "2026-12-21T21:03:34+00:00",
+  "variant": "debug",
+  "tests": 51,
+  "skipped": 0,
+  "failures": 0,
+  "errors": 0,
+  "lintErrors": 0,
+  "lintWarnings": 6,
+  "suites": {
+    "DownloadRequestsTest": 7,
+    "LayoutPolicyTest": 4,
+    "LinkQualityTest": 6,
+    "ListTest": 5,
+    "MediaTest": 16,
+    "PendingFileTest": 3,
+    "QueueTest": 4,
+    "StorageTest": 6
+  }
+}
