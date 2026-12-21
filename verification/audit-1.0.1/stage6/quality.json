@@ -1,0 +1,26 @@
+[
+  {
+    "portrait": false,
+    "separateAudio": true,
+    "selected": "720+a",
+    "correct": true
+  },
+  {
+    "portrait": false,
+    "separateAudio": false,
+    "selected": "720",
+    "correct": true
+  },
+  {
+    "portrait": true,
+    "separateAudio": true,
+    "selected": "720+a",
+    "correct": true
+  },
+  {
+    "portrait": true,
+    "separateAudio": false,
+    "selected": "720",
+    "correct": true
+  }
+]

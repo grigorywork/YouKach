@@ -1,0 +1,26 @@
+{
+  "YouKach-1.0.1.apk": {
+    "bytes": 158701405,
+    "sha256": "3e967045f8dcf669480b91388fa7b882dc1cb374f1eaa89f3943261f9babccbf",
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "arch": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 2,
+    "debuggable": false
+  },
+  "YouKach-1.0.1-arm64.apk": {
+    "bytes": 62059336,
+    "sha256": "2590aa2c1d98a09a9bb054a1cfaf0d7118844bd88094bd8a4db61f3baf1bcc62",
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "arch": [
+      "arm64-v8a"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 2,
+    "debuggable": false
+  }
+}

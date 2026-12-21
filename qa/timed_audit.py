@@ -22,7 +22,8 @@ def emit(log, **event):
         print(record, flush=True)
 
 def monitor(stage, check, period=60):
-    directory = OUT / f'stage{stage}'
+    assert stage in ('audit','optimization')
+    directory = OUT / stage
     directory.mkdir(exist_ok=True, parents=True)
     with (directory / 'endurance.jsonl').open('a+', encoding='utf-8') as log:
         fcntl.flock(log, fcntl.LOCK_EX | fcntl.LOCK_NB)
