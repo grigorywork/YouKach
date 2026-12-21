@@ -1,0 +1,16 @@
+{
+  "utc": "2026-12-21T20:35:14.096039+00:00",
+  "client": "Linux, yt-dlp, metadata only",
+  "youtube": {
+    "seconds": 2.07,
+    "result": "error",
+    "reason": "403"
+  },
+  "instagram": {
+    "seconds": 3.29,
+    "result": "metadata",
+    "formats": 9,
+    "width": 720,
+    "height": 1280
+  }
+}

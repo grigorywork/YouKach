@@ -7,3 +7,16 @@ build/
 *.jks
 *.apk
 *.aab
+*.p12
+*.key
+*.idsig
+*.env
+.env*
+__pycache__/
+*.pyc
+verification/**/TEST-*.xml
+verification/**/lint-results-*
+verification/**/baseline/
+verification/stage*/SHA256SUMS
+verification/stage*/*.certificate.txt
+verification/stage*/debug.sha256

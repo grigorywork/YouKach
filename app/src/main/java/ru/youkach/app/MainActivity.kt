@@ -261,7 +261,7 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             Text("Загрузки / YouKach",fontWeight=FontWeight.Medium)
             Note("Файлы останутся на устройстве после очистки истории.")
         }
-        Note("YouKach 1.0.0 · MSS9LN\nyt-dlp 2026.12.12 · FFmpeg · youtubedl-android 0.18.1")
+        Note("YouKach ${BuildConfig.VERSION_NAME} · MSS9LN\nyt-dlp ${Engine.VERSION} · FFmpeg · youtubedl-android 0.18.1")
         Note("Сохраняйте только видео, на скачивание которых у вас есть разрешение.")
     }
 }

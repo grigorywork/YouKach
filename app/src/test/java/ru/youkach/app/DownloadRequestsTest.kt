@@ -1,0 +1,85 @@
+package ru.youkach.app
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DownloadRequestsTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val video = "https://www.youtube.com/watch?v=BaW_jenozKc"
+    private val playlist = "https://www.youtube.com/playlist?list=PLabcdefghij"
+    private val task = Transfer(video, "Клип", "137+140", 1080, "mp4", 100)
+    private var time = 0L
+    private val cache = MetadataCache({ time }, ttlMillis = 90, maxChars = 4)
+
+    @Test fun oneInspectionIsUsedOnce() {
+        cache.put(video, "one")
+        time = 89
+        assertEquals("one", cache.take(video))
+        assertNull(cache.take(video))
+    }
+
+    @Test fun staleOrOversizedInspectionIsNeverReused() {
+        cache.put(video, "one")
+        time = 90
+        assertNull(cache.take(video))
+        cache.put(video, "new")
+        cache.put(video, "larger")
+        assertNull(cache.take(video))
+    }
+
+    @Test fun evictionKeepsTwoMostRecentInspections() {
+        cache.put("a", "1")
+        cache.put("b", "2")
+        cache.put("a", "3")
+        cache.put("c", "4")
+        assertNull(cache.take("b"))
+        assertEquals("3", cache.take("a"))
+        assertEquals("4", cache.take("c"))
+    }
+
+    @Test fun clipAndPlaylistNeverMix() {
+        val single = DownloadRequests.inspect(video).buildCommand()
+        val multiple = DownloadRequests.list(playlist).buildCommand()
+        assertTrue(single.containsAll(listOf("--no-playlist", "--skip-download", video)))
+        assertTrue(multiple.containsAll(listOf("--yes-playlist", "--skip-download", "--lazy-playlist", playlist)))
+        assertThrows(IllegalArgumentException::class.java) { DownloadRequests.inspect(playlist) }
+        assertThrows(IllegalArgumentException::class.java) { DownloadRequests.list(video) }
+        assertThrows(IllegalArgumentException::class.java) {
+            DownloadRequests.download(task.copy(url = playlist), folder.root, null)
+        }
+    }
+
+    @Test fun acceptsOnlySupportedCanonicalVideoAddresses() {
+        for (invalid in listOf("https://example.org", "see $video", "$video&list=PLabcdefghij")) {
+            assertThrows(IllegalArgumentException::class.java) { DownloadRequests.inspect(invalid) }
+        }
+        val command = DownloadRequests.inspect(video).buildCommand()
+        assertTrue("--ignore-config" in command)
+        assertFalse(command.any { it.contains("cookies") || it.contains("password") })
+    }
+
+    @Test fun cachedRequestDoesNotRetrieveVideoTwice() {
+        val metadata = folder.newFile("data.json")
+        val request = DownloadRequests.download(task, folder.root, metadata)
+        assertFalse(video in request.buildCommand())
+        assertEquals(metadata.absolutePath, request.getOption("--load-info-json"))
+        assertEquals("137+140", request.getOption("-f"))
+        assertEquals("mp4", request.getOption("--merge-output-format"))
+        val retry = DownloadRequests.download(task, folder.root, null)
+        assertTrue(video in retry.buildCommand())
+        assertFalse(retry.hasOption("--load-info-json"))
+    }
+
+    @Test fun rejectsIncompleteOrAmbiguousOutputs() {
+        folder.newFile("clip.mp4.part").writeText("incomplete")
+        val clip = folder.newFile("clip.mp4")
+        assertThrows(UserProblem::class.java) { DownloadRequests.output(folder.root) }
+        clip.writeText("complete")
+        assertEquals(clip, DownloadRequests.output(folder.root))
+        folder.newFile("clip.mkv").writeText("other")
+        assertThrows(UserProblem::class.java) { DownloadRequests.output(folder.root) }
+    }
+}
