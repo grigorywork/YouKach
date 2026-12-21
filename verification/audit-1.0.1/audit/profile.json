@@ -1,0 +1,279 @@
+{
+  "start": "2026-12-21T21:17:42+00:00",
+  "end": "2026-12-21T21:17:57+00:00",
+  "count": 10000,
+  "rounds": 11,
+  "processes": 9,
+  "medians": {
+    "parse_rows": {
+      "median_ms": 11.9562,
+      "median_bytes": 28392000,
+      "result": 10000
+    },
+    "parse_links": {
+      "median_ms": 18.3078,
+      "median_bytes": 15440000,
+      "result": 10000
+    },
+    "file_names": {
+      "median_ms": 20.1593,
+      "median_bytes": 29788272,
+      "result": 358890
+    },
+    "display_order": {
+      "median_ms": 0.4489,
+      "median_bytes": 40184,
+      "result": 10000
+    },
+    "add_duplicates": {
+      "median_ms": 1.2799,
+      "median_bytes": 1353896,
+      "result": 0
+    }
+  },
+  "runs": [
+    {
+      "parse_rows": {
+        "median_ms": 13.0418,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 19.5836,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 21.6681,
+        "median_bytes": 29899368,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.4809,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.0663,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 11.8104,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 15.4944,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 13.5483,
+        "median_bytes": 29664000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.3928,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 0.9916,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 11.2224,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 21.7247,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 15.0193,
+        "median_bytes": 29664000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.3906,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.2996,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 10.6896,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 17.8696,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 19.9759,
+        "median_bytes": 30384000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.4381,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.1648,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 14.2092,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 17.0902,
+        "median_bytes": 14720000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 19.0599,
+        "median_bytes": 29664000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.4556,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.3272,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 12.9353,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 18.3078,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 20.1593,
+        "median_bytes": 29788272,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.3916,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 0.9703,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 12.5444,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 32.0765,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 29.2374,
+        "median_bytes": 30384000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.5749,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.2799,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 11.9562,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 17.7956,
+        "median_bytes": 14720000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 33.1103,
+        "median_bytes": 29664000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.5243,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.3701,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    },
+    {
+      "parse_rows": {
+        "median_ms": 11.116,
+        "median_bytes": 28392000,
+        "result": 10000
+      },
+      "parse_links": {
+        "median_ms": 20.6058,
+        "median_bytes": 15440000,
+        "result": 10000
+      },
+      "file_names": {
+        "median_ms": 23.3795,
+        "median_bytes": 30384000,
+        "result": 358890
+      },
+      "display_order": {
+        "median_ms": 0.4489,
+        "median_bytes": 40184,
+        "result": 10000
+      },
+      "add_duplicates": {
+        "median_ms": 1.5342,
+        "median_bytes": 1353896,
+        "result": 0
+      }
+    }
+  ]
+}

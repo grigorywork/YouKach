@@ -57,7 +57,7 @@ def check(index):
     if slot==1:return {'jvm':unit('debug')}
     if slot==2:return {'media':media(index//8)}
     if slot==3:
-        actual=verify(sys.argv[1])
+        actual=verify(Path(sys.argv[1]))
         assert actual==json.loads((OUT/'stage6/release.json').read_text())
         return {'signatures':len(actual)}
     if slot==5:return {'engine':test_device('EngineProbe')}
