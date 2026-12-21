@@ -15,3 +15,6 @@ python3 qa/apk_debug.py
 if [[ "$stage" == stage1 || "$stage" == stage6 ]]; then
     python3 qa/engine_check.py > "verification/audit-1.0.1/$stage/engine.json"
 fi
+if [[ "$stage" == stage3 || "$stage" == stage6 ]]; then
+    python3 qa/quality.py > "verification/audit-1.0.1/$stage/quality.json"
+fi

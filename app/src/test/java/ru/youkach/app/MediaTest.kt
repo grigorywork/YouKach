@@ -73,6 +73,8 @@ class MediaTest {
     }
     @Test fun selectors() {
         assertFalse(autoSelector(0).contains("height"))
-        assertTrue(autoSelector(720).split("/").all { it.contains("height<=720") })
+        assertTrue(autoSelector(720).split("/").all {
+            "height<=720" in it || "[aspect_ratio<1][width<=720]" in it
+        })
     }
 }

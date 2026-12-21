@@ -15,7 +15,7 @@ fun parseEntry(line: String): Pair<String,Entry>? {
     if (!line.startsWith("{")) return null
     val o = runCatching { JSONObject(line) }.getOrNull() ?: return null
     val id=o.optString("id")
-    if (!Regex("[a-zA-Z0-9_-]{11}").matches(id) || o.optString("live_status") in listOf("is_live","is_upcoming")) return null
+    if (!Regex("[a-zA-Z0-9_-]{11}").matches(id) || o.optString("live_status") in listOf("is_live","is_upcoming","post_live")) return null
     if (o.optString("availability") in listOf("private","premium_only","subscriber_only","needs_auth")) return null
     val title=o.optString("title").take(180)
     if (title.startsWith("[Private video]") || title.startsWith("[Deleted video]")) return null
@@ -71,7 +71,15 @@ class Catalog(val url: String) {
     fun stop() { subscribed=null;onEnd=null;job.cancel() }
 }
 
+// A 720 × 1280 Short is 720p. Test the portrait width before falling back to height.
 fun autoSelector(limit: Int): String {
-    val q=if(limit>0) "[height<=$limit]" else ""
-    return "bv[ext=mp4]$q+ba[ext=m4a]/b[ext=mp4]$q/bv$q+ba/b$q"
+    val filters = if (limit > 0) listOf("[aspect_ratio<1][width<=$limit]", "[height<=$limit]") else listOf("")
+    return buildList {
+        for (q in filters) {
+            add("bv[ext=mp4]$q+ba[ext=m4a]")
+            add("b[ext=mp4]$q")
+            add("bv$q+ba")
+            add("b$q")
+        }
+    }.joinToString("/")
 }
