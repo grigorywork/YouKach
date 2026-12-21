@@ -39,6 +39,7 @@ data class Transfer(
 
 /** Active automatic selections overlap all qualities of the same URL. */
 internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
+    if (tasks.isEmpty()) return emptyList()
     val ids = HashSet<String>()
     val urls = HashSet<String>()
     val automatic = HashSet<String>()
@@ -49,7 +50,14 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
         urls.add(t.url)
         if (t.selector == "auto") automatic.add(t.url) else exact.add(t.url to t.selector)
     }
-    existing.forEach { if (it.active) record(it) }
+    // For a small addition, retain only existing jobs that could overlap this batch.
+    if (tasks.size < existing.size / 4) {
+        val batchIds = tasks.mapTo(HashSet()) { it.id }
+        val batchUrls = tasks.mapTo(HashSet()) { it.url }
+        existing.forEach { if (it.active && (it.url in batchUrls || it.id in batchIds)) record(it) }
+    } else {
+        existing.forEach { if (it.active) record(it) }
+    }
     return tasks.filter { task ->
         val repeated = task.id in ids || task.url in automatic ||
             (task.selector == "auto" && task.url in urls) || (task.url to task.selector) in exact
@@ -61,9 +69,15 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
 internal fun nextPending(items: List<Transfer>, running: Set<String>): Transfer? =
     items.lastOrNull { it.stage == Stage.WAIT && it.id !in running }
 
-internal fun displayOrder(tasks:List<Transfer>):List<Transfer> = buildList(tasks.size) {
+internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
     // The database presents newest first. Show waiting jobs in execution order.
-    tasks.filterTo(this) { it.stage==Stage.FETCHING || it.stage==Stage.SAVING }
-    tasks.asReversed().filterTo(this) { it.stage==Stage.WAIT }
-    tasks.filterTo(this) { !it.active }
+    val result = ArrayList<Transfer>(tasks.size)
+    tasks.filterTo(result) { it.stage == Stage.FETCHING || it.stage == Stage.SAVING }
+    val iterator = tasks.listIterator(tasks.size)
+    while (iterator.hasPrevious()) {
+        val job = iterator.previous()
+        if (job.stage == Stage.WAIT) result.add(job)
+    }
+    if (result.size < tasks.size) tasks.filterTo(result) { !it.active }
+    return result
 }

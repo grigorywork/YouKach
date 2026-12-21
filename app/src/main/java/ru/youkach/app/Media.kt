@@ -60,16 +60,34 @@ fun parseVideo(url: String, data: String): Video {
     }
     val sound = choices.any { !it.first.silent }
     val known = choices.filter { !sound || !it.first.silent }
-    val options = known.asReversed().filter { it.first.quality > 0 || known.none { pair -> pair.first.quality > 0 } }
+    val hasResolution = known.any { it.first.quality > 0 }
+    val options = known.asReversed().filter { !hasResolution || it.first.quality > 0 }
         .sortedByDescending { it.second }.distinctBy { it.first.quality }.map { it.first }.sortedByDescending { it.quality }
     if (options.isEmpty()) throw UserProblem("В публикации нет доступного видео.")
     val title = obj.string("title") ?: obj.string("description") ?: "Видео из ${platformName(url)}"
     return Video(url, title.lineSequence().first().take(180), obj.string("thumbnail"), obj.optInt("duration"), options)
 }
 
+private const val NAME_LENGTH = 55
+
 fun cleanName(title: String): String {
-    val text = title.replace(Regex("""[\p{Cc}\\/:*?"<>|\u202A-\u202E\u2066-\u2069]"""), " ").replace(Regex("""\s+""")," ").trim(' ','.')
-    return text.take(55).trimEnd { it.isHighSurrogate() || it==' ' || it=='.' }.ifBlank { "YouKach" }
+    val result = StringBuilder(minOf(NAME_LENGTH, title.length))
+    for (c in title) {
+        val separator = c == ' ' || c.isISOControl() || c in "\\/:*?\"<>|" ||
+            c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069'
+        if (separator) {
+            if (result.isEmpty() || result.last() == ' ') continue
+            result.append(' ')
+        } else {
+            if (result.isEmpty() && c == '.') continue
+            result.append(c)
+        }
+        if (result.length == NAME_LENGTH) break
+    }
+    while (result.isNotEmpty() && (result.last().isHighSurrogate() || result.last() == ' ' || result.last() == '.')) {
+        result.setLength(result.length - 1)
+    }
+    return result.toString().ifBlank { "YouKach" }
 }
 
 fun userError(ex: Exception): String {

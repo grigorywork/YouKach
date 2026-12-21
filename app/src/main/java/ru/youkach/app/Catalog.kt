@@ -15,12 +15,17 @@ fun parseEntry(line: String): Pair<String,Entry>? {
     if (!line.startsWith("{")) return null
     val o = runCatching { JSONObject(line) }.getOrNull() ?: return null
     val id=o.optString("id")
-    if (!Regex("[a-zA-Z0-9_-]{11}").matches(id) || o.optString("live_status") in listOf("is_live","is_upcoming","post_live")) return null
-    if (o.optString("availability") in listOf("private","premium_only","subscriber_only","needs_auth")) return null
+    if (!Links.isVideoId(id)) return null
+    when (o.optString("live_status")) {
+        "is_live", "is_upcoming", "post_live" -> return null
+    }
+    when (o.optString("availability")) {
+        "private", "premium_only", "subscriber_only", "needs_auth" -> return null
+    }
     val title=o.optString("title").take(180)
     if (title.startsWith("[Private video]") || title.startsWith("[Deleted video]")) return null
     val name=o.optString("playlist_title").takeUnless { it.isBlank() || it=="null" } ?: "YouTube"
-    return name to Entry("https://www.youtube.com/watch?v=$id",title.ifBlank { "Видео $id" },o.optInt("duration"))
+    return name to Entry(Links.WATCH + id,title.ifBlank { "Видео $id" },o.optInt("duration"))
 }
 
 // The metadata stream starts with the first video, without fetching each watch page.

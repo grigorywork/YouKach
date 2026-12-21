@@ -5,7 +5,18 @@ import java.util.Locale
 
 object Links {
     private val pattern = Regex("""(?i)(?:https?://|(?<![\w@./-])(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be|instagram\.com)/)[^\s<>"']+""")
-    private val youtubeId = Regex("""[a-zA-Z0-9_-]{11}""")
+    internal const val WATCH = "https://www.youtube.com/watch?v="
+    private const val VIDEO_ID_LENGTH = 11
+
+    internal fun isVideoId(value: String, offset: Int = 0): Boolean {
+        if (offset < 0 || value.length - offset != VIDEO_ID_LENGTH) return false
+        for (i in offset until value.length) {
+            val c = value[i]
+            if (c !in 'a'..'z' && c !in 'A'..'Z' && c !in '0'..'9' && c != '_' && c != '-') return false
+        }
+        return true
+    }
+
     private val postId = Regex("""[a-zA-Z0-9_-]{5,32}""")
 
     fun collection(url: String): Boolean = url.startsWith("https://www.youtube.com/") && !url.contains("/watch?")
@@ -34,7 +45,11 @@ object Links {
         return link.uri.playlist()
     }
 
-    fun extract(text: String): String? = firstSupported(text)?.canonical
+    fun extract(text: String): String? {
+        // A catalog already emits this exact URL. All shared text still uses the general parser.
+        if (text.startsWith(WATCH) && isVideoId(text, WATCH.length)) return text
+        return firstSupported(text)?.canonical
+    }
 
     private fun canonical(uri: URI): String? {
         if (uri.rawUserInfo != null || uri.port != -1) return null
@@ -64,6 +79,6 @@ object Links {
             }
             else -> null
         }
-        return id?.takeIf(youtubeId::matches)?.let { "https://www.youtube.com/watch?v=$it" }
+        return id?.takeIf { isVideoId(it) }?.let { WATCH + it }
     }
 }
