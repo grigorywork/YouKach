@@ -3,6 +3,7 @@ package ru.youkach.app
 import android.content.Context
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
@@ -35,45 +36,79 @@ class Catalog(val url: String) {
     private val rows=LinkedHashMap<String,Entry>()
     private var subscribed: ((List<Entry>)->Unit)?=null
     private var onEnd: ((String?)->Unit)?=null
-    private var published=0
-    private var name=state.value.name
-    private val data=Channel<Pair<String,Entry>>(Channel.UNLIMITED)
+    private val pending = ArrayList<String>()
+    private var name = state.value.name
+    private val data = Channel<Pair<String, Entry>>(capacity = 256)
 
-    fun load(app: Context) {
-        val scope=CoroutineScope(job+Dispatchers.Main.immediate)
+    fun load(app: Context) = loadFrom(Dispatchers.Main.immediate) { emit -> Engine.list(app, url, emit) }
+
+    internal fun loadFrom(ui: CoroutineDispatcher, source: suspend ((String) -> Unit) -> Unit) {
+        val scope = CoroutineScope(job + ui)
         scope.launch(Dispatchers.IO) {
             try {
-                Engine.list(app,url) { line -> parseEntry(line)?.let { data.trySend(it) } }
+                // yt-dlp calls back on its output reader. Slow that thread if the UI falls behind.
+                source { line ->
+                    if (job.isActive) parseEntry(line)?.let { data.trySendBlocking(it) }
+                }
                 data.close()
-            } catch (e: Exception) { data.close(e) }
+            } catch (e: Exception) {
+                data.close(e)
+            }
         }
         scope.launch {
-            var problem:String?=null
+            var problem: String? = null
+            var processed = 0
             try {
-                for ((title,item) in data) {
-                    if(rows.isEmpty()) name=title
-                    rows[item.url]=item
-                    if(rows.size==1 || rows.size-published>=maxOf(50, published/8)) push()
+                for ((title, item) in data) {
+                    if (rows.isEmpty()) name = title
+                    if (rows.put(item.url, item) == null) {
+                        pending.add(item.url)
+                        val published = rows.size - pending.size
+                        val step = maxOf(50, published / 8)
+                        val batchSize = if (subscribed == null) step else minOf(step, 512)
+                        if (rows.size == 1 || rows.size == 10 || rows.size == 50 || pending.size >= batchSize) push()
+                    }
+                    if (++processed % 128 == 0) yield()
                 }
-            } catch (e:CancellationException) { throw e }
-            catch(e:Exception) { problem=userError(e) }
-            if(rows.isEmpty() && problem==null) problem="В списке нет доступных видео."
-            push(false,problem)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problem = userError(e)
+            } finally {
+                data.cancel()
+            }
+            if (rows.isEmpty() && problem == null) problem = "В списке нет доступных видео."
+            push(false, problem)
+            rows.clear()
             onEnd?.invoke(problem)
-            subscribed=null
-            onEnd=null
+            subscribed = null
+            onEnd = null
         }
     }
 
-    private fun push(loading:Boolean=true,problem:String?=null) {
-        val snapshot=rows.values.toList()
-        state.value=Listing(name,snapshot,loading,problem)
-        if(snapshot.size>published) subscribed?.invoke(snapshot.subList(published,snapshot.size))
-        published=snapshot.size
+    private fun push(loading: Boolean = true, problem: String? = null) {
+        val add = subscribed
+        // Once the user starts downloading the whole feed, send only new rows to the queue.
+        if (add == null || !loading) state.value = Listing(name, rows.values.toList(), loading, problem)
+        if (add != null && pending.isNotEmpty()) add(pending.map(rows::getValue))
+        pending.clear()
     }
-    fun follow(add:(List<Entry>)->Unit,end:(String?)->Unit) { subscribed=add; onEnd=end }
-    fun detach() { if (subscribed==null) job.cancel() }
-    fun stop() { subscribed=null;onEnd=null;job.cancel() }
+
+    fun follow(add: (List<Entry>) -> Unit, end: (String?) -> Unit) {
+        subscribed = add
+        onEnd = end
+    }
+
+    fun detach() {
+        if (subscribed == null) stop()
+    }
+
+    fun stop() {
+        subscribed = null
+        onEnd = null
+        data.cancel()
+        job.cancel()
+    }
 }
 
 // A 720 × 1280 Short is 720p. Test the portrait width before falling back to height.
