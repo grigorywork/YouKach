@@ -5,28 +5,57 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.json.JSONObject
+import com.fasterxml.jackson.core.JsonFactory
+import com.fasterxml.jackson.core.JsonToken
+import java.io.IOException
 
 
 data class Entry(val url: String, val title: String, val duration: Int) {
     fun task(limit: Int) = Transfer(url,title,"auto",limit,"mp4",0)
 }
 data class Listing(val name: String, val videos: List<Entry> = emptyList(), val loading: Boolean = true, val problem: String? = null)
-fun parseEntry(line: String): Pair<String,Entry>? {
+
+// The flat playlist contains six scalar fields. Avoid constructing a JSON object tree per video.
+private val playlistParser by lazy { JsonFactory() }
+
+fun parseEntry(line: String): Pair<String, Entry>? {
     if (!line.startsWith("{")) return null
-    val o = runCatching { JSONObject(line) }.getOrNull() ?: return null
-    val id=o.optString("id")
+    var id = ""
+    var title = ""
+    var playlist = ""
+    var duration = 0
+    try {
+        playlistParser.createParser(line).use { parser ->
+            if (parser.nextToken() != JsonToken.START_OBJECT) return null
+            while (parser.nextToken() == JsonToken.FIELD_NAME) {
+                val key = parser.currentName()
+                val token = parser.nextToken() ?: return null
+                if (token.isStructStart) {
+                    parser.skipChildren()
+                    continue
+                }
+                when (key) {
+                    "id" -> id = parser.getValueAsString("")
+                    "title" -> title = parser.getValueAsString("").take(180)
+                    "playlist_title" -> playlist = parser.getValueAsString("")
+                    "duration" -> duration = parser.valueAsInt
+                    "live_status" -> when (parser.valueAsString) {
+                        "is_live", "is_upcoming", "post_live" -> return null
+                    }
+                    "availability" -> when (parser.valueAsString) {
+                        "private", "premium_only", "subscriber_only", "needs_auth" -> return null
+                    }
+                }
+            }
+            if (parser.currentToken() != JsonToken.END_OBJECT || parser.nextToken() != null) return null
+        }
+    } catch (_: IOException) {
+        return null
+    }
     if (!Links.isVideoId(id)) return null
-    when (o.optString("live_status")) {
-        "is_live", "is_upcoming", "post_live" -> return null
-    }
-    when (o.optString("availability")) {
-        "private", "premium_only", "subscriber_only", "needs_auth" -> return null
-    }
-    val title=o.optString("title").take(180)
     if (title.startsWith("[Private video]") || title.startsWith("[Deleted video]")) return null
-    val name=o.optString("playlist_title").takeUnless { it.isBlank() || it=="null" } ?: "YouTube"
-    return name to Entry(Links.WATCH + id,title.ifBlank { "Видео $id" },o.optInt("duration"))
+    val name = playlist.takeUnless { it.isBlank() || it == "null" } ?: "YouTube"
+    return name to Entry(Links.WATCH + id, title.ifBlank { "Видео $id" }, duration)
 }
 
 // The metadata stream starts with the first video, without fetching each watch page.

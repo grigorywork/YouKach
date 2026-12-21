@@ -7,7 +7,8 @@ out=app/build/qa/profile
 mkdir -p "$out"
 stdlib=$(find "$cache/org.jetbrains.kotlin/kotlin-stdlib/2.1.21" -name 'kotlin-stdlib-2.1.21.jar' -print -quit)
 json=$(find "$cache/org.json/json" -name 'json-20250107.jar' -print -quit)
-cp="$out:${MEASURE_CLASSES:-app/build/tmp/kotlin-classes/debug}:$stdlib:$json"
+jackson=$(find "$cache/com.fasterxml.jackson.core/jackson-core/2.18.3" -name 'jackson-core-2.18.3.jar' -print -quit)
+cp="$out:${MEASURE_CLASSES:-app/build/tmp/kotlin-classes/debug}:$stdlib:$json:$jackson"
 if [[ ! -e "$out/Measure.class" || qa/Measure.java -nt "$out/Measure.class" ]]; then
     javac -encoding UTF-8 -cp "$cp" -d "$out" qa/Measure.java
 fi
