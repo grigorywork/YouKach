@@ -1,0 +1,58 @@
+{
+  "audit": {
+    "active_ms": 7210906,
+    "passed": 624,
+    "failed": [],
+    "utc_start": "2026-12-22T06:29:35+00:00",
+    "utc_end": "2026-12-22T08:36:05+00:00",
+    "by_build": {
+      "original": 103,
+      "player": 42,
+      "screen": 48,
+      "safe": 41,
+      "library": 71,
+      "touch": 107,
+      "bytes": 212
+    },
+    "by_check": {
+      "media": 65,
+      "signatures": 64,
+      "formats": 64,
+      "debug": 65,
+      "handlers": 67,
+      "release": 67,
+      "scale": 66,
+      "EngineProbe": 16,
+      "CatalogProbe": 16,
+      "mixed": 51,
+      "FolderProbe": 16,
+      "HistoryProbe": 15,
+      "QueueProbe": 16,
+      "InputProbe": 14,
+      "PlayerProbe": 11,
+      "LibraryProbe": 11
+    }
+  },
+  "optimization": {
+    "active_ms": 7200506,
+    "passed": 1903,
+    "failed": [],
+    "utc_start": "2026-12-22T08:36:05+00:00",
+    "utc_end": "2026-12-22T10:36:11+00:00",
+    "by_build": {
+      "bytes": 30,
+      "parser": 70,
+      "streaming": 22,
+      "links": 26,
+      "queue": 51,
+      "direct": 174,
+      "prefix": 145,
+      "catalog": 226,
+      "lazy": 753,
+      "selection": 406
+    },
+    "by_check": {
+      "compare": 1903
+    }
+  }
+}

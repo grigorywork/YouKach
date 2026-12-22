@@ -1,0 +1,33 @@
+{
+  "android": "11",
+  "emulator": true,
+  "background": false,
+  "version_code": 4,
+  "seconds": 65.39,
+  "ticks_per_second": 100,
+  "before": {
+    "cpu_ticks": 1720,
+    "total_frames": 3,
+    "janky_frames": 3,
+    "java_heap_kb": 4120,
+    "native_heap_kb": 13696,
+    "code_kb": 27544,
+    "pss_kb": 57891,
+    "transfer_service": false,
+    "named_wake_lock": false
+  },
+  "after": {
+    "cpu_ticks": 1751,
+    "total_frames": 3,
+    "janky_frames": 3,
+    "java_heap_kb": 4120,
+    "native_heap_kb": 13696,
+    "code_kb": 27544,
+    "pss_kb": 57895,
+    "transfer_service": false,
+    "named_wake_lock": false
+  },
+  "cpu_ms": 310,
+  "rendered": 0,
+  "janky": 0
+}

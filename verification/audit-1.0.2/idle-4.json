@@ -1,0 +1,26 @@
+{
+  "android": "11",
+  "emulator": true,
+  "version_code": 4,
+  "seconds": 64.51,
+  "ticks_per_second": 100,
+  "before": {
+    "cpu_ticks": 3253,
+    "total_frames": 3,
+    "janky_frames": 3,
+    "pss_kb": 60578,
+    "transfer_service": false,
+    "named_wake_lock": false
+  },
+  "after": {
+    "cpu_ticks": 3295,
+    "total_frames": 3,
+    "janky_frames": 3,
+    "pss_kb": 57431,
+    "transfer_service": false,
+    "named_wake_lock": false
+  },
+  "cpu_ms": 420,
+  "rendered": 0,
+  "janky": 0
+}

@@ -1,0 +1,16 @@
+before
+      x86_64: [status=run-from-apk] [reason=unknown]
+    .apk mmap     1152        0        0        0    23892
+    .dex mmap    27268    27268        0        0    27300
+    .oat mmap      967        0        4        0    14304
+                Code:    27544                         126212
+           TOTAL PSS:    57974            TOTAL RSS:   178328      TOTAL SWAP (KB):        0
+Success
+Starting: Intent { cmp=ru.youkach.app/.MainActivity }
+after
+      x86_64: [status=run-from-apk] [reason=unknown]
+    .apk mmap     1152        0        0        0    23892
+    .dex mmap    28528        8    28520        0    28560
+    .oat mmap      941        0        4        0    14132
+                Code:    28804                         126676
+           TOTAL PSS:    61317            TOTAL RSS:   180984      TOTAL SWAP (KB):        0
