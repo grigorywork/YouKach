@@ -33,6 +33,8 @@ class LibraryProbe : Instrumentation() {
                     try {
                         db.write(listOf(task.copy(uri=uri.toString())),false)
                         exercise(app.queue)
+                        check(!Engine.ready)
+                        result.putString("engineIdle", "PASS")
                     } finally {
                         db.write(listOf(task),true)
                         check(app.contentResolver.delete(uri,null,null) == 1)

@@ -29,9 +29,6 @@ internal object VideoSites {
     private val yandexHosts = setOf("ya.ru", "yandex.ru", "yandex.com", "yandex.kz", "yandex.by", "yandex.uz")
     private val previewPaths = setOf("video", "video/preview", "video/search", "video/touch/preview", "video/touch/search")
 
-    private fun URI.parameter(name: String): String? =
-        rawQuery?.splitToSequence('&')?.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
-
     private fun vk(uri: URI, path: String): String? {
         if (path == "video_ext.php") {
             val user = uri.parameter("oid")?.takeIf(owner::matches) ?: return null

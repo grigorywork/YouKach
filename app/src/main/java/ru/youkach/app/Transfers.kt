@@ -36,6 +36,49 @@ data class Transfer @JvmOverloads constructor(
 /** Active automatic selections overlap all qualities of the same URL. */
 internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
     if (tasks.isEmpty()) return emptyList()
+    if (tasks.size == 1) {
+        val next = tasks.first()
+        val repeated = existing.any { it.active && (it.id == next.id ||
+            it.url == next.url && (it.selector == "auto" || next.selector == "auto" || it.selector == next.selector)) }
+        return if (repeated) emptyList() else tasks
+    }
+    if (tasks.all { it.selector == "auto" }) return catalogAdditions(existing, tasks)
+    return explicitAdditions(existing, tasks)
+}
+
+// A channel can contain thousands of automatic jobs. Track only the ids and URLs
+// of the incoming page, irrespective of how much history is already on screen.
+private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
+    val capacity = tasks.size + tasks.size / 3 + 1
+    val availableIds = tasks.mapTo(HashSet(capacity)) { it.id }
+    val availableUrls = tasks.mapTo(HashSet(capacity)) { it.url }
+    if (existing.size >= 4096 && tasks.size <= 512) {
+        // For a small page in a long queue, avoid two mostly unsuccessful hash-table
+        // probes per row. A collision only causes an extra exact lookup.
+        val possible = BooleanArray(2048)
+        val mask = possible.lastIndex
+        for (job in tasks) {
+            possible[job.id.hashCode() and mask] = true
+            possible[job.url.hashCode() and mask] = true
+        }
+        for (job in existing) if (job.active) {
+            if (possible[job.id.hashCode() and mask]) availableIds.remove(job.id)
+            if (possible[job.url.hashCode() and mask]) availableUrls.remove(job.url)
+        }
+    } else {
+        for (job in existing) if (job.active) {
+            availableIds.remove(job.id)
+            availableUrls.remove(job.url)
+        }
+    }
+    return tasks.filter { job ->
+        // A rejected item must not consume the other key of a later item.
+        if (job.id !in availableIds || !availableUrls.remove(job.url)) false
+        else availableIds.remove(job.id)
+    }
+}
+
+private fun explicitAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
     val ids = HashSet<String>()
     val urls = HashSet<String>()
     val automatic = HashSet<String>()
@@ -46,7 +89,6 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
         urls.add(t.url)
         if (t.selector == "auto") automatic.add(t.url) else exact.add(t.url to t.selector)
     }
-    // For a small addition, retain only existing jobs that could overlap this batch.
     if (tasks.size < existing.size / 4) {
         val batchIds = tasks.mapTo(HashSet()) { it.id }
         val batchUrls = tasks.mapTo(HashSet()) { it.url }
@@ -56,7 +98,7 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
     }
     return tasks.filter { task ->
         val repeated = task.id in ids || task.url in automatic ||
-            (task.selector == "auto" && task.url in urls) || (task.url to task.selector) in exact
+            (if (task.selector == "auto") task.url in urls else (task.url to task.selector) in exact)
         if (!repeated) record(task)
         !repeated
     }
@@ -65,9 +107,26 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
 internal fun nextPending(items: List<Transfer>, running: Set<String>): Transfer? =
     items.lastOrNull { it.stage == Stage.WAIT && it.id !in running }
 
-internal fun displayOrder(tasks: List<Transfer>): List<Transfer> = buildList(tasks.size) {
-    // The database presents newest first. Show waiting jobs in execution order.
-    tasks.filterTo(this) { it.stage == Stage.FETCHING || it.stage == Stage.SAVING }
-    tasks.asReversed().filterTo(this) { it.stage == Stage.WAIT }
-    if (size < tasks.size) tasks.filterTo(this) { !it.active }
+internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
+    if (tasks.size < 2) return tasks
+    // Database order is newest first. Only the waiting section runs oldest first.
+    if (tasks.none { it.active }) return tasks
+    val ordered = arrayOfNulls<Transfer>(tasks.size)
+    val running = ArrayList<Transfer>(2)
+    var waitEnd = 0
+    var historyStart = tasks.size
+    // Walk the source once, growing the two sections towards each other.
+    for (i in tasks.indices.reversed()) {
+        val task = tasks[i]
+        when (task.stage) {
+            Stage.WAIT -> ordered[waitEnd++] = task
+            Stage.FETCHING, Stage.SAVING -> running.add(task)
+            else -> ordered[--historyStart] = task
+        }
+    }
+    if (running.isNotEmpty()) {
+        ordered.copyInto(ordered, destinationOffset = running.size, endIndex = waitEnd)
+        for (i in running.indices) ordered[i] = running[running.lastIndex - i]
+    }
+    return ordered.requireNoNulls().asList()
 }

@@ -17,7 +17,8 @@ object Engine {
     const val VERSION = "2026.12.12"
     private const val EXPECTED_BYTES = 3_080_686L
     private val cache = MetadataCache(SystemClock::elapsedRealtime)
-    private var ready = false
+    @Volatile internal var ready = false
+        private set
 
     @Synchronized fun warm(context: Context) {
         if (ready) return

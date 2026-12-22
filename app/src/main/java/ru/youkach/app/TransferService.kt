@@ -45,8 +45,9 @@ class TransferService : Service() {
             while (isActive) {
                 while(workers.size<2) {
                     val next = nextPending(queue.items.value, workers.keys) ?: break
-                    queue.change(next.copy(stage=Stage.FETCHING),false)
-                    val work=launch(start=CoroutineStart.LAZY) { process(next) }
+                    val active = next.copy(stage = Stage.FETCHING)
+                    queue.change(active)
+                    val work = launch(start = CoroutineStart.LAZY) { process(active) }
                     workers[next.id]=work
                     work.invokeOnCompletion { workers.remove(next.id);queue.wake.trySend(Unit) }
                     work.start()
@@ -63,9 +64,7 @@ class TransferService : Service() {
     private suspend fun process(task: Transfer) {
         // The working path is independent of every field read from history.
         val dir = File(File(cacheDir, "transfers"), java.util.UUID.randomUUID().toString())
-        val active=task.copy(stage=Stage.FETCHING)
-        queue.change(active)
-        updateNotice(active)
+        updateNotice(task)
         var receiving = true
         try {
             withContext(Dispatchers.IO) { check(dir.mkdirs() || dir.isDirectory) }
@@ -76,7 +75,7 @@ class TransferService : Service() {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastUpdate > 650 || value.merging) {
                             lastUpdate = now
-                            updateNotice(active)
+                            updateNotice(task)
                         }
                     }
                 }

@@ -60,15 +60,20 @@ class TransferQueue(private val app: Application) {
         if(persist) persist(listOf(t))
     }
     fun clear() {
-        persist(state.value.filterNot { it.active },true)
-        state.value=state.value.filter { it.active }
+        val (active, history) = state.value.partition { it.active }
+        persist(history, true)
+        state.value = active
         warning.value=null
     }
     private fun add(tasks:List<Transfer>):List<Transfer> {
         val added=queueAdditions(state.value,tasks)
         if(added.isNotEmpty()){
-            val ids=added.mapTo(hashSetOf()){it.id}
-            state.value=added.asReversed()+state.value.filterNot { it.id in ids }
+            val current = state.value
+            val ids = added.mapTo(hashSetOf()) { it.id }
+            state.value = buildList(added.size + current.size) {
+                for (i in added.indices.reversed()) add(added[i])
+                current.filterNotTo(this) { it.id in ids }
+            }
             persist(added)
             wake.trySend(Unit)
         }

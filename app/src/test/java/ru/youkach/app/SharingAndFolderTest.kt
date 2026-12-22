@@ -8,17 +8,17 @@ class SharingAndFolderTest {
     private val url = "https://vkvideo.ru/video-100_20"
 
     @Test fun firstPasteSelectsUrlAndIgnoresSurroundingText() {
-        assertEquals(url, Links.firstPasted(sequenceOf(null, "подпись", "Смотри\n«$url»\u200B")))
+        assertEquals(url, Links.firstPasted(sequenceOf(null, "подпись", "Смотри\n«$url»\u200B"))?.original)
         assertNull(Links.firstPasted(sequenceOf("письмо", "content://provider/document/7")))
         assertNull(Links.firstPasted(sequenceOf("https://example.com/abc")))
-        assertEquals(url, Links.firstPasted(sequenceOf("Ссылка \u2066$url\u2069")))
+        assertEquals(url, Links.firstPasted(sequenceOf("Ссылка \u2066$url\u2069"))?.original)
     }
 
     @Test fun pastePreservesPlaylistChoice() {
         val link = "https://youtu.be/BaW_jenozKc?list=PLabcdefghij"
         val pasted = requireNotNull(Links.firstPasted(sequenceOf("Ссылка ($link).")))
-        assertEquals(link, pasted)
-        assertEquals("https://www.youtube.com/playlist?list=PLabcdefghij", Links.playlistOf(pasted))
+        assertEquals(link, pasted.original)
+        assertEquals("https://www.youtube.com/playlist?list=PLabcdefghij", pasted.playlist)
     }
 
     @Test fun protectCoverRequests() {

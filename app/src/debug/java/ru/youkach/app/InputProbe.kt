@@ -78,7 +78,7 @@ class InputProbe : Instrumentation() {
             result.putString("firstTap", "PASS")
             runOnMainSync {
                 clip.setPrimaryClip(ClipData.newRawUri("sample", uriLink.toUri()))
-                check(home.clipboardLink() == uriLink)
+                check(home.clipboardLink()?.original == uriLink)
             }
             result.putString("uri", "PASS")
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -122,6 +122,8 @@ class InputProbe : Instrumentation() {
             until("return") { home.hasWindowFocus() }
             check(model.input == testLink)
             result.putString("back", "PASS")
+            check(!Engine.ready)
+            result.putString("engineIdle", "PASS")
         } finally {
             runOnMainSync {
                 if (original != null) clip.setPrimaryClip(original)

@@ -88,20 +88,23 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
     val count=if(m.all) values.size-m.exceptions.size else m.exceptions.size
     val selected=m.option
     val history=jobs.firstOrNull { it.stage==Stage.FINISHED }
-    val playlist=remember(m.input){Links.playlistOf(m.input)}
+    val playlist = m.playlist
     val colors=MaterialTheme.colorScheme
     val analyze:(String)->Unit = { value->keyboard?.hide();m.open(value) }
     val paste: (Boolean) -> Unit = { check ->
         val url = ctx.clipboardLink()
         if (url == null) Toast.makeText(ctx, "Скопируйте ссылку на видео", Toast.LENGTH_SHORT).show()
-        else if (check) analyze(url) else m.edit(url)
+        else {
+            if (check) keyboard?.hide()
+            m.paste(url, checkNow = check)
+        }
     }
     val fieldPress = remember { MutableInteractionSource() }
     // Focus changes and recomposition never read the clipboard.
     LaunchedEffect(fieldPress) {
         fieldPress.interactions.collect { event ->
             if (event is PressInteraction.Release && m.input.isEmpty()) {
-                ctx.clipboardLink()?.let(m::edit)
+                ctx.clipboardLink()?.let { m.paste(it) }
             }
         }
     }
@@ -304,8 +307,10 @@ fun Downloads(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
 @Composable
 private fun DownloadStatus(queue: TransferQueue, task: Transfer) {
     val progress = if (task.stage == Stage.FETCHING) {
-        val active by queue.progress.collectAsStateWithLifecycle()
-        active[task.id]
+        val counters = queue.progress.collectAsStateWithLifecycle()
+        // The other active download must not trigger recomposition of this row.
+        val current by remember(queue, task.id) { derivedStateOf { counters.value[task.id] } }
+        current
     } else null
     if (task.stage == Stage.FETCHING || task.stage == Stage.SAVING) {
         val percent = progress?.percent ?: -1

@@ -15,12 +15,12 @@ private fun ClipData?.links(): Sequence<CharSequence?> = sequence {
     }
 }
 
-internal fun Context.clipboardLink(): String? = runCatching {
+internal fun Context.clipboardLink(): Links.SupportedLink? = runCatching {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip
     Links.firstPasted(clip.links())
 }.getOrNull()
 
-internal fun Intent.sharedLink(): String? = runCatching {
+internal fun Intent.sharedLink(): Links.SupportedLink? = runCatching {
     if (action != Intent.ACTION_SEND || (type != "text/plain" && type != "text/uri-list")) return null
     val link = data?.takeIf { it.scheme == "https" || it.scheme == "http" }
     val extras = sequenceOf(getCharSequenceExtra(Intent.EXTRA_TEXT), link?.toString(), getCharSequenceExtra(Intent.EXTRA_SUBJECT))

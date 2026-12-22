@@ -32,8 +32,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     var settings by mutableStateOf(false)
     var input by mutableStateOf("")
         private set
-    var canonicalLink: String? = null
-        private set
+    private var parsed by mutableStateOf<Links.SupportedLink?>(null)
+    val playlist: String? get() = parsed?.playlist
     var mode by mutableIntStateOf(0)
     var video by mutableStateOf<Video?>(null)
     var option by mutableStateOf<Option?>(null)
@@ -43,25 +43,48 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     var all by mutableStateOf(true)
     val exceptions=mutableStateMapOf<String,Boolean>()
     private var request:Job?=null
-    init {
-        viewModelScope.launch(Dispatchers.IO) { runCatching { Engine.warm(app) } }
-    }
+
+    // Engine.list, inspect and download initialize the runtime on the IO dispatcher.
+    // Opening the library or receiving a share needs neither yt-dlp nor FFmpeg.
     fun rememberSettings() {
         pref.edit().putInt("theme",theme).putInt("accent",accent).putBoolean("glass",glass).putInt("limit",limit).apply()
     }
-    fun edit(value:String) {
+    fun edit(value: String) {
+        val bounded = value.take(Links.INPUT_LIMIT)
+        setInput(bounded, if (input == bounded) parsed else Links.firstSupported(bounded))
+    }
+
+    internal fun paste(link: Links.SupportedLink, checkNow: Boolean = false) {
+        setInput(link.original, link)
+        if (checkNow) inspectCurrent()
+    }
+
+    private fun setInput(value: String, link: Links.SupportedLink?) {
         request?.cancel()
         catalog?.detach()
-        catalog=null;loading=false;video=null;problem=null;option=null
-        input=value.take(Links.INPUT_LIMIT)
-        val link=Links.extract(input)
-        canonicalLink = link
-        if(link!=null) mode=when { !Links.collection(link)->0;link.contains("/playlist?")->1;else->2 }
-        exceptions.clear();all=true
+        catalog = null
+        loading = false
+        video = null
+        problem = null
+        option = null
+        input = value
+        parsed = link
+        if (link != null) mode = when {
+            !Links.collection(link.canonical) -> 0
+            link.canonical.contains("/playlist?") -> 1
+            else -> 2
+        }
+        exceptions.clear()
+        all = true
     }
-    fun open(value:String) {
+
+    fun open(value: String) {
         edit(value)
-        val link=canonicalLink
+        inspectCurrent()
+    }
+
+    private fun inspectCurrent() {
+        val link = parsed?.canonical
         if(link==null){ problem="Нужна ссылка на ролик с поддерживаемой площадки или на плейлист либо канал YouTube.";return }
         if(Links.collection(link)){
             catalog=Catalog(link).also { it.load(getApplication()) }
@@ -160,8 +183,10 @@ open class MainActivity: ComponentActivity() {
     private fun route(intent:Intent) {
         if(share && intent.action==Intent.ACTION_SEND) {
             val url = intent.sharedLink()
-            model.edit(url.orEmpty())
-            if (url == null) model.problem = "В сообщении нет ссылки на поддерживаемое видео."
+            if (url == null) {
+                model.edit("")
+                model.problem = "В сообщении нет ссылки на поддерживаемое видео."
+            } else model.paste(url)
             // A sender may suggest an address, but only the user may start the request.
             // Discard the original caption, ClipData and any unrelated extras.
             setIntent(Intent(this, ShareActivity::class.java))

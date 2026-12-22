@@ -2,11 +2,39 @@ package ru.youkach.app
 
 import java.net.URI
 import java.util.Locale
+import java.util.regex.Pattern
+
+/** Match raw parameter boundaries without treating encoded separators as syntax. */
+internal fun URI.parameter(name: String): String? {
+    val query = rawQuery ?: return null
+    var start = 0
+    while (start < query.length) {
+        val end = query.indexOf('&', start).let { if (it < 0) query.length else it }
+        val separator = start + name.length
+        if (separator < end && query[separator] == '=' && query.startsWith(name, start)) {
+            return query.substring(separator + 1, end)
+        }
+        start = end + 1
+    }
+    return null
+}
 
 object Links {
     internal const val INPUT_LIMIT = 8192
-    private val pattern = Regex("""(?i)(?:https?://|(?<![\w@./-])(?:[a-z0-9-]{1,64}\.){1,5}[a-z]{2,12}/)[^\s\p{Z}\u200B<>"'«»“”]+""")
-    private val invisible = Regex("""[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]""")
+    private val prefix = Pattern.compile("""(?i)https?://|(?<![\w@./-])(?:[a-z0-9-]{1,64}\.){1,5}[a-z]{2,12}/""")
+    private fun separator(c: Char): Boolean = when (c) {
+        in '\t'..'\r', ' ', '<', '>', '"', '\'', '«', '»', '“', '”', '\u200B' -> true
+        else -> c >= '\u00A0' && Character.isSpaceChar(c)
+    }
+
+    private val primary = setOf("youtu.be", "youtube.com", "m.youtube.com", "music.youtube.com",
+        "instagram.com", "m.instagram.com")
+    private val channelTypes = setOf("channel", "c", "user")
+    private val channelPages = setOf("videos", "shorts", "streams", "featured")
+    private val videoTypes = setOf("shorts", "embed", "live")
+    private val postTypes = setOf("p", "reel", "reels", "tv")
+    private val userName = Regex("[A-Za-z0-9_.]+")
+    private val channelKey = Regex("""[\p{L}\p{N}_.-]{1,100}""")
     internal const val WATCH = "https://www.youtube.com/watch?v="
     private const val VIDEO_ID_LENGTH = 11
 
@@ -23,35 +51,45 @@ object Links {
 
     fun collection(url: String): Boolean = url.startsWith("https://www.youtube.com/") && !url.contains("/watch?")
     private val playlistId = Regex("[A-Za-z0-9_-]{8,100}")
-    private data class SupportedLink(val canonical: String, val uri: URI, val original: String)
+    internal class SupportedLink(val canonical: String, val original: String, val playlist: String?)
 
     private fun URI.playlist(): String? {
-        val list = rawQuery?.split('&')?.firstOrNull { it.startsWith("list=") }?.drop(5)
+        val list = parameter("list")
         return list?.takeIf(playlistId::matches)?.let { "https://www.youtube.com/playlist?list=$it" }
     }
 
-    private fun firstSupported(text: String): SupportedLink? {
-        for (match in pattern.findAll(text.take(INPUT_LIMIT).replace(invisible, ""))) {
-            val value = match.value.trimEnd('.', ',', '!', '?', ')', ']', '}', '…', '»', ';', ':')
+    internal fun firstSupported(text: String): SupportedLink? {
+        val bounded = text.take(INPUT_LIMIT)
+        if ('/' !in bounded) return null
+        val clean = if (bounded.any { it >= '\u200E' && invisible(it) }) bounded.filterNot(::invisible) else bounded
+        val matcher = prefix.matcher(clean)
+        var end = 0
+        while (end < clean.length && matcher.find(end)) {
+            end = matcher.end()
+            while (end < clean.length && !separator(clean[end])) end++
+            if (end == matcher.end()) continue
+            val value = clean.substring(matcher.start(), end).trimEnd { it in ".,!?)]}…»;:" }
             val uri = runCatching { URI(if (value.contains("://")) value else "https://$value") }
                 .getOrNull() ?: continue
             val link = runCatching { canonical(uri) }.getOrNull() ?: continue
-            return SupportedLink(link, uri, value)
+            val playlist = when {
+                link.startsWith("https://www.youtube.com/playlist?") -> link
+                link.startsWith("https://www.youtube.com/") -> uri.playlist()
+                else -> null
+            }
+            return SupportedLink(link, value, playlist)
         }
         return null
     }
 
-    fun firstPasted(values: Sequence<CharSequence?>): String? =
-        values.filterNotNull().firstNotNullOfOrNull { text ->
-            firstSupported(text.take(INPUT_LIMIT).toString())?.original
+    internal fun firstPasted(values: Sequence<CharSequence?>): SupportedLink? {
+        for (text in values) if (text != null) {
+            firstSupported(text.take(INPUT_LIMIT).toString())?.let { return it }
         }
-
-    fun playlistOf(text: String): String? {
-        if ("list=" !in text) return null
-        val link = firstSupported(text) ?: return null
-        if (!link.canonical.startsWith("https://www.youtube.com/")) return null
-        return link.uri.playlist()
+        return null
     }
+
+    fun playlistOf(text: String): String? = firstSupported(text)?.playlist
 
     fun extract(text: String): String? {
         // A catalog already emits this exact URL. All shared text still uses the general parser.
@@ -61,31 +99,32 @@ object Links {
 
     private fun canonical(uri: URI): String? {
         if (uri.rawUserInfo != null || uri.port != -1) return null
-        val path = uri.rawPath.trim('/').split('/')
         val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: return null
+        if (host !in primary) return VideoSites.canonical(uri, host)
+        val path = uri.rawPath.trim('/').split('/')
         val id = when (host) {
             "youtu.be" -> path.singleOrNull()
             "youtube.com", "m.youtube.com", "music.youtube.com" -> when {
-                path == listOf("playlist") -> return uri.playlist()
-                path[0].startsWith("@") || path[0] in listOf("channel","c","user") -> {
+                path.singleOrNull() == "playlist" -> return uri.playlist()
+                path[0].startsWith("@") || path[0] in channelTypes -> {
                     val count = if (path[0].startsWith("@")) 1 else 2
-                    if(path.size !in count..count+1 || path.size>count && path.last() !in listOf("videos","shorts","streams","featured")) return null
+                    if(path.size !in count..count+1 || path.size>count && path.last() !in channelPages) return null
                     val key = java.net.URLDecoder.decode(path[count-1].removePrefix("@"),"UTF-8")
-                    if (!Regex("""[\p{L}\p{N}_.-]{1,100}""").matches(key) || key=="." || key=="..") return null
+                    if (!channelKey.matches(key) || key=="." || key=="..") return null
                     val part = (if (path.size > count && path.last()=="featured") path.dropLast(1) else path).joinToString("/")
                     return URI("https://www.youtube.com/$part").toASCIIString()
                 }
-                path == listOf("watch") -> uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("v=") }?.drop(2)
-                path.size == 2 && path.first() in listOf("shorts","embed","live") -> path.last()
+                path.singleOrNull() == "watch" -> uri.parameter("v")
+                path.size == 2 && path.first() in videoTypes -> path.last()
                 else -> null
             }
             "instagram.com", "m.instagram.com" -> {
-                val parts = if (path.size == 3 && path[0].matches(Regex("[A-Za-z0-9_.]+"))) path.drop(1) else path
-                if (parts.size != 2 || parts.first() !in listOf("p","reel","reels","tv") || !postId.matches(parts.last())) return null
+                val parts = if (path.size == 3 && userName.matches(path[0])) path.drop(1) else path
+                if (parts.size != 2 || parts.first() !in postTypes || !postId.matches(parts.last())) return null
                 val prefix = if (parts.first() == "reels") "reel" else parts.first()
                 return "https://www.instagram.com/$prefix/${parts.last()}/"
             }
-            else -> return VideoSites.canonical(uri, host)
+            else -> return null
         }
         return id?.takeIf { isVideoId(it) }?.let { WATCH + it }
     }
