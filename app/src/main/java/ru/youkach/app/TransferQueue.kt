@@ -59,11 +59,35 @@ class TransferQueue(private val app: Application) {
         if (list[ix] != t) state.value = list.toMutableList().apply { set(ix, t) }
         if(persist) persist(listOf(t))
     }
-    fun clear() {
-        val (active, history) = state.value.partition { it.active }
-        persist(history, true)
-        state.value = active
-        warning.value=null
+    private val deleting = MutableStateFlow(false)
+    internal val removingFiles = deleting.asStateFlow()
+
+    internal fun removeHistory(ids: Set<String>, includeFiles: Boolean) {
+        if (ids.isEmpty() || deleting.value) return
+        if (!includeFiles) {
+            forget(ids)
+            return
+        }
+        val selected = state.value.filter { !it.active && it.id in ids }
+        deleting.value = true
+        storage.launch {
+            val result = removeSelectedFiles(selected) { deleteSavedVideo(app, it) }
+            withContext(Dispatchers.Main) {
+                forget(result.ids)
+                if (result.failed > 0) {
+                    warning.value = "Не удалось удалить файлов: ${result.failed}. Записи оставлены в списке. Проверьте доступ к папке и наличие файлов."
+                }
+                deleting.value = false
+            }
+        }
+    }
+
+    private fun forget(ids: Set<String>) {
+        val (kept, removed) = removeFromHistory(state.value, ids)
+        if (removed.isEmpty()) return
+        persist(removed, delete = true)
+        state.value = kept
+        warning.value = null
     }
     private fun add(tasks:List<Transfer>):List<Transfer> {
         val added=queueAdditions(state.value,tasks)

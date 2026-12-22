@@ -29,6 +29,7 @@ class PlayerProbe : Instrumentation() {
                 result.putString("phase", "save")
                 val uri = saveVideo(app, file, task).first
                 val saved = task.copy(uri = uri.toString())
+                var removed = false
                 try {
                     result.putString("phase", "permissions")
                     check(savedDocument(app.packageName, saved) == uri)
@@ -48,9 +49,16 @@ class PlayerProbe : Instrumentation() {
                     result.putString("phase", label)
                     exercise(launch, false)
                     result.putString(label, "PASS")
+                    result.putString("phase", "delete-" + label)
+                    check(!deleteSavedVideo(app, saved.copy(bytes = saved.bytes + 1)))
+                    removed = deleteSavedVideo(app, saved)
+                    check(removed)
+                    result.putString(label + "Delete", "PASS")
                 } finally {
-                    if (tree.isEmpty()) check(app.contentResolver.delete(uri, null, null) == 1)
-                    else check(DocumentsContract.deleteDocument(app.contentResolver, uri))
+                    if (!removed) {
+                        if (tree.isEmpty()) app.contentResolver.delete(uri, null, null)
+                        else DocumentsContract.deleteDocument(app.contentResolver, uri)
+                    }
                 }
                 if (tree.isEmpty()) {
                     result.putString("phase", "removed")

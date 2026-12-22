@@ -128,9 +128,11 @@ internal fun LabelIcon(resource: Int, size: Int = 19) {
 }
 
 @Composable fun Note(text:String,modifier:Modifier=Modifier)=Text(text,modifier,fontSize=12.sp,lineHeight=17.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-@Composable fun Panel(modifier:Modifier=Modifier,body:@Composable ColumnScope.()->Unit) {
+@Composable fun Panel(modifier:Modifier=Modifier, marked:Boolean=false, body:@Composable ColumnScope.()->Unit) {
     val c=MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(),color=c.surface.copy(alpha=.93f),shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,c.outlineVariant)) {
+    val fill = if (marked) lerp(c.surface, c.primary, .10f) else c.surface.copy(alpha = .93f)
+    val border = if (marked) BorderStroke(2.dp, c.primary) else BorderStroke(1.dp, c.outlineVariant)
+    Surface(modifier.fillMaxWidth(), color = fill, shape = MaterialTheme.shapes.medium, border = border) {
         Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=body)
     }
 }

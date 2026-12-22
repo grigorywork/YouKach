@@ -30,14 +30,26 @@ class LibraryProbe : Instrumentation() {
                     val task = Transfer(Links.WATCH+"abcdefghijk", "Тестовый ролик", "18", 180, "mp4",
                         file.length(), stage = Stage.FINISHED)
                     val uri = saveVideo(app, file, task).first
+                    val records = listOf("Тестовый ролик", "Второй ролик", "Ещё одно видео").map { title ->
+                        task.copy(id = java.util.UUID.randomUUID().toString(), title = title, uri = uri.toString())
+                    }
                     try {
-                        db.write(listOf(task.copy(uri=uri.toString())),false)
-                        exercise(app.queue)
+                        db.write(records.asReversed(), false)
+                        exercise(app.queue) {
+                            until("database") { db.load() == listOf(records.last()) }
+                            val contents = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                            check(contents.contentEquals(file.readBytes()))
+                            result.putString("keptVideo", "PASS")
+                            result.putString("historyDeletion", "PASS")
+                        }
+                        until("deletedRow") { db.load().isEmpty() }
+                        check(app.contentResolver.query(uri, arrayOf("_id"), null, null, null)?.use { it.count == 0 } == true)
+                        result.putString("fileDeletion","PASS")
                         check(!Engine.ready)
                         result.putString("engineIdle", "PASS")
                     } finally {
-                        db.write(listOf(task),true)
-                        check(app.contentResolver.delete(uri,null,null) == 1)
+                        db.write(records,true)
+                        app.contentResolver.delete(uri, null, null)
                     }
                 } finally { file.delete() }
             }
@@ -58,24 +70,28 @@ class LibraryProbe : Instrumentation() {
         }
     }
 
-    private fun findText(label: String, node: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow): Rect? {
+    private fun findText(label: String, node: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow, exact: Boolean = false): Rect? {
         node ?: return null
-        if (node.isVisibleToUser && node.text?.contains(label) == true) {
+        val match = if (exact) node.text?.toString() == label else
+            node.text?.contains(label) == true || node.contentDescription?.toString() == label
+        if (node.isVisibleToUser && match) {
             val rect = Rect()
             node.getBoundsInScreen(rect)
             if (!rect.isEmpty) return rect
         }
-        for (index in 0 until node.childCount) findText(label, node.getChild(index))?.let { return it }
+        for (index in 0 until node.childCount) findText(label, node.getChild(index), exact)?.let { return it }
         return null
     }
 
-    private fun tap(bounds: Rect) {
+    private fun tap(bounds: Rect, hold: Boolean = false) {
         val start = SystemClock.uptimeMillis()
         for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             try { sendPointerSync(event) } finally { event.recycle() }
-            SystemClock.sleep(80)
+            if (hold && action == MotionEvent.ACTION_DOWN) {
+                SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 1400)
+            } else SystemClock.sleep(80)
         }
     }
 
@@ -89,13 +105,13 @@ class LibraryProbe : Instrumentation() {
         } finally { shot.recycle() }
     }
 
-    private fun exercise(queue: TransferQueue) {
+    private fun exercise(queue: TransferQueue, checkKept: () -> Unit) {
         val home = startActivitySync(Intent(targetContext,MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("downloads",true))
         val monitor=addMonitor(PlayerActivity::class.java.name,null,false)
         try {
             until("button") { home.hasWindowFocus() && findText("Открыть видео")!=null }
-            val item = queue.items.value.single()
+            val item = queue.items.value.first()
             val sample = DownloadProgress(24_600_000, 120_000_000)
             runOnMainSync {
                 queue.change(item.copy(stage = Stage.FETCHING, uri = ""), persist = false)
@@ -126,9 +142,53 @@ class LibraryProbe : Instrumentation() {
             capture("playing")
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             until("back") { home.hasWindowFocus() && findText("Открыть видео")!=null }
+            exerciseSelection(queue, checkKept)
         } finally {
             removeMonitor(monitor)
             runOnMainSync { home.finish() }
         }
+    }
+
+    private fun exerciseSelection(queue: TransferQueue, checkKept: () -> Unit) {
+        fun press(label: String, hold: Boolean = false, exact: Boolean = false) {
+            until(label) { findText(label, exact = exact) != null }
+            tap(checkNotNull(findText(label, exact = exact)), hold)
+        }
+        press("Тестовый ролик", hold = true)
+        until("longPress") { findText("Выбрано 1") != null }
+        press("Все", exact = true)
+        until("selectAll") { findText("Выбрано 3") != null }
+        press("Ещё одно видео")
+        until("toggle") { findText("Выбрано 2") != null }
+        capture("selection")
+        press("Удалить выбранное")
+        until("confirm") { findText("Только из списка") != null }
+        capture("confirmation")
+        press("Отмена", exact = true)
+        until("cancel") { findText("Выбрано 2") != null && findText("Только из списка") == null }
+        check(queue.items.value.size == 3)
+        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        until("backClears") { findText("Открыть видео") != null && findText("Выбрано") == null }
+        press("Тестовый ролик", hold = true)
+        until("selectAgain") { findText("Выбрано 1") != null }
+        press("Второй ролик")
+        until("multiple") { findText("Выбрано 2") != null }
+        press("Удалить выбранное")
+        press("Только из списка")
+        until("removed") { queue.items.value.singleOrNull()?.title == "Ещё одно видео" && findText("Открыть видео") != null }
+        result.putString("multiSelect", "PASS")
+        checkKept()
+        press("Ещё одно видео", hold = true)
+        press("Удалить выбранное")
+        press("Из списка и с устройства")
+        until("confirmFile") { findText("Удалить видео с устройства?") != null }
+        capture("remove-file")
+        press("Отмена", exact = true)
+        until("cancelFile") { findText("Удалить выбранное") != null }
+        checkKept()
+        press("Удалить выбранное")
+        press("Из списка и с устройства")
+        press("Удалить", exact = true)
+        until("device") { queue.items.value.isEmpty() && findText("Загрузок пока нет") != null }
     }
 }

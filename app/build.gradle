@@ -11,16 +11,24 @@ android {
         applicationId 'ru.youkach.app'
         minSdk 26
         targetSdk 35
-        versionCode 4
+        versionCode 5
         versionName '1.0.2'
 
     }
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
+            if (project.hasProperty('shrinkProbe')) {
+                minifyEnabled true
+                shrinkResources true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            }
             ndk { abiFilters.addAll(project.hasProperty('emulatorOnly') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64']) }
         }
         release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             ndk { abiFilters.addAll(project.hasProperty('arm64Only') ? ['arm64-v8a'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64']) }
         }
     }

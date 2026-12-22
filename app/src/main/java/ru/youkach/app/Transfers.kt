@@ -130,3 +130,11 @@ internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
     }
     return ordered.requireNoNulls().asList()
 }
+
+internal fun historyIds(tasks: List<Transfer>): Set<String> = buildSet {
+    for (task in tasks) if (!task.active) add(task.id)
+}
+
+/** The first list stays in the queue. The second contains database records only. */
+internal fun removeFromHistory(tasks: List<Transfer>, ids: Set<String>) =
+    tasks.partition { it.active || it.id !in ids }

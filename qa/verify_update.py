@@ -1,4 +1,4 @@
-"""Read back the manifest from each signed revision-4 APK, including merged permissions."""
+"""Read back the manifest from each signed update APK, including merged permissions."""
 import json
 from pathlib import Path
 import re
@@ -39,9 +39,10 @@ def manifest_report(apk):
 
 def verify_update(folder):
     report={}
+    code = 5 if (folder / 'YouKach-1.0.2-r3.apk').is_file() else 4
     for suffix in ('','-arm64'):
-        file=folder/f'YouKach-1.0.2-r2{suffix}.apk'
-        entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', 4)
+        file=folder/f'YouKach-1.0.2-r{code-2}{suffix}.apk'
+        entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', code)
         entry['manifest']=manifest_report(file)
         report[file.name]=entry
     return report

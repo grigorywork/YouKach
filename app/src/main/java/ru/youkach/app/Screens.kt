@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -250,73 +249,4 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
             Action(name,count>0){start(null)}
         }
     }
-}
-
-@Composable
-fun Downloads(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
-    val ctx=LocalContext.current
-    val scanning by m.queue.scanning.collectAsStateWithLifecycle()
-    val warning by m.queue.warning.collectAsStateWithLifecycle()
-    var confirm by rememberSaveable {mutableStateOf(false)}
-    val busy=jobs.any {it.active} || scanning>0
-    val sorted=remember(jobs){displayOrder(jobs)}
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(11.dp)) {
-        item {
-            Line("Загрузки"){
-                if(busy)TextButton(onClick={m.queue.stopAll()}){Text("Отменить все")}
-                else if(jobs.isNotEmpty())TextButton(onClick={confirm=true}){Text("Очистить историю")}
-            }
-            if(scanning>0)Note("Добавляем ролики в очередь…")
-            warning?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-        }
-        if(jobs.isEmpty())item {Panel {Text("Загрузок пока нет");TextButton(onClick={m.page=0}){Text("Добавить ссылку")}}}
-        items(sorted,key={it.id}) {t->
-            Panel {
-                Text(t.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold)
-                Note(listOfNotNull(platformName(t.url),if(t.selector!="auto" && t.quality>0)"${t.quality}p" else null,
-                    t.ext.uppercase().takeIf { t.selector!="auto" || t.stage==Stage.FINISHED },
-                    t.bytes.takeIf { it > 0 && t.stage != Stage.FETCHING }?.let {
-                        if (t.stage == Stage.FINISHED) byteLabel(it) else "≈ " + byteLabel(it)
-                    }).joinToString(" · "))
-                DownloadStatus(m.queue, t)
-                Row {
-                    when(t.stage){
-                        Stage.FINISHED->{
-                            FilledTonalButton(onClick = { openVideo(ctx, t, false) }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.PlayArrow, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Открыть видео", textAlign = TextAlign.Center)
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            IconButton(onClick = { openVideo(ctx, t, true) }) {
-                                Icon(Icons.Default.Share, "Поделиться видео", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Stage.FAILED,Stage.CANCELED->TextButton(onClick={start(t)}){Text("Повторить")}
-                        Stage.FETCHING,Stage.WAIT->TextButton(onClick={m.queue.cancel(t)}){Text("Отменить")}
-                        Stage.SAVING->Unit
-                    }
-                }
-            }
-        }
-    }
-    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Очистить историю?")},text={Text("Сохранённые видео останутся на устройстве.")},
-        confirmButton={TextButton(onClick={m.queue.clear();confirm=false}){Text("Очистить")}},dismissButton={TextButton(onClick={confirm=false}){Text("Отмена")}})
-}
-
-@Composable
-private fun DownloadStatus(queue: TransferQueue, task: Transfer) {
-    val progress = if (task.stage == Stage.FETCHING) {
-        val counters = queue.progress.collectAsStateWithLifecycle()
-        // The other active download must not trigger recomposition of this row.
-        val current by remember(queue, task.id) { derivedStateOf { counters.value[task.id] } }
-        current
-    } else null
-    if (task.stage == Stage.FETCHING || task.stage == Stage.SAVING) {
-        val percent = progress?.percent ?: -1
-        if (percent >= 0) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-        else LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
-    val color = if (task.stage == Stage.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Text(progress?.label ?: task.status, fontSize = 14.sp, color = color)
 }
