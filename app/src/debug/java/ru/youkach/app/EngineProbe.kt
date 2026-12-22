@@ -51,7 +51,17 @@ class EngineProbe: Instrumentation() {
             val task = Transfer(url, "YouKach-test", option.selector, option.quality, option.ext, option.bytes)
             val request = DownloadRequests.download(task, tmp, info)
             val started = android.os.SystemClock.elapsedRealtime()
-            YoutubeDL.execute(request, task.id, false, null)
+            val reader = ProgressReader(task)
+            val samples = mutableListOf<DownloadProgress>()
+            YoutubeDL.execute(request, task.id, false) { _, _, line -> reader.accept(line)?.let(samples::add) }
+            step="bytes"
+            val total = listOf("check.mp4","check.m4a").sumOf { app.assets.open(it).use { data -> data.readBytes().size.toLong() } }
+            val last = samples.last()
+            check(last.merging && last.downloaded == total && last.total == total)
+            check(samples.zipWithNext().all { (a,b) -> a.downloaded <= b.downloaded })
+            check(samples.any { it.downloaded in 1 until total && it.percent < 100 })
+            result.putLong("received_bytes", last.downloaded)
+            result.putInt("progress_samples", samples.size)
             result.putLong("fetch_ms", android.os.SystemClock.elapsedRealtime() - started)
             val combined = DownloadRequests.output(tmp)
             step="tracks"

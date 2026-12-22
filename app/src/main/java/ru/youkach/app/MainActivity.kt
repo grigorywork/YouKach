@@ -126,7 +126,7 @@ open class MainActivity: ComponentActivity() {
                 val start: (Transfer?)->Unit = { retry ->
                     permit {
                         if (retry != null) {
-                            val task = retry.copy(stage = Stage.WAIT, error = "", progress = -1, folder = model.folders.current.tree)
+                            val task = retry.copy(stage = Stage.WAIT, error = "", folder = model.folders.current.tree)
                             reportSubmission(model.queue.start(listOf(task)))
                         } else submit()
                     }

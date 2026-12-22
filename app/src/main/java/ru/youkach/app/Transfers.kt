@@ -8,16 +8,12 @@ enum class Stage { WAIT, FETCHING, SAVING, FINISHED, FAILED, CANCELED }
 data class Transfer @JvmOverloads constructor(
     val url: String, val title: String, val selector: String, val quality: Int, val ext: String, val bytes: Long,
     val id: String = UUID.randomUUID().toString(), val stage: Stage = Stage.WAIT,
-    val progress: Int = -1, val uri: String = "", val error: String = "", val folder: String = ""
+    val uri: String = "", val error: String = "", val folder: String = ""
 ) {
     val active get() = stage==Stage.WAIT || stage==Stage.FETCHING || stage==Stage.SAVING
     val status get() = when(stage) {
         Stage.WAIT -> "В очереди"
-        Stage.FETCHING -> when(progress) {
-            -2 -> "Объединяем дорожки…"
-            -1 -> "Получаем видео…"
-            else -> "Загрузка · $progress%"
-        }
+        Stage.FETCHING -> "Получаем видео…"
         Stage.SAVING -> "Сохраняем…"
         Stage.FINISHED -> if (folder.isBlank()) "Сохранено в «Загрузки»" else "Сохранено в выбранной папке"
         Stage.FAILED -> error

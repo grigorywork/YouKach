@@ -65,7 +65,7 @@ object Engine {
         } ?: throw UserProblem("Площадка долго не отвечает. Повторите попытку.")
     }
 
-    suspend fun download(context: Context, t: Transfer, dir: File, report: (Int) -> Unit): File =
+    internal suspend fun download(context: Context, t: Transfer, dir: File, report: (DownloadProgress) -> Unit): File =
         withContext(Dispatchers.IO) {
             warm(context)
             checkFolder(context, t.folder)
@@ -85,15 +85,11 @@ object Engine {
             DownloadRequests.output(dir)
         }
 
-    private suspend fun fetch(t: Transfer, dir: File, metadata: File?, report: (Int) -> Unit) {
+    private suspend fun fetch(t: Transfer, dir: File, metadata: File?, report: (DownloadProgress) -> Unit) {
         val request = DownloadRequests.download(t, dir, metadata)
+        val reader = ProgressReader(t)
         runInterruptible {
-            YoutubeDL.execute(request, t.id, false) { progress, _, line ->
-                when {
-                    line.startsWith("[Merger]") -> report(-2)
-                    progress >= 0 && line.startsWith("[download]") -> report(progress.toInt().coerceIn(0, 100))
-                }
-            }
+            YoutubeDL.execute(request, t.id, false) { _, _, line -> reader.accept(line)?.let(report) }
         }
     }
 }

@@ -2,7 +2,6 @@ package ru.youkach.app
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -215,7 +214,7 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
                     bitmap?.let { Image(it,null,Modifier.fillMaxWidth().aspectRatio(16f/8.7f).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop) }
                     Text(video.title,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                     Note(listOfNotNull(video.platform,video.seconds.takeIf {it>0}?.let(::duration),selected.ext.uppercase(),
-                        selected.bytes.takeIf {it>0}?.let {"≈ "+Formatter.formatShortFileSize(ctx,it)}).joinToString(" · "))
+                        selected.bytes.takeIf {it>0}?.let {"≈ "+byteLabel(it)}).joinToString(" · "))
                     if(selected.silent)Text("Без звука · аудиодорожка недоступна",fontSize=13.sp,color=colors.error)
                     HorizontalDivider()
                     Line("Качество"){Picker(selected.label,video.options.map {it.label}){m.option=video.options[it]}}
@@ -273,10 +272,10 @@ fun Downloads(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
                 Text(t.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold)
                 Note(listOfNotNull(platformName(t.url),if(t.selector!="auto" && t.quality>0)"${t.quality}p" else null,
                     t.ext.uppercase().takeIf { t.selector!="auto" || t.stage==Stage.FINISHED },
-                    t.bytes.takeIf {it>0}?.let {Formatter.formatShortFileSize(ctx,it)}).joinToString(" · "))
-                if(t.stage==Stage.FETCHING && t.progress>=0)LinearProgressIndicator(progress={t.progress/100f},modifier=Modifier.fillMaxWidth())
-                else if(t.stage==Stage.FETCHING||t.stage==Stage.SAVING)LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(t.status,fontSize=14.sp,color=if(t.stage==Stage.FAILED)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    t.bytes.takeIf { it > 0 && t.stage != Stage.FETCHING }?.let {
+                        if (t.stage == Stage.FINISHED) byteLabel(it) else "≈ " + byteLabel(it)
+                    }).joinToString(" · "))
+                DownloadStatus(m.queue, t)
                 Row {
                     when(t.stage){
                         Stage.FINISHED->{
@@ -300,4 +299,19 @@ fun Downloads(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Очистить историю?")},text={Text("Сохранённые видео останутся на устройстве.")},
         confirmButton={TextButton(onClick={m.queue.clear();confirm=false}){Text("Очистить")}},dismissButton={TextButton(onClick={confirm=false}){Text("Отмена")}})
+}
+
+@Composable
+private fun DownloadStatus(queue: TransferQueue, task: Transfer) {
+    val progress = if (task.stage == Stage.FETCHING) {
+        val active by queue.progress.collectAsStateWithLifecycle()
+        active[task.id]
+    } else null
+    if (task.stage == Stage.FETCHING || task.stage == Stage.SAVING) {
+        val percent = progress?.percent ?: -1
+        if (percent >= 0) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+        else LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    val color = if (task.stage == Stage.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Text(progress?.label ?: task.status, fontSize = 14.sp, color = color)
 }

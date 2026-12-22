@@ -72,6 +72,8 @@ internal object DownloadRequests {
             .addOption("--newline")
             .addOption("--no-simulate")
             .addOption("--progress")
+            .addOption("--print", ProgressReader.PLAN)
+            .addOption("--progress-template", ProgressReader.BYTES)
             .addOption("--match-filter", "!is_live")
             .addOption("--concurrent-fragments", 4)
             .addOption("--progress-delta", "0.4")

@@ -13,11 +13,11 @@ def audit(index,folder,build):
         cases += ['mixed']
     if (LOCAL/'device').is_file():
         cases+=['QueueProbe','FolderProbe','EngineProbe','CatalogProbe','InputProbe','HistoryProbe']
-    if (LOCAL/'device').is_file() and (LOCAL/'player').is_file():
-        cases+=['PlayerProbe']
+    if (LOCAL/'device').is_file() and (LOCAL/'playback-ready').is_file():
+        cases+=['PlayerProbe','LibraryProbe']
     case=cases[index%len(cases)]
     if case.endswith('Probe'):
-        if case in ('InputProbe','PlayerProbe'):
+        if case in ('InputProbe','PlayerProbe','LibraryProbe'):
             run('adb','shell','input','keyevent','KEYCODE_WAKEUP')
             run('adb','shell','wm','dismiss-keyguard')
         data=test_device(case)

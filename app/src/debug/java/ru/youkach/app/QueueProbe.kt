@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 // Only this debug application can substitute the source. Service, database and storage are real.
 class TestApp : YouKach() {
-    var testFetch: (suspend (Transfer, File, (Int) -> Unit) -> File)? = null
-    override suspend fun download(t: Transfer, directory: File, report: (Int) -> Unit): File =
+    internal var testFetch: (suspend (Transfer, File, (DownloadProgress) -> Unit) -> File)? = null
+    override suspend fun download(t: Transfer, directory: File, report: (DownloadProgress) -> Unit): File =
         testFetch?.invoke(t,directory,report) ?: super.download(t,directory,report)
 }
 
@@ -57,7 +57,7 @@ class QueueProbe : Instrumentation() {
             try {
                 check(active<=2)
                 if (active == 2) started.complete(Unit)
-                report(15)
+                report(DownloadProgress(15000L, 100000L))
                 if (t.id==tasks[2].id) {
                     if (attempts.incrementAndGet() == 1) throw IOException("network disconnected")
                     retried.complete(Unit)
@@ -75,6 +75,9 @@ class QueueProbe : Instrumentation() {
                 check(queue.start(tasks)==Submission.DUPLICATE)
             }
             started.await()
+            result.putString("phase", "counters")
+            queue.progress.first { it.size == 2 && it.values.all { p -> p.downloaded == 15000L && p.total == 100000L } }
+            result.putString("parallelBytes","PASS")
             result.putString("phase","cancel")
             withContext(Dispatchers.Main) {
                 queue.cancel(tasks[3])
@@ -115,6 +118,7 @@ class QueueProbe : Instrumentation() {
                 delay(150)
             }
             check(peak.get()==2 && attempts.get()==2)
+            check(queue.progress.value.isEmpty())
             result.putInt("peak",peak.get())
             result.putInt("retry_attempts",attempts.get())
             result.putInt("canceled",2)

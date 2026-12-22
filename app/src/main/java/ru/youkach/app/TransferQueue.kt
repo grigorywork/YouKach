@@ -10,7 +10,7 @@ import java.io.File
 enum class Submission { ADDED, DUPLICATE, FAILED }
 
 open class YouKach : Application() {
-    internal open suspend fun download(t: Transfer, directory: File, report: (Int) -> Unit): File =
+    internal open suspend fun download(t: Transfer, directory: File, report: (DownloadProgress) -> Unit): File =
         Engine.download(this, t, directory, report)
 
     internal val folders by lazy { DownloadFolders(this) }
@@ -22,6 +22,16 @@ class TransferQueue(private val app: Application) {
     private val storage=CoroutineScope(SupervisorJob()+Dispatchers.IO.limitedParallelism(1))
     private val state=MutableStateFlow<List<Transfer>>(emptyList())
     val items = state.asStateFlow()
+
+    // At most two live counters. A new byte count must not copy or re-sort the whole history.
+    private val counters = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    internal val progress = counters.asStateFlow()
+    internal fun report(id: String, value: DownloadProgress?): Boolean {
+        val old = counters.value
+        if (old[id] == value) return false
+        counters.value = if (value == null) old - id else old + (id to value)
+        return true
+    }
     internal var cancelDownload: ((String) -> Unit)? = null
     private val feeds=mutableSetOf<Catalog>()
     val scanning=MutableStateFlow(0)

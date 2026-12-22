@@ -66,20 +66,23 @@ class TransferService : Service() {
         val active=task.copy(stage=Stage.FETCHING)
         queue.change(active)
         updateNotice(active)
+        var receiving = true
         try {
             withContext(Dispatchers.IO) { check(dir.mkdirs() || dir.isDirectory) }
             val owner = currentCoroutineContext().job
             val file = (application as YouKach).download(task, dir) { value ->
                 scope.launch {
-                    val current=queue.items.value.firstOrNull { it.id==task.id }
-                    if (workers[task.id] === owner && current?.stage==Stage.FETCHING && current.progress!=value) {
-                        val change=active.copy(progress=value)
-                        queue.change(change,false)
-                        val now=android.os.SystemClock.elapsedRealtime()
-                        if(now-lastUpdate>650) { lastUpdate=now;updateNotice(change) }
+                    if (receiving && owner.isActive && workers[task.id] === owner && queue.report(task.id, value)) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastUpdate > 650 || value.merging) {
+                            lastUpdate = now
+                            updateNotice(active)
+                        }
                     }
                 }
             }
+            receiving = false
+            queue.report(task.id, null)
             val saving=task.copy(stage=Stage.SAVING,ext=file.extension)
             queue.change(saving)
             updateNotice(saving)
@@ -100,6 +103,8 @@ class TransferService : Service() {
             queue.change(failed)
             updateNotice(failed)
         } finally {
+            receiving = false
+            queue.report(task.id, null)
             withContext(NonCancellable+Dispatchers.IO) { dir.deleteRecursively() }
         }
     }
@@ -114,15 +119,18 @@ class TransferService : Service() {
         val open=Intent(this,MainActivity::class.java).putExtra("downloads",true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val flag=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val progress = t?.let { queue.progress.value[it.id] }
+        val text = progress?.label ?: t?.status ?: "Подготовка загрузки…"
         val b=NotificationCompat.Builder(this,CHANNEL)
             .setPublicVersion(redacted)
             .setSmallIcon(R.drawable.ic_download).setContentTitle(t?.title ?: "YouKach")
-            .setContentText(t?.status ?: "Подготовка загрузки…").setOnlyAlertOnce(true)
+            .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(t?.active!=false).setAutoCancel(t?.active==false)
             .setContentIntent(PendingIntent.getActivity(this,0,open,flag))
         if (t?.stage==Stage.FETCHING) {
-            b.setProgress(100,t.progress.coerceAtLeast(0),t.progress<0)
+            val percent = progress?.percent ?: -1
+            b.setProgress(100, percent.coerceAtLeast(0), percent < 0)
                 .addAction(0,"Отменить",PendingIntent.getService(this,t.id.hashCode(),cancelIntent(this,t.id),flag))
         }
         return b.build()

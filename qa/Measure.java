@@ -46,10 +46,10 @@ public class Measure {
             titles[i] = "Серия № "+i+" | Зима. Путешествия / Тест!";
             rows[i] = "{\"id\":\""+id+"\",\"title\":\"Тест "+i+"\",\"duration\":12,\"playlist_title\":\"Канал\"}";
             active.add(new Transfer(links[i],titles[i],"auto",720,"mp4",0L,id,
-                i < 2 ? Stage.FETCHING : Stage.WAIT,-1,"",""));
+                i < 2 ? Stage.FETCHING : Stage.WAIT));
         }
         for (int i = 0; i < 100; i++) extra.add(new Transfer(links[i],titles[i],"auto",720,
-            "mp4",0L,"next"+i,Stage.WAIT,-1,"",""));
+            "mp4",0L,"next"+i,Stage.WAIT));
         System.out.println("{" + String.join(",",
             sample("parse_rows",()->{
                 int n=0;

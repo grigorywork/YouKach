@@ -49,11 +49,11 @@ public class Measure102 {
         for (int i=0; i<count; i++) {
             String id="qa"+(100000000+i);
             Stage stage=i<2 ? Stage.FETCHING : i%5==0 ? Stage.FINISHED : Stage.WAIT;
-            active.add(new Transfer(Links.WATCH+id,"Тест "+i, "auto",720,"mp4",0L,id,stage,-1,"",""));
+            active.add(new Transfer(Links.WATCH+id,"Тест "+i, "auto",720,"mp4",0L,id,stage));
         }
         for (int i=0; i<128; i++) {
             int k=rng.nextInt(count+count/4);
-            extra.add(new Transfer(Links.WATCH+"qa"+(100000000+k),"Тест "+k,"auto",720,"mp4",0L,"add"+i,Stage.WAIT,-1,"",""));
+            extra.add(new Transfer(Links.WATCH+"qa"+(100000000+k),"Тест "+k,"auto",720,"mp4",0L,"add"+i,Stage.WAIT));
         }
         System.out.println("{" + String.join(",",
             Measure.sample("media",()->{
