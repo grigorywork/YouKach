@@ -8,7 +8,7 @@ case "$variant" in
     release) tasks=(:app:testReleaseUnitTest --rerun :app:lintRelease :app:assembleRelease);;
     *) exit 2;;
 esac
-out=verification/audit-1.0.2
+out=verification/vk-playlists-1.0.2
 mkdir -p "$out"
 "${GRADLE_COMMAND:-./gradlew}" "${tasks[@]}" "${@:2}"
 PYTHONPATH=qa python3 - "$variant" "$out" <<'PY'
@@ -24,6 +24,7 @@ if [[ "$variant" == debug ]]; then
     python3 qa/video_sites.py > "$out/dispatch.json"
     python3 qa/engine_check.py > "$out/engine.json"
     python3 qa/quality.py > "$out/quality.json"
+    python3 qa/vk_playlist.py > "$out/vk-playlist.json"
     python3 qa/catalog.py > "$out/catalog.json"
     bash qa/measure.sh 10000 45 > "$out/benchmark.json"
 fi

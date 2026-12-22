@@ -35,7 +35,8 @@ class QueueProbe : Instrumentation() {
     private suspend fun exercise(app: TestApp) {
         val key = UUID.randomUUID().toString().take(6)
         val tasks=(1..4).map { n ->
-            Transfer("https://www.youtube.com/watch?v=QAtk$key$n","YouKach-$key","auto",180,"mp4",0)
+            val entry = requireNotNull(parseEntry("""{"id":"-900_$n","title":"YouKach-$key"}""", vk = true)).second
+            entry.task(180)
         }
         val ids=tasks.mapTo(hashSetOf()) { it.id }
         val queue=app.queue
@@ -121,6 +122,8 @@ class QueueProbe : Instrumentation() {
             check(queue.progress.value.isEmpty())
             result.putInt("peak",peak.get())
             result.putInt("retry_attempts",attempts.get())
+            check(tasks.all { it.url.startsWith("https://vkvideo.ru/video-900_") })
+            result.putString("vkTasks", "PASS")
             result.putInt("canceled",2)
             result.putInt("saved",finished.size)
             result.putString("phase","done")

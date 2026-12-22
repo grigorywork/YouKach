@@ -70,8 +70,9 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         input = value
         parsed = link
         if (link != null) mode = when {
+            mode == 1 && link.playlist != null -> 1
             !Links.collection(link.canonical) -> 0
-            link.canonical.contains("/playlist?") -> 1
+            Links.isPlaylist(link.canonical) -> 1
             else -> 2
         }
         exceptions.clear()
@@ -84,8 +85,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     }
 
     private fun inspectCurrent() {
-        val link = parsed?.canonical
-        if(link==null){ problem="Нужна ссылка на ролик с поддерживаемой площадки или на плейлист либо канал YouTube.";return }
+        val link = if (mode == 1) parsed?.playlist else parsed?.canonical
+        if(link==null){ problem="Вставьте ссылку на видео, плейлист VK Видео или YouTube либо канал YouTube.";return }
         if(Links.collection(link)){
             catalog=Catalog(link).also { it.load(getApplication()) }
             return

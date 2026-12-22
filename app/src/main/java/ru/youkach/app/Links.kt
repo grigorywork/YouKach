@@ -49,7 +49,11 @@ object Links {
 
     private val postId = Regex("""[a-zA-Z0-9_-]{5,32}""")
 
-    fun collection(url: String): Boolean = url.startsWith("https://www.youtube.com/") && !url.contains("/watch?")
+    internal fun isPlaylist(url: String): Boolean =
+        url.startsWith("https://www.youtube.com/playlist?") || url.startsWith(VkLinks.PLAYLIST)
+
+    fun collection(url: String): Boolean = url.startsWith(VkLinks.PLAYLIST) ||
+        (url.startsWith("https://www.youtube.com/") && !url.contains("/watch?"))
     private val playlistId = Regex("[A-Za-z0-9_-]{8,100}")
     internal class SupportedLink(val canonical: String, val original: String, val playlist: String?)
 
@@ -71,7 +75,13 @@ object Links {
             val value = clean.substring(matcher.start(), end).trimEnd { it in ".,!?)]}…»;:" }
             val uri = runCatching { URI(if (value.contains("://")) value else "https://$value") }
                 .getOrNull() ?: continue
-            val link = runCatching { canonical(uri) }.getOrNull() ?: continue
+            if (uri.rawUserInfo != null || uri.port != -1) continue
+            val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: continue
+            if (host in VkLinks.hosts) {
+                val parsed = runCatching { VkLinks.parse(uri, value) }.getOrNull() ?: continue
+                return parsed
+            }
+            val link = runCatching { canonical(uri, host) }.getOrNull() ?: continue
             val playlist = when {
                 link.startsWith("https://www.youtube.com/playlist?") -> link
                 link.startsWith("https://www.youtube.com/") -> uri.playlist()
@@ -97,9 +107,7 @@ object Links {
         return firstSupported(text)?.canonical
     }
 
-    private fun canonical(uri: URI): String? {
-        if (uri.rawUserInfo != null || uri.port != -1) return null
-        val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: return null
+    private fun canonical(uri: URI, host: String): String? {
         if (host !in primary) return VideoSites.canonical(uri, host)
         val path = uri.rawPath.trim('/').split('/')
         val id = when (host) {

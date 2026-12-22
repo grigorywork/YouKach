@@ -25,6 +25,13 @@ class CatalogProbe : Instrumentation() {
                 playlist("Эфиры", (191..300).map(::video))
             )))
             runBlocking { withTimeout(300_000) { exercise(metadata) } }
+            // VK's flat extractor supplies an owner/video id, often without a title.
+            // Every fixture URL stays local, including when a test fails unexpectedly.
+            val ids = listOf("-901_15", "702_67", "-901_15", "-12345_6789")
+            metadata.writeText(playlist("Подборка VK", ids.map {
+                """{"_type":"url","id":"$it","url":"http://127.0.0.1:1/video$it"}"""
+            }))
+            runBlocking { withTimeout(180_000) { vkPlaylist(metadata, ids.distinct()) } }
             result.putString("check", "PASS")
         } catch (e: Exception) {
             result.putString("check", "FAILED ${e.javaClass.simpleName}")
@@ -33,6 +40,26 @@ class CatalogProbe : Instrumentation() {
             metadata.delete()
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    private suspend fun vkPlaylist(metadata: File, ids: List<String>) {
+        val link = requireNotNull(Links.extract("https://vk.com/video/playlist/-901_45"))
+        val feed = Catalog(link)
+        try {
+            feed.loadFrom(Dispatchers.Main.immediate) { emit ->
+                val request = DownloadRequests.list(feed.url, metadata).addOption("--no-clean-info-json")
+                YoutubeDL.execute(request, UUID.randomUUID().toString(), false) { _, _, line -> emit(line) }
+            }
+            val listing = feed.state.first { !it.loading }
+            check(listing.problem == null && listing.name == "Подборка VK")
+            val jobs = listing.videos.map { it.task(720) }
+            check(jobs.map { it.url } == ids.map { "https://vkvideo.ru/video$it" })
+            check(jobs.all { "--no-playlist" in DownloadRequests.download(it, metadata.parentFile!!, null).buildCommand() })
+            result.putInt("vkUnique",jobs.size)
+            result.putString("vkPlaylist","PASS")
+        } finally {
+            feed.stop()
+        }
     }
 
     private fun video(i: Int) =

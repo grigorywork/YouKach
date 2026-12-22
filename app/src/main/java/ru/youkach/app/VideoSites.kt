@@ -1,16 +1,12 @@
 package ru.youkach.app
 
 import java.net.URI
-import java.net.URLDecoder
 import java.util.Locale
 
 /** Only pass standalone video URLs to the single-video engine. Never forward arbitrary redirects. */
 internal object VideoSites {
     private val rutube = Regex("""(?:live/)?video/([a-z0-9]{32})|(?:shorts|(?:play/)?embed|video/embed)/([a-z0-9]{32})""")
     private val rutubeEmbed = Regex("""(?:video|play)/embed/([0-9]{1,20})""")
-    private val vkVideo = Regex("""(?:video|clip)-?[0-9]{1,20}_[0-9]{1,20}""")
-    private val vkList = Regex("""(?:[0-9a-f]{1,128}|ln-[A-Za-z0-9]{1,128})""")
-    private val owner = Regex("""-?[0-9]{1,20}""")
     private val number = Regex("""[0-9]{1,20}""")
     private val okVideo = Regex("""(?:video|videoembed|web-api/video/moviePlayer|shorts|live)/([0-9]{1,20}(?:-[0-9]+)?)""")
     private val okId = Regex("""[0-9]{1,20}(?:-[0-9]+)?""")
@@ -28,19 +24,6 @@ internal object VideoSites {
     private val diskDomain = Regex("""(?:yadi\.sk|disk\.(?:360\.)?yandex\.(?:ru|com|by|kz|uz|az|am|com\.tr))""")
     private val yandexHosts = setOf("ya.ru", "yandex.ru", "yandex.com", "yandex.kz", "yandex.by", "yandex.uz")
     private val previewPaths = setOf("video", "video/preview", "video/search", "video/touch/preview", "video/touch/search")
-
-    private fun vk(uri: URI, path: String): String? {
-        if (path == "video_ext.php") {
-            val user = uri.parameter("oid")?.takeIf(owner::matches) ?: return null
-            val id = uri.parameter("id")?.takeIf(number::matches) ?: return null
-            val hash = uri.parameter("hash")?.takeIf(shortCode::matches)
-            return "https://vk.com/video_ext.php?oid=$user&id=$id" + (hash?.let { "&hash=$it" } ?: "")
-        }
-        val nested = uri.parameter("z")?.let { URLDecoder.decode(it, "UTF-8") }?.substringBefore('/')
-        val item = nested?.takeIf(vkVideo::matches) ?: path.takeIf(vkVideo::matches) ?: return null
-        val list = uri.parameter("list")?.takeIf(vkList::matches)
-        return "https://vkvideo.ru/$item" + (list?.let { "?list=$it" } ?: "")
-    }
 
     private fun mail(uri: URI, path: String): String? {
         mailEmbed.matchEntire(path)?.let { return "https://my.mail.ru/video/embed/" + it.groupValues[1] }
@@ -68,8 +51,6 @@ internal object VideoSites {
                 rutubeEmbed.matches(path) -> "https://rutube.ru/play/embed/" + path.substringAfterLast('/')
                 else -> null
             }
-            "vk.com", "vk.ru", "vkvideo.ru", "m.vk.com", "m.vk.ru", "m.vkvideo.ru",
-            "new.vk.com", "vksport.vk.com" -> vk(uri, path)
             "my.mail.ru", "m.my.mail.ru", "videoapi.my.mail.ru", "video.mail.ru" -> mail(uri, path)
             "ok.ru", "m.ok.ru", "odnoklassniki.ru", "m.odnoklassniki.ru" -> {
                 val id = if (path == "dk") uri.parameter("st.mvId")?.takeIf(okId::matches)

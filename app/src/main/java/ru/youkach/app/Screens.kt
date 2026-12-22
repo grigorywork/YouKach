@@ -82,7 +82,7 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
     val modes = listOf("Видео", "Плейлист", "Канал")
     val modeIcons = listOf(R.drawable.ic_video, R.drawable.ic_playlist, R.drawable.ic_channel)
     val hints = if (layout.stackedSettings) listOf("Вставить ссылку", "Плейлист", "Канал")
-        else listOf("Нажмите, чтобы вставить", "Плейлист YouTube", "Канал YouTube")
+        else listOf("Нажмите, чтобы вставить", "Плейлист VK или YouTube", "Канал YouTube")
     val values=listing?.videos.orEmpty()
     val count=if(m.all) values.size-m.exceptions.size else m.exceptions.size
     val selected=m.option

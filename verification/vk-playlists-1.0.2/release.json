@@ -1,0 +1,76 @@
+{
+  "YouKach-1.0.2-r4.apk": {
+    "bytes": 152729251,
+    "sha256": "d62f202951afdf6d6bbd50d4685968df263ea35f64a784cb07d77d664ab15885",
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "arch": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 6,
+    "debuggable": false,
+    "manifest": {
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "writeThroughApi": 28,
+      "public": [
+        "ru.youkach.app.MainActivity",
+        "ru.youkach.app.ShareActivity"
+      ],
+      "systemProtected": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "private": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider",
+        "ru.youkach.app.PlayerActivity",
+        "ru.youkach.app.TransferService"
+      ],
+      "backup": false,
+      "cleartext": false
+    }
+  },
+  "YouKach-1.0.2-r4-arm64.apk": {
+    "bytes": 56087182,
+    "sha256": "a9b2ac8dd13bf81bb3dabe67cd5aecd0af7bd6627fcd155095e1c2de5e72000d",
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "arch": [
+      "arm64-v8a"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 6,
+    "debuggable": false,
+    "manifest": {
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "writeThroughApi": 28,
+      "public": [
+        "ru.youkach.app.MainActivity",
+        "ru.youkach.app.ShareActivity"
+      ],
+      "systemProtected": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "private": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider",
+        "ru.youkach.app.PlayerActivity",
+        "ru.youkach.app.TransferService"
+      ],
+      "backup": false,
+      "cleartext": false
+    }
+  }
+}

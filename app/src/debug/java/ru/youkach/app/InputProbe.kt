@@ -5,6 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Rect
+import android.graphics.Bitmap
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -116,6 +119,18 @@ class InputProbe : Instrumentation() {
                 type = "text/plain"
                 clipData = ClipData.newRawUri("test", "content://example.test/data?source=$other".toUri())
             }.sharedLink() == null)
+            val playlist = "https://vk.com/video/playlist/-900_45"
+            runOnMainSync {
+                target.startActivity(Intent(target, ShareActivity::class.java).apply {
+                    action = Intent.ACTION_SEND
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "Подборка $playlist")
+                })
+            }
+            until("vkShare") { received.input == playlist && received.mode == 1 }
+            check(received.playlist == "https://vkvideo.ru/playlist/-900_45")
+            check(received.catalog == null && !received.loading && !Engine.ready)
+            result.putString("vkShare", "PASS")
             result.putString("manualCheck", "PASS")
             result.putString("separateTask", "PASS")
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -124,6 +139,29 @@ class InputProbe : Instrumentation() {
             result.putString("back", "PASS")
             check(!Engine.ready)
             result.putString("engineIdle", "PASS")
+            // Fill the normal playlist UI from a synthetic local stream. Never open a live link.
+            runOnMainSync {
+                clip.setPrimaryClip(ClipData.newPlainText("sample", playlist))
+                model.paste(checkNotNull(home.clipboardLink()))
+                val feed = Catalog(checkNotNull(model.playlist))
+                model.catalog = feed
+                feed.loadFrom(Dispatchers.Main.immediate) { emit ->
+                    for (n in 1..4) emit("""{"id":"-900_$n","playlist_title":"Плейлист VK Видео"}""")
+                }
+            }
+            until("vkPreview", 90_000) { model.catalog?.state?.value?.videos?.size == 4 && model.mode == 1 }
+            runOnMainSync { model.choose("https://vkvideo.ru/video-900_2") }
+            check(model.catalog!!.state.value.videos.count { model.marked(it.url) } == 3)
+            uiAutomation.waitForIdle(800, 30_000)
+            SystemClock.sleep(3000)
+            val shot = checkNotNull(uiAutomation.takeScreenshot())
+            try {
+                File(targetContext.cacheDir, "vk-playlist.png").outputStream().use {
+                    check(shot.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { shot.recycle() }
+            check(!Engine.ready)
+            result.putString("vkPasteSelection", "PASS")
         } finally {
             runOnMainSync {
                 if (original != null) clip.setPrimaryClip(original)
