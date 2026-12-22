@@ -2,6 +2,8 @@
     <application android:name="ru.youkach.app.TestApp" tools:replace="android:name"/>
     <instrumentation android:name="ru.youkach.app.EngineProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.InputProbe" android:targetPackage="${applicationId}"/>
+    <instrumentation android:name="ru.youkach.app.PlayerProbe" android:targetPackage="${applicationId}"/>
+    <instrumentation android:name="ru.youkach.app.LibraryProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.FolderProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.QueueProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.CatalogProbe" android:targetPackage="${applicationId}"/>

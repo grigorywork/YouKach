@@ -280,8 +280,15 @@ fun Downloads(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit){
                 Row {
                     when(t.stage){
                         Stage.FINISHED->{
-                            TextButton(onClick={openVideo(ctx,t,false)}){Text("Открыть")}
-                            TextButton(onClick={openVideo(ctx,t,true)}){Text("Поделиться")}
+                            FilledTonalButton(onClick = { openVideo(ctx, t, false) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.PlayArrow, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Открыть видео", textAlign = TextAlign.Center)
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            IconButton(onClick = { openVideo(ctx, t, true) }) {
+                                Icon(Icons.Default.Share, "Поделиться видео", tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
                         Stage.FAILED,Stage.CANCELED->TextButton(onClick={start(t)}){Text("Повторить")}
                         Stage.FETCHING,Stage.WAIT->TextButton(onClick={m.queue.cancel(t)}){Text("Отменить")}

@@ -63,7 +63,7 @@ internal object DownloadRequests {
     }
 
     fun download(t: Transfer, directory: File, metadata: File?): YoutubeDLRequest {
-        require(!Links.collection(t.url) && t.ext in extensions)
+        require(!Links.collection(t.url) && t.ext in extensions && validSelection(t.selector))
         val auto = t.selector == "auto"
         val selector = if (auto) autoSelector(t.quality) else t.selector
         return request(t.url, metadata)

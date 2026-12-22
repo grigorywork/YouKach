@@ -18,6 +18,10 @@ class TransferService : Service() {
     private val workers=mutableMapOf<String,Job>()
     private val manager get() = getSystemService(NotificationManager::class.java)
     private var lastUpdate = 0L
+    private val redacted by lazy {
+        NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_download)
+            .setContentTitle("YouKach").setContentText("Загрузки").build()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
@@ -57,7 +61,8 @@ class TransferService : Service() {
     }
 
     private suspend fun process(task: Transfer) {
-        val dir=File(cacheDir,"transfers/${task.id}")
+        // The working path is independent of every field read from history.
+        val dir = File(File(cacheDir, "transfers"), java.util.UUID.randomUUID().toString())
         val active=task.copy(stage=Stage.FETCHING)
         queue.change(active)
         updateNotice(active)
@@ -110,6 +115,7 @@ class TransferService : Service() {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val flag=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val b=NotificationCompat.Builder(this,CHANNEL)
+            .setPublicVersion(redacted)
             .setSmallIcon(R.drawable.ic_download).setContentTitle(t?.title ?: "YouKach")
             .setContentText(t?.status ?: "Подготовка загрузки…").setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

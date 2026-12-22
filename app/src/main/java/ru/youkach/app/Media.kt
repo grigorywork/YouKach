@@ -25,7 +25,29 @@ data class Video(val url: String, val title: String, val cover: String?, val sec
 private data class Track(val id: String, val w: Int, val h: Int, val ext: String, val size: Long, val video: Boolean, val audio: Boolean, val avc: Boolean)
 private fun JSONObject.string(key: String) = optString(key).takeUnless { it.isBlank() || it == "null" }
 
-private val formatId = Regex("[a-zA-Z0-9._-]{1,120}")
+private val formatId = Regex("[a-zA-Z0-9_][a-zA-Z0-9._-]{0,119}")
+internal fun validSelection(value: String): Boolean {
+    if (value.length !in 1..241) return false
+    val split = value.indexOf('+')
+    if (split < 0) return formatId.matches(value)
+    return formatId.matches(value.substring(0, split)) && formatId.matches(value.substring(split + 1))
+}
+
+internal fun displayTitle(value: String): String {
+    val end = minOf(value.length, 180)
+    var limit = end
+    for (i in 0 until end) if (value[i] == '\n' || value[i] == '\r') {
+        limit = i
+        break
+    }
+    if (limit > 0 && value[limit - 1].isHighSurrogate()) limit--
+    val line = value.substring(0, limit)
+    return if (line.any(::hiddenControl)) line.filterNot(::hiddenControl) else line
+}
+
+private fun hiddenControl(c: Char): Boolean = c.isISOControl() || c in '\u202A'..'\u202E' ||
+    c in '\u2066'..'\u2069' || c in '\u200E'..'\u200F' || c == '\uFEFF'
+
 private val videoTypes = setOf("mp4", "webm", "mov", "mkv")
 private val audioTypes = setOf("m4a", "webm", "mp4", "opus", "mp3", "aac", "ogg")
 private val mp4Audio = setOf("m4a", "mp4", "aac")
@@ -77,7 +99,7 @@ fun parseVideo(url: String, data: String): Video {
         .sortedByDescending { it.second }.distinctBy { it.first.quality }.map { it.first }.sortedByDescending { it.quality }
     if (options.isEmpty()) throw UserProblem("В публикации нет доступного видео.")
     val title = obj.string("title") ?: obj.string("description") ?: "Видео из ${platformName(url)}"
-    return Video(url, title.lineSequence().first().take(180), obj.string("thumbnail"), obj.optInt("duration"), options)
+    return Video(url, displayTitle(title).ifBlank { "Видео" }, obj.string("thumbnail"), obj.optInt("duration"), options)
 }
 
 private const val NAME_LENGTH = 55
@@ -85,8 +107,7 @@ private const val NAME_LENGTH = 55
 fun cleanName(title: String): String {
     val result = StringBuilder(minOf(NAME_LENGTH, title.length))
     for (c in title) {
-        val separator = c == ' ' || c.isISOControl() || c in "\\/:*?\"<>|" ||
-            c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069'
+        val separator = c == ' ' || hiddenControl(c) || c in "\\/:*?\"<>|"
         if (separator) {
             if (result.isEmpty() || result.last() == ' ') continue
             result.append(' ')

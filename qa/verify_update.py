@@ -1,0 +1,50 @@
+"""Read back the manifest from each signed revision-4 APK, including merged permissions."""
+import json
+from pathlib import Path
+import re
+import subprocess as sp
+import sys
+from verify_release import inspect, ARCHES
+
+EXPECTED = {'INTERNET','WRITE_EXTERNAL_STORAGE','POST_NOTIFICATIONS',
+            'FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC'}
+
+def manifest_report(apk):
+    xml = sp.check_output(['aapt','dump','xmltree',str(apk),'AndroidManifest.xml'],text=True)
+    for attribute in ('allowBackup','usesCleartextTraffic'):
+        assert re.search(fr'android:{attribute}\(.*?\)=\(type 0x12\)0x0$',xml,re.M), attribute
+    permissions=set(re.findall(r'android:name\(.*?\)="android.permission\.([A-Z_]+)"',xml))
+    assert permissions == EXPECTED, permissions
+    write=re.search(r'(?ms)^    E: uses-permission [^\n]*\n(?:      [^\n]*\n)*?      A: android:name[^\n]*"android.permission.WRITE_EXTERNAL_STORAGE".*?(?=^    E:)',xml)
+    assert write and '0x1c' in write.group(0) and 'maxSdkVersion' in write.group(0)
+    components = re.findall(r'(?ms)^      E: (?:activity(?:-alias)?|receiver|service|provider) .*?(?=^      E:|^    E:|\Z)',xml)
+    exported=set()
+    protected=[]
+    hidden=set()
+    for block in components:
+        name=re.search(r'android:name\(.*?\)="([^"]+)"',block).group(1)
+        if re.search(r'android:exported\(.*?\)=\(type 0x12\)0xffffffff',block):
+            if 'android.permission.DUMP' in block:
+                protected.append(name)
+            else:
+                exported.add(name)
+        else:
+            assert re.search(r'android:exported\(.*?\)=\(type 0x12\)0x0$',block,re.M)
+            hidden.add(name)
+    assert exported=={'ru.youkach.app.MainActivity','ru.youkach.app.ShareActivity'}, exported
+    assert {'ru.youkach.app.PlayerActivity','ru.youkach.app.TransferService','androidx.core.content.FileProvider'} <= hidden, hidden
+    assert not set(protected)-{'androidx.profileinstaller.ProfileInstallReceiver'}
+    return dict(permissions=sorted(permissions), writeThroughApi=28, public=sorted(exported),
+                systemProtected=sorted(protected), private=sorted(hidden),backup=False,cleartext=False)
+
+def verify_update(folder):
+    report={}
+    for suffix in ('','-arm64'):
+        file=folder/f'YouKach-1.0.2-r2{suffix}.apk'
+        entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', 4)
+        entry['manifest']=manifest_report(file)
+        report[file.name]=entry
+    return report
+
+if __name__=='__main__':
+    print(json.dumps(verify_update(Path(sys.argv[1])),indent=2))

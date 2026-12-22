@@ -12,7 +12,7 @@ public class Measure {
     private static final com.sun.management.ThreadMXBean memory =
         (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
 
-    private static String sample(String key, IntSupplier workload, int warmup, int repetitions) {
+    static String sample(String key, IntSupplier workload, int warmup, int repetitions) {
         for (int i = 0; i < warmup; i++) sink = workload.getAsInt();
         long[] times = new long[repetitions];
         long[] allocations = new long[repetitions];

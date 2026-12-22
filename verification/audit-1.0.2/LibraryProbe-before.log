@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: check=FAILED IllegalStateException
+INSTRUMENTATION_RESULT: line=ru.youkach.app.LibraryProbe.until(LibraryProbe.kt:51)
+INSTRUMENTATION_RESULT: phase=button
+INSTRUMENTATION_CODE: 1

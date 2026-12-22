@@ -87,7 +87,6 @@ open class MainActivity: ComponentActivity() {
     private val model:ScreenModel by viewModels()
     private var pending:(()->Unit)?=null
     private val share get()=this is ShareActivity
-    private var sharedUrl by mutableStateOf<String?>(null)
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if(allowed || Build.VERSION.SDK_INT>=33) pending?.invoke()
         else toast("Нет доступа к папке загрузок.")
@@ -133,13 +132,6 @@ open class MainActivity: ComponentActivity() {
                     }
                 }
                 Screen(model, share, { finish() }, start)
-                // Draw the share window before starting inspection.
-                LaunchedEffect(sharedUrl) {
-                    val link = sharedUrl ?: return@LaunchedEffect
-                    withFrameNanos { }
-                    if (model.input == link) model.open(link)
-                    sharedUrl = null
-                }
             }
         }
     }
@@ -170,8 +162,9 @@ open class MainActivity: ComponentActivity() {
             val url = intent.sharedLink()
             model.edit(url.orEmpty())
             if (url == null) model.problem = "В сообщении нет ссылки на поддерживаемое видео."
-            // Receiving a VK link only fills the field. The user starts the request explicitly.
-            sharedUrl = url?.takeUnless { model.canonicalLink?.let(::platformName) == "VK Видео" }
+            // A sender may suggest an address, but only the user may start the request.
+            // Discard the original caption, ClipData and any unrelated extras.
+            setIntent(Intent(this, ShareActivity::class.java))
         } else if(intent.getBooleanExtra("downloads",false)){model.settings=false;model.page=1}
     }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);route(intent) }

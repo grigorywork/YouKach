@@ -36,8 +36,8 @@ fun parseEntry(line: String): Pair<String, Entry>? {
                 }
                 when (key) {
                     "id" -> id = parser.getValueAsString("")
-                    "title" -> title = parser.getValueAsString("").take(180)
-                    "playlist_title" -> playlist = parser.getValueAsString("")
+                    "title" -> title = displayTitle(parser.getValueAsString(""))
+                    "playlist_title" -> playlist = displayTitle(parser.getValueAsString(""))
                     "duration" -> duration = parser.valueAsInt
                     "live_status" -> when (parser.valueAsString) {
                         "is_live", "is_upcoming", "post_live" -> return null

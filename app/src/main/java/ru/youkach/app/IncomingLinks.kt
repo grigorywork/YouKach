@@ -11,7 +11,7 @@ private fun ClipData?.links(): Sequence<CharSequence?> = sequence {
     repeat(minOf(clip.itemCount, 16)) { index ->
         val item = clip.getItemAt(index)
         yield(item.text)
-        yield(item.uri?.toString())
+        item.uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.let { yield(it.toString()) }
     }
 }
 
@@ -21,7 +21,8 @@ internal fun Context.clipboardLink(): String? = runCatching {
 }.getOrNull()
 
 internal fun Intent.sharedLink(): String? = runCatching {
-    if (action != Intent.ACTION_SEND) return null
-    val extras = sequenceOf(getCharSequenceExtra(Intent.EXTRA_TEXT), dataString, getCharSequenceExtra(Intent.EXTRA_SUBJECT))
+    if (action != Intent.ACTION_SEND || (type != "text/plain" && type != "text/uri-list")) return null
+    val link = data?.takeIf { it.scheme == "https" || it.scheme == "http" }
+    val extras = sequenceOf(getCharSequenceExtra(Intent.EXTRA_TEXT), link?.toString(), getCharSequenceExtra(Intent.EXTRA_SUBJECT))
     Links.firstPasted(extras + clipData.links())
 }.getOrNull()

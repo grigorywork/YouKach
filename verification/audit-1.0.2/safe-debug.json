@@ -1,0 +1,26 @@
+{
+  "utc": "2026-12-22T06:51:05+00:00",
+  "variant": "debug",
+  "tests": 83,
+  "skipped": 0,
+  "failures": 0,
+  "errors": 0,
+  "lintErrors": 0,
+  "lintWarnings": 7,
+  "suites": {
+    "BatchRegressionTest": 4,
+    "CatalogStreamTest": 4,
+    "DownloadRequestsTest": 7,
+    "LayoutPolicyTest": 4,
+    "LinkQualityTest": 6,
+    "ListTest": 5,
+    "MediaTest": 16,
+    "PendingFileTest": 3,
+    "PlaylistParserTest": 4,
+    "QueueTest": 8,
+    "SafetyTest": 5,
+    "SharingAndFolderTest": 8,
+    "SiteLinksTest": 3,
+    "StorageTest": 6
+  }
+}

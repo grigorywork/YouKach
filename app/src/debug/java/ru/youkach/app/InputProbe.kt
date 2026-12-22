@@ -99,6 +99,24 @@ class InputProbe : Instrumentation() {
             check(target.taskId != home.taskId)
             val received = ViewModelProvider(target)[ScreenModel::class.java]
             check(received.input == uriLink && !received.loading && received.problem == null && received.video == null)
+            check(target.intent.clipData == null && !target.intent.hasExtra(Intent.EXTRA_TEXT))
+            val other = "https://youtu.be/abcdefghijk"
+            runOnMainSync {
+                target.startActivity(Intent(target, ShareActivity::class.java).apply {
+                    action = Intent.ACTION_SEND
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "Пример $other")
+                })
+            }
+            until("newIntent") { received.input == other }
+            SystemClock.sleep(1200)
+            check(!received.loading && received.problem == null && received.video == null)
+            check(target.intent.clipData == null && !target.intent.hasExtra(Intent.EXTRA_TEXT))
+            check(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                clipData = ClipData.newRawUri("test", "content://example.test/data?source=$other".toUri())
+            }.sharedLink() == null)
+            result.putString("manualCheck", "PASS")
             result.putString("separateTask", "PASS")
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             until("return") { home.hasWindowFocus() }
