@@ -69,15 +69,9 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
 internal fun nextPending(items: List<Transfer>, running: Set<String>): Transfer? =
     items.lastOrNull { it.stage == Stage.WAIT && it.id !in running }
 
-internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
+internal fun displayOrder(tasks: List<Transfer>): List<Transfer> = buildList(tasks.size) {
     // The database presents newest first. Show waiting jobs in execution order.
-    val result = ArrayList<Transfer>(tasks.size)
-    tasks.filterTo(result) { it.stage == Stage.FETCHING || it.stage == Stage.SAVING }
-    val iterator = tasks.listIterator(tasks.size)
-    while (iterator.hasPrevious()) {
-        val job = iterator.previous()
-        if (job.stage == Stage.WAIT) result.add(job)
-    }
-    if (result.size < tasks.size) tasks.filterTo(result) { !it.active }
-    return result
+    tasks.filterTo(this) { it.stage == Stage.FETCHING || it.stage == Stage.SAVING }
+    tasks.asReversed().filterTo(this) { it.stage == Stage.WAIT }
+    if (size < tasks.size) tasks.filterTo(this) { !it.active }
 }

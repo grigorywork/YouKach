@@ -45,7 +45,7 @@ class TransferQueue(private val app: Application) {
         val list=state.value
         val ix=list.indexOfFirst { it.id==t.id }
         if(ix<0) return
-        state.value=list.toMutableList().apply { set(ix,t) }
+        if (list[ix] != t) state.value = list.toMutableList().apply { set(ix, t) }
         if(persist) persist(listOf(t))
     }
     fun clear() {

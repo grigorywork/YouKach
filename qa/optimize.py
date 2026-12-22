@@ -9,9 +9,9 @@ from timed_audit import monitor, ROOT, OUT
 snapshots=ROOT/'.gradle/performance'
 sizes=[1_000,10_000,25_000,50_000,10_000,5_000]
 
-def profile(name, size):
+def profile(name, size, rounds=9):
     env=dict(os.environ,MEASURE_CLASSES=str(snapshots / name))
-    result=subprocess.check_output(['bash','qa/measure.sh',str(size),'9'],cwd=ROOT,text=True,
+    result=subprocess.check_output(['bash','qa/measure.sh',str(size),str(rounds)],cwd=ROOT,text=True,
                                    env=env,timeout=140)
     return json.loads(result)
 
@@ -32,6 +32,9 @@ def summarize(name):
     lines=(OUT/'optimization'/'endurance.jsonl').read_text().splitlines()
     rows=[json.loads(line).get('result',{}) for line in lines]
     selected=[r for r in rows if r.get('revision')==name and r.get('after')]
+    return summarize_pairs(selected)
+
+def summarize_pairs(selected):
     if not selected:raise RuntimeError('No paired samples available')
     def aggregate(group):
         result={'pairs':len(group),'metrics':{}}
