@@ -1,0 +1,16 @@
+{
+  "rounds": 10,
+  "CatalogProbe": {
+    "preview_ms": 32720.0,
+    "end_ms": 47489.0
+  },
+  "EngineProbe": {
+    "fetch_ms": 34836.0
+  },
+  "HistoryProbe": {
+    "pairs": 60,
+    "before_ms": 1840.5,
+    "after_ms": 1312.5,
+    "median_reduction_pct": 27.77
+  }
+}
