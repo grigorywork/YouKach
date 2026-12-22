@@ -4,7 +4,9 @@ import java.net.URI
 import java.util.Locale
 
 object Links {
-    private val pattern = Regex("""(?i)(?:https?://|(?<![\w@./-])(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be|instagram\.com)/)[^\s<>"']+""")
+    internal const val INPUT_LIMIT = 8192
+    private val pattern = Regex("""(?i)(?:https?://|(?<![\w@./-])(?:[a-z0-9-]{1,64}\.){1,5}[a-z]{2,12}/)[^\s\p{Z}\u200B<>"'«»“”]+""")
+    private val invisible = Regex("""[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]""")
     internal const val WATCH = "https://www.youtube.com/watch?v="
     private const val VIDEO_ID_LENGTH = 11
 
@@ -21,7 +23,7 @@ object Links {
 
     fun collection(url: String): Boolean = url.startsWith("https://www.youtube.com/") && !url.contains("/watch?")
     private val playlistId = Regex("[A-Za-z0-9_-]{8,100}")
-    private data class SupportedLink(val canonical: String, val uri: URI)
+    private data class SupportedLink(val canonical: String, val uri: URI, val original: String)
 
     private fun URI.playlist(): String? {
         val list = rawQuery?.split('&')?.firstOrNull { it.startsWith("list=") }?.drop(5)
@@ -29,17 +31,23 @@ object Links {
     }
 
     private fun firstSupported(text: String): SupportedLink? {
-        for (match in pattern.findAll(text.take(8192))) {
+        for (match in pattern.findAll(text.take(INPUT_LIMIT).replace(invisible, ""))) {
             val value = match.value.trimEnd('.', ',', '!', '?', ')', ']', '}', '…', '»', ';', ':')
             val uri = runCatching { URI(if (value.contains("://")) value else "https://$value") }
                 .getOrNull() ?: continue
-            val link = canonical(uri) ?: continue
-            return SupportedLink(link, uri)
+            val link = runCatching { canonical(uri) }.getOrNull() ?: continue
+            return SupportedLink(link, uri, value)
         }
         return null
     }
 
+    fun firstPasted(values: Sequence<CharSequence?>): String? =
+        values.filterNotNull().firstNotNullOfOrNull { text ->
+            firstSupported(text.take(INPUT_LIMIT).toString())?.original
+        }
+
     fun playlistOf(text: String): String? {
+        if ("list=" !in text) return null
         val link = firstSupported(text) ?: return null
         if (!link.canonical.startsWith("https://www.youtube.com/")) return null
         return link.uri.playlist()
@@ -77,7 +85,7 @@ object Links {
                 val prefix = if (parts.first() == "reels") "reel" else parts.first()
                 return "https://www.instagram.com/$prefix/${parts.last()}/"
             }
-            else -> null
+            else -> return VideoSites.canonical(uri, host)
         }
         return id?.takeIf { isVideoId(it) }?.let { WATCH + it }
     }

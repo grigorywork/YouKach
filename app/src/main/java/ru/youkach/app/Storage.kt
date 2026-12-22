@@ -46,7 +46,9 @@ fun saveVideo(c: Context, file: File, task: Transfer): Pair<Uri, Long> {
     val type = mime.getValue(task.ext)
     val length = file.length()
     require(file.isFile && length > 0) { "Empty media" }
-    val uri = if (Build.VERSION.SDK_INT >= 29) {
+    val uri = if (task.folder.isNotEmpty()) {
+        saveInTree(c, task.folder, file, length, "$name.${task.ext}", type)
+    } else if (Build.VERSION.SDK_INT >= 29) {
         saveToDownloads(c, file, length, "$name.${task.ext}", type)
     } else saveToLegacyFolder(c, file, length, name, task.ext, type)
     return uri to length
@@ -127,7 +129,7 @@ fun openVideo(context: Context, t: Transfer, share: Boolean) {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(if (share) Intent.createChooser(intent,"Поделиться видео") else intent)
     } catch (_: Exception) {
-        Toast.makeText(context,"Не удалось открыть файл. Проверьте «Загрузки» и наличие плеера.",Toast.LENGTH_LONG).show()
+        Toast.makeText(context,"Не удалось открыть файл. Проверьте папку сохранения и наличие плеера.",Toast.LENGTH_LONG).show()
     }
 }
 

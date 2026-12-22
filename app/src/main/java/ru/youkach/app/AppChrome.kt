@@ -1,5 +1,7 @@
 package ru.youkach.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +56,7 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
         lerp(colors.background, colors.primary, .18f), colors.background,
         lerp(colors.background, Color(0xff9951ee), .15f)
     ))) else Modifier.background(colors.background)
-    val insets = if (share) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
+    val insets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     Box(Modifier.fillMaxSize().then(background).then(insets), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 650.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             TopBar(m, share, close, busy, layout.iconNavigation)
@@ -67,7 +69,9 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
             }
             if (layout.showFooter) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Note("Загрузки / YouKach")
+                    LabelIcon(R.drawable.ic_folder, 16)
+                    Text(m.folders.current.name, Modifier.weight(1f).padding(end = 10.dp), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = colors.onSurfaceVariant)
                     Note("MSS9LN")
                 }
             }
@@ -83,9 +87,11 @@ private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int,
         } else {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.size(33.dp))
         }
-        Text(if (m.settings) "Настройки" else "YouKach", Modifier.padding(start = 9.dp).weight(1f),
-            fontSize = 22.sp, letterSpacing = (-.7).sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
+        if (m.settings) {
+            Text("Настройки", Modifier.padding(start = 9.dp).weight(1f),
+                fontSize = 22.sp, letterSpacing = (-.7).sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Spacer(Modifier.weight(1f))
         if (share) {
             IconButton(onClick = close) { Icon(Icons.Default.Close, "Закрыть") }
         } else if (!m.settings) {
@@ -105,11 +111,20 @@ private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int,
                     }
                 }
             } else {
-                TextButton(onClick = navigate) { Text(label) }
+                TextButton(onClick = navigate) {
+                    LabelIcon(if (m.page == 1) R.drawable.ic_link else R.drawable.ic_download)
+                    Text(label)
+                }
             }
             IconButton(onClick = { m.settings = true }) { Icon(Icons.Default.Settings, "Настройки") }
         }
     }
+}
+
+@Composable
+internal fun LabelIcon(resource: Int, size: Int = 19) {
+    Icon(painterResource(resource), null, Modifier.size(size.dp))
+    Spacer(Modifier.width(6.dp))
 }
 
 @Composable fun Note(text:String,modifier:Modifier=Modifier)=Text(text,modifier,fontSize=12.sp,lineHeight=17.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -155,6 +170,11 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
 }
 
 @Composable fun Settings(m:ScreenModel, stacked: Boolean){
+    val folders = m.folders
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) m.selectFolder(uri)
+    }
+    var pickerError by remember { mutableStateOf(false) }
     val themes=listOf("Системная","Светлая","Тёмная")
     val accents=listOf("Морской","Фиолетовый","Зелёный")
     Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(15.dp)){
@@ -167,8 +187,29 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             SettingLine("Качество по умолчанию", stacked){Limit(m)}
             Note("Для подборок используется доступное качество в пределах выбранного разрешения.")
             HorizontalDivider()
-            Text("Загрузки / YouKach",fontWeight=FontWeight.Medium)
-            Note("Файлы останутся на устройстве после очистки истории.")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LabelIcon(R.drawable.ic_folder)
+                Text("Папка загрузки", fontWeight = FontWeight.Medium)
+            }
+            Note(folders.current.name)
+            OutlinedButton(onClick = {
+                pickerError = false
+                try { folderPicker.launch(null) }
+                catch (_: android.content.ActivityNotFoundException) { pickerError = true }
+            }, enabled = !folders.selecting, modifier = Modifier.fillMaxWidth()) {
+                Text(if (folders.selecting) "Проверяем папку…" else "Выбрать папку")
+            }
+            if (folders.current.tree.isNotEmpty()) {
+                TextButton(onClick = { folders.reset() }, enabled = !folders.selecting) { Text("Вернуть «Загрузки / YouKach»") }
+            }
+            if (pickerError) Text("На устройстве нет приложения для выбора папки.", color = MaterialTheme.colorScheme.error)
+            folders.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Note("Изменения действуют для новых загрузок. Задания в очереди сохранят прежнюю папку.")
+        }
+        Panel {
+            Text("Поддерживаемые площадки", fontWeight = FontWeight.Medium)
+            Note("YouTube, Instagram, RUTUBE, VK Видео, Mail.ru, Одноклассники, Яндекс Видео и Диск, Дзен, TikTok.")
+            Note("Плейлисты и каналы доступны для YouTube.")
         }
         Note("YouKach ${BuildConfig.VERSION_NAME} · MSS9LN\nyt-dlp ${Engine.VERSION} · FFmpeg · youtubedl-android 0.18.1")
         Note("Сохраняйте только видео, на скачивание которых у вас есть разрешение.")

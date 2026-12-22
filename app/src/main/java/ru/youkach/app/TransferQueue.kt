@@ -13,6 +13,7 @@ open class YouKach : Application() {
     internal open suspend fun download(t: Transfer, directory: File, report: (Int) -> Unit): File =
         Engine.download(this, t, directory, report)
 
+    internal val folders by lazy { DownloadFolders(this) }
     val queue by lazy { TransferQueue(this) }
 }
 
@@ -69,7 +70,8 @@ class TransferQueue(private val app: Application) {
         if(feed!=null && feed.state.value.loading){
             feeds.add(feed)
             scanning.value=feeds.size
-            feed.follow({ more -> add(more.map { it.task(limit) }) }) { message ->
+            val destination = tasks.firstOrNull()?.folder.orEmpty()
+            feed.follow({ more -> add(more.map { it.task(limit, destination) }) }) { message ->
                 if(message!=null) warning.value=message
                 feeds.remove(feed)
                 scanning.value=feeds.size

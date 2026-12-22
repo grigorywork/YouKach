@@ -1,0 +1,57 @@
+{
+  "MailRu": {
+    "formats": [
+      {
+        "format_id": "360p",
+        "ext": "mp4",
+        "height": 360,
+        "protocol": "http"
+      },
+      {
+        "format_id": "720p",
+        "ext": "mp4",
+        "height": 720,
+        "protocol": "http"
+      }
+    ],
+    "result": "sample",
+    "bytes": 10241
+  },
+  "Odnoklassniki": {
+    "formats": [
+      {
+        "format_id": "html5-audio-med",
+        "ext": "mp3",
+        "acodec": "mp3",
+        "vcodec": "none",
+        "protocol": "https"
+      },
+      {
+        "format_id": "html5-audio-high",
+        "ext": "mp3",
+        "acodec": "mp3",
+        "vcodec": "none",
+        "protocol": "https"
+      },
+      {
+        "format_id": "html5-video-med",
+        "ext": "mp4",
+        "acodec": "none",
+        "vcodec": null,
+        "protocol": "https"
+      },
+      {
+        "format_id": "html5-video-high",
+        "ext": "mp4",
+        "acodec": "none",
+        "vcodec": null,
+        "protocol": "https"
+      }
+    ],
+    "result": "sample",
+    "bytes": 10241
+  },
+  "Instagram": {
+    "result": "metadata unavailable"
+  }
+}

@@ -16,13 +16,17 @@ ENGINE = ROOT / 'app/src/main/res/raw/ytdlp'
 class TrackHandler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def do_GET(self):
-        if self.path not in ('/check.m4a','/check.mp4','/partial.mp4'):
+        if self.path not in ('/check.m4a','/check.mp4','/partial.mp4','/check.mp3'):
             self.send_error(404)
             return
         partial = self.path == '/partial.mp4'
-        data = (ASSETS / ('check.mp4' if partial else self.path[1:])).read_bytes()
+        if self.path == '/check.mp3':
+            data = sp.check_output(['ffmpeg','-nostdin','-v','error','-i',str(ASSETS/'check.m4a'),
+                                    '-f','mp3','pipe:1'],timeout=10)
+        else:
+            data = (ASSETS / ('check.mp4' if partial else self.path[1:])).read_bytes()
         self.send_response(200)
-        self.send_header('Content-Type','audio/mp4' if self.path.endswith('m4a') else 'video/mp4')
+        self.send_header('Content-Type','audio/mpeg' if self.path.endswith('mp3') else 'audio/mp4' if self.path.endswith('m4a') else 'video/mp4')
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         self.wfile.write(data[:160] if partial else data)
@@ -32,21 +36,25 @@ def execute(case, base, work):
     video = dict(format_id='v', url=base+video_path, ext='mp4', vcodec='avc1',
                  acodec='none', height=180)
     audio = dict(format_id='a',url=base+'/check.m4a',ext='m4a', vcodec='none',acodec='mp4a')
+    container = 'mkv' if case == 'mp3' else 'mp4'
+    if case == 'mp3':
+        video.update(format_id='html5-video-high')
+        audio.update(format_id='html5-audio-high',url=base+'/check.mp3',ext='mp3',acodec='mp3')
     tracks = [video] if case=='silent' else [audio,video]
     info = dict(id='qa',title='Тест 📹',extractor='generic',extractor_key='Generic',
                 webpage_url=base,formats=tracks)
     src = work / 'metadata.json'
     src.write_text(json.dumps(info))
-    selector = 'v' if case=='silent' else 'v+a'
+    selector = video['format_id'] if case=='silent' else video['format_id']+'+'+audio['format_id']
     cmd = [sys.executable, str(ENGINE), '--ignore-config','--no-cache-dir','--load-info-json',
            str(src), '--no-playlist','--no-warnings','--retries','0','--socket-timeout','4',
-           '--no-simulate','--progress','--match-filter','!is_live','--merge-output-format','mp4',
+           '--no-simulate','--progress','--match-filter','!is_live','--merge-output-format',container,
            '--abort-on-unavailable-fragments','--concurrent-fragments','4','-f',selector,
            '-o',str(work/'clip.%(ext)s')]
     start=time.monotonic()
     process=sp.run(cmd, capture_output=True, timeout=40)
     elapsed=round(time.monotonic()-start,3)
-    output=work/'clip.mp4'
+    output=work/f'clip.{container}'
     if case in ('missing','truncated'):
         assert process.returncode!=0 and not output.exists(), f'{case} published an incomplete file'
         return dict(case=case, rejected=True, seconds=elapsed)
@@ -72,7 +80,7 @@ def exercise(case):
             server.shutdown()
             worker.join()
 
-CASES=('merged','silent','missing','truncated')
+CASES=('merged','mp3','silent','missing','truncated')
 if __name__=='__main__':
     assert hashlib.sha256(ENGINE.read_bytes()).hexdigest()=='64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf'
     print(json.dumps([exercise(case) for case in CASES],indent=2))

@@ -68,6 +68,7 @@ object Engine {
     suspend fun download(context: Context, t: Transfer, dir: File, report: (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
             warm(context)
+            checkFolder(context, t.folder)
             checkCapacity(context, dir, t.bytes)
             val json = if (t.selector == "auto") null else cache.take(t.url)
             val metadata = json?.let { File(dir, "metadata.json") }

@@ -15,8 +15,9 @@ class LayoutPolicyTest {
         assertTrue(ui.showFooter)
         assertFalse(ui.compactIntro || ui.iconNavigation || ui.stackedSettings || ui.scrollTabs)
     }
-    @Test fun progressLabelDoesNotSqueezeBrand() {
-        assertTrue(layoutPolicy(360,800,1f,true,false).iconNavigation)
+    @Test fun progressLabelFitsBesideTheStandaloneLogo() {
+        assertFalse(layoutPolicy(360,800,1f,true,false).iconNavigation)
+        assertTrue(layoutPolicy(320,615,1.3f,true,false).iconNavigation)
         assertFalse(layoutPolicy(600,800,1f,true,false).iconNavigation)
     }
     @Test fun keyboardAndLandscapeKeepActionsAccessible() {

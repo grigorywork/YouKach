@@ -1,0 +1,78 @@
+{
+  "utc": "2026-12-22T05:55:11.143796+00:00",
+  "dispatch": {
+    "Rutube": 2,
+    "RutubeEmbed": 1,
+    "VK": 5,
+    "MailRu": 4,
+    "Odnoklassniki": 3,
+    "YandexVideoPreview": 2,
+    "YandexVideo": 2,
+    "YandexDisk": 3,
+    "ZenYandex": 3,
+    "TikTok": 2,
+    "TikTokVM": 3,
+    "Youtube": 1,
+    "Instagram": 1
+  },
+  "external_metadata": {
+    "Rutube": {
+      "result": "error",
+      "reason": "HTTP Error 403"
+    },
+    "RutubeEmbed": {
+      "result": "error",
+      "reason": "HTTP Error 403"
+    },
+    "VK": {
+      "result": "error",
+      "reason": "Tunnel connection failed: 403"
+    },
+    "MailRu": {
+      "result": "metadata",
+      "formats": 2,
+      "seconds": 5.1,
+      "video": 2
+    },
+    "Odnoklassniki": {
+      "result": "metadata",
+      "formats": 4,
+      "seconds": 4.17,
+      "video": 2
+    },
+    "YandexVideoPreview": {
+      "result": "error",
+      "reason": "Unable to extract"
+    },
+    "YandexVideo": {
+      "result": "error",
+      "reason": "other"
+    },
+    "YandexDisk": {
+      "result": "error",
+      "reason": "HTTP Error 404"
+    },
+    "ZenYandex": {
+      "result": "error",
+      "reason": "Tunnel connection failed: 403"
+    },
+    "TikTok": {
+      "result": "error",
+      "reason": "other"
+    },
+    "TikTokVM": {
+      "result": "error",
+      "reason": "Unsupported URL"
+    },
+    "Youtube": {
+      "result": "error",
+      "reason": "Tunnel connection failed: 403"
+    },
+    "Instagram": {
+      "result": "metadata",
+      "formats": 9,
+      "seconds": 3.16,
+      "video": 8
+    }
+  }
+}

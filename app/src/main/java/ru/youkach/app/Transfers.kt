@@ -5,10 +5,10 @@ import java.util.UUID
 
 enum class Stage { WAIT, FETCHING, SAVING, FINISHED, FAILED, CANCELED }
 
-data class Transfer(
+data class Transfer @JvmOverloads constructor(
     val url: String, val title: String, val selector: String, val quality: Int, val ext: String, val bytes: Long,
     val id: String = UUID.randomUUID().toString(), val stage: Stage = Stage.WAIT,
-    val progress: Int = -1, val uri: String = "", val error: String = ""
+    val progress: Int = -1, val uri: String = "", val error: String = "", val folder: String = ""
 ) {
     val active get() = stage==Stage.WAIT || stage==Stage.FETCHING || stage==Stage.SAVING
     val status get() = when(stage) {
@@ -19,18 +19,18 @@ data class Transfer(
             else -> "Загрузка · $progress%"
         }
         Stage.SAVING -> "Сохраняем…"
-        Stage.FINISHED -> "Сохранено в «Загрузки»"
+        Stage.FINISHED -> if (folder.isBlank()) "Сохранено в «Загрузки»" else "Сохранено в выбранной папке"
         Stage.FAILED -> error
         Stage.CANCELED -> "Отменено"
     }
     fun json() = JSONObject().put("url",url).put("title",title).put("selector",selector).put("quality",quality)
-        .put("ext",ext).put("bytes",bytes).put("id",id).put("stage",stage.name).put("uri",uri).put("error",error)
+        .put("ext",ext).put("bytes",bytes).put("id",id).put("stage",stage.name).put("uri",uri).put("error",error).put("folder",folder)
 
     companion object {
         fun restore(o: JSONObject): Transfer {
             val t = Transfer(o.getString("url"),o.getString("title"),o.getString("selector"),o.getInt("quality"),
                 o.getString("ext"),o.getLong("bytes"),o.getString("id"), Stage.valueOf(o.getString("stage")),
-                uri=o.optString("uri"),error=o.optString("error"))
+                uri=o.optString("uri"),error=o.optString("error"),folder=o.optString("folder"))
             return if (t.active) t.copy(stage=Stage.FAILED,error="Загрузка прервана. Можно повторить.") else t
         }
     }

@@ -11,7 +11,7 @@ import java.io.IOException
 
 
 data class Entry(val url: String, val title: String, val duration: Int) {
-    fun task(limit: Int) = Transfer(url,title,"auto",limit,"mp4",0)
+    fun task(limit: Int, folder: String = "") = Transfer(url,title,"auto",limit,"mp4",0, folder = folder)
 }
 data class Listing(val name: String, val videos: List<Entry> = emptyList(), val loading: Boolean = true, val problem: String? = null)
 

@@ -2,5 +2,5 @@
     <path android:fillColor="#F5F6FA" android:pathData="M33,4h42q29,0 29,29v42q0,29 -29,29h-42q-29,0 -29,-29v-42q0,-29 29,-29"/>
     <group android:translateX="21" android:translateY="21" android:scaleX="1.65" android:scaleY="1.65">
     <path android:fillColor="#835AF0" android:pathData="M1,5Q0,3 3,3h6q2,0 3,2l8,10 8,-10q1,-2 3,-2h6q3,0 2,2L22,26q-2,2 -4,0Z"/>
-    <path android:fillColor="#36C9ED" android:pathData="M3,21h7l10,10 10,-10h7v5L24,38h-8L3,26z"/>
+    <path android:fillColor="#835AF0" android:pathData="M1,18H9L20,31L31,18H39L22,38Q20,40 18,38Z"/>
 </group></vector>

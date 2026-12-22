@@ -4,9 +4,4 @@
         <item name="android:windowBackground">#F7F6FC</item>
         <item name="android:colorAccent">#5542A4</item>
     </style>
-    <style name="ShareTheme" parent="AppTheme">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">true</item>
-    </style>
 </resources>

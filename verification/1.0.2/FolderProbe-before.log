@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: check=FAILED ExecutionException
+INSTRUMENTATION_RESULT: line=ru.youkach.app.FolderProbe.onStart(FolderProbe.kt:31)
+INSTRUMENTATION_RESULT: persisted=PASS
+INSTRUMENTATION_CODE: 1
