@@ -1,0 +1,38 @@
+[
+  {
+    "case": "merged",
+    "streams": [
+      "video",
+      "audio"
+    ],
+    "bytes": 62410,
+    "seconds": 1.123
+  },
+  {
+    "case": "mp3",
+    "streams": [
+      "video",
+      "audio"
+    ],
+    "bytes": 60533,
+    "seconds": 1.378
+  },
+  {
+    "case": "silent",
+    "streams": [
+      "video"
+    ],
+    "bytes": 43551,
+    "seconds": 0.984
+  },
+  {
+    "case": "missing",
+    "rejected": true,
+    "seconds": 1.217
+  },
+  {
+    "case": "truncated",
+    "rejected": true,
+    "seconds": 0.928
+  }
+]

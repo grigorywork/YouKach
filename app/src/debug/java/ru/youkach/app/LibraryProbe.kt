@@ -1,6 +1,7 @@
 package ru.youkach.app
 
 import android.app.Instrumentation
+import androidx.core.content.edit
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -20,10 +21,13 @@ class LibraryProbe : Instrumentation() {
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
 
     override fun onStart() {
+        val prefs = targetContext.getSharedPreferences("options", android.content.Context.MODE_PRIVATE)
+        val oldView = prefs.getBoolean("compactDownloads", false)
         try {
             TransferDatabase(targetContext).use { db ->
                 val app = targetContext.applicationContext as YouKach
                 check(app.folders.current.name == "YouKachQA" && db.load().isEmpty())
+                prefs.edit { putBoolean("compactDownloads", false) }
                 val file = File.createTempFile("test", ".mp4", app.cacheDir)
                 try {
                     file.writeBytes(app.assets.open("check.mp4").use { it.readBytes() })
@@ -57,6 +61,8 @@ class LibraryProbe : Instrumentation() {
         } catch (e: Exception) {
             result.putString("check", "FAILED " + e.javaClass.simpleName)
             result.putString("line", e.stackTrace.firstOrNull { it.fileName == "LibraryProbe.kt" }.toString())
+        } finally {
+            prefs.edit { putBoolean("compactDownloads", oldView) }
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
     }
@@ -75,8 +81,14 @@ class LibraryProbe : Instrumentation() {
         val match = if (exact) node.text?.toString() == label else
             node.text?.contains(label) == true || node.contentDescription?.toString() == label
         if (node.isVisibleToUser && match) {
+            // The description belongs to the glyph. Compare and tap the clickable parent,
+            // whose touch target includes the padding around the glyph.
+            var target: AccessibilityNodeInfo = node
+            if (label == "Открыть видео" || label == "Поделиться видео") {
+                while (!target.isClickable) target = target.parent ?: return null
+            }
             val rect = Rect()
-            node.getBoundsInScreen(rect)
+            target.getBoundsInScreen(rect)
             if (!rect.isEmpty) return rect
         }
         for (index in 0 until node.childCount) findText(label, node.getChild(index), exact)?.let { return it }
@@ -124,8 +136,33 @@ class LibraryProbe : Instrumentation() {
                 queue.report(item.id, null)
                 queue.change(item, persist = false)
             }
-            until("ready") { findText("Открыть видео") != null }
+            until("frame") { findText("Кадр из видео") != null && findText("00:02") != null }
+            result.putString("firstFrame", "PASS")
+            val prefs = targetContext.getSharedPreferences("options", android.content.Context.MODE_PRIVATE)
+            fun checkActions(view: String) {
+                until(view) { findText("Открыть видео") != null && findText("Поделиться видео") != null }
+                val root = checkNotNull(uiAutomation.rootInActiveWindow)
+                val play = checkNotNull(findText("Открыть видео", root))
+                val share = checkNotNull(findText("Поделиться видео", root))
+                result.putString(view, "play=${play.toShortString()} share=${share.toShortString()}")
+                check(kotlin.math.abs(play.width() - share.width()) <= 1 && play.height() == share.height())
+                check(play.right <= share.left)
+            }
+            checkActions("cardActions")
             capture("downloads")
+            val y = checkNotNull(findText("Открыть видео")).centerY()
+            tap(checkNotNull(findText("Компактный список")))
+            until("compact") {
+                prefs.getBoolean("compactDownloads", false) && findText("Открыть видео")?.let { it.centerY() < y } == true
+            }
+            checkActions("listActions")
+            capture("compact")
+            result.putString("equalActions","PASS")
+            tap(checkNotNull(findText("Крупные карточки")))
+            until("cards") {
+                !prefs.getBoolean("compactDownloads", true) && findText("Открыть видео")?.centerY() == y
+            }
+            result.putString("switch","PASS")
             tap(checkNotNull(findText("Открыть видео")))
             val screen = checkNotNull(waitForMonitorWithTimeout(monitor,120_000)) as PlayerActivity
             until("video") {

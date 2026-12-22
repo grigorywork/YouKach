@@ -30,6 +30,7 @@ private class Removal(val ids: Set<String>, val all: Boolean, val files: Int = 0
 @Composable
 fun Downloads(m: ScreenModel, jobs: List<Transfer>, start: (Transfer?) -> Unit) {
     val queue = m.queue
+    val frames = remember { VideoFrames() }
     val scanning by queue.scanning.collectAsStateWithLifecycle()
     val warning by queue.warning.collectAsStateWithLifecycle()
     val deleting by queue.removingFiles.collectAsStateWithLifecycle()
@@ -58,16 +59,31 @@ fun Downloads(m: ScreenModel, jobs: List<Transfer>, start: (Transfer?) -> Unit) 
                     removal = Removal(ids, all = false, files = files)
                 })
         } else {
-            Line("Загрузки") {
-                if (deleting) {
-                    Note("Удаляем видео…")
-                } else if (jobs.any { it.active } || scanning > 0) {
-                    TextButton(onClick = { queue.stopAll() }) { Text("Отменить все") }
-                } else if (jobs.isNotEmpty()) {
-                    TextButton(onClick = { removal = Removal(historyIds(jobs), all = true) }) { Text("Очистить историю") }
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Загрузки", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                DownloadViewPicker(m.compactDownloads, m::chooseDownloadView)
+                if (!deleting && (jobs.isNotEmpty() || scanning > 0)) {
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Действия с загрузками") }
+                        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                            if (jobs.any { it.active } || scanning > 0) {
+                                DropdownMenuItem(text = { Text("Отменить все") }, onClick = {
+                                    expanded = false
+                                    queue.stopAll()
+                                })
+                            } else {
+                                DropdownMenuItem(text = { Text("Очистить историю") }, onClick = {
+                                    expanded = false
+                                    removal = Removal(historyIds(jobs), all = true)
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }
+        if (deleting) Note("Удаляем видео…")
         if (scanning > 0) Note("Добавляем ролики в очередь…")
         warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -78,7 +94,7 @@ fun Downloads(m: ScreenModel, jobs: List<Transfer>, start: (Transfer?) -> Unit) 
                 }
             }
             items(sorted, key = { it.id }) { task ->
-                DownloadCard(queue, task, selecting, task.id in selected, { toggle(task.id) }, start)
+                DownloadCard(queue, task, frames, m.compactDownloads, selecting, task.id in selected, { toggle(task.id) }, start)
             }
         }
     }
@@ -148,7 +164,8 @@ private fun SelectionBar(count: Int, close: () -> Unit, selectAll: () -> Unit, d
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadCard(
-    queue: TransferQueue, task: Transfer, selecting: Boolean, marked: Boolean,
+    queue: TransferQueue, task: Transfer, frames: VideoFrames, compact: Boolean,
+    selecting: Boolean, marked: Boolean,
     toggle: () -> Unit, start: (Transfer?) -> Unit
 ) {
     val ctx = LocalContext.current
@@ -162,6 +179,10 @@ private fun DownloadCard(
             onClickLabel = if (selecting || !ready) null else "Открыть видео",
             onClick = { if (selecting || !ready) toggle() else openVideo(ctx, task, false) }
         )
+    if (ready) {
+        SavedVideoCard(task, frames, compact, selecting, marked, modifier)
+        return
+    }
     Panel(modifier, marked = marked) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(task.title, Modifier.weight(1f), maxLines = 2,
@@ -173,27 +194,16 @@ private fun DownloadCard(
         }
         Note(listOfNotNull(platformName(task.url),
             if (task.selector != "auto" && task.quality > 0) "${task.quality}p" else null,
-            task.ext.uppercase().takeIf { task.selector != "auto" || ready },
+            task.ext.uppercase().takeIf { task.selector != "auto" },
             task.bytes.takeIf { it > 0 && task.stage != Stage.FETCHING }?.let {
-                if (ready) byteLabel(it) else "≈ " + byteLabel(it)
+                "≈ " + byteLabel(it)
             }).joinToString(" · "))
         DownloadStatus(queue, task)
         if (!selecting || task.active) {
             when (task.stage) {
-                Stage.FINISHED -> Row {
-                    FilledTonalButton(onClick = { openVideo(ctx, task, false) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.PlayArrow, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Открыть видео", textAlign = TextAlign.Center)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    IconButton(onClick = { openVideo(ctx, task, true) }) {
-                        Icon(Icons.Default.Share, "Поделиться видео", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
                 Stage.FAILED, Stage.CANCELED -> TextButton(onClick = { start(task) }) { Text("Повторить") }
                 Stage.FETCHING, Stage.WAIT -> TextButton(onClick = { queue.cancel(task) }) { Text("Отменить") }
-                Stage.SAVING -> Unit
+                Stage.SAVING, Stage.FINISHED -> Unit
             }
         }
     }

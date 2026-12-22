@@ -28,6 +28,13 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     var accent by mutableIntStateOf(pref.getInt("accent",0).coerceIn(0, 2))
     var glass by mutableStateOf(pref.getBoolean("glass",false))
     var limit by mutableIntStateOf(pref.getInt("limit",0).takeIf { it in limits } ?: 0)
+    var compactDownloads by mutableStateOf(pref.getBoolean("compactDownloads", false))
+        private set
+    fun chooseDownloadView(compact: Boolean) {
+        if (compactDownloads == compact) return
+        compactDownloads = compact
+        pref.edit().putBoolean("compactDownloads", compact).apply()
+    }
     var page by mutableIntStateOf(0)
     var settings by mutableStateOf(false)
     var input by mutableStateOf("")
