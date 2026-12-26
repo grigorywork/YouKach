@@ -35,11 +35,17 @@ def sample(url):
         if len(files)!=1 or files[0].suffix=='.part' or files[0].stat().st_size>12*1024*1024:
             return {'result':'not_saved_within_limit'}
         video, = files
-        decoded=sp.run(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','json',str(video)],
+        decoded=sp.run(['ffprobe','-v','error','-protocol_whitelist','file','-show_entries','stream=codec_type','-of','json',str(video)],
                        capture_output=True,timeout=10)
         if decoded.returncode or [r['codec_type'] for r in json.loads(decoded.stdout)['streams']] != ['video']:
             return {'result':'invalid_video'}
-        return {'result':'verified_video_only', 'bytes':video.stat().st_size}
+        # Check actual frame decoding as well as container metadata. Limit work on untrusted files.
+        frame = sp.run(['ffmpeg', '-v', 'error', '-nostdin', '-xerror', '-protocol_whitelist', 'file',
+                        '-threads', '1', '-i', str(video), '-map', '0:v:0', '-an', '-frames:v', '1',
+                        '-f', 'framemd5', 'pipe:1'], capture_output=True, timeout=15)
+        if frame.returncode or not any(line.startswith(b'0,') for line in frame.stdout.splitlines()):
+            return {'result': 'frame_decode_failed'}
+        return {'result': 'verified_video_only', 'bytes': video.stat().st_size, 'firstFrameDecoded': True}
 
 
 if __name__ == '__main__':

@@ -9,4 +9,5 @@
     <instrumentation android:name="ru.youkach.app.QueueProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.CatalogProbe" android:targetPackage="${applicationId}"/>
     <instrumentation android:name="ru.youkach.app.HistoryProbe" android:targetPackage="${applicationId}"/>
+    <instrumentation android:name="ru.youkach.app.LauncherProbe" android:targetPackage="${applicationId}"/>
 </manifest>

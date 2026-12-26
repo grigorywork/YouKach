@@ -1,0 +1,24 @@
+{
+  "Mail.ru #10": {
+    "result": "no_bounded_silent_format"
+  },
+  "Одноклассники #14": {
+    "result": "verified_video_only",
+    "bytes": 2268024,
+    "firstFrameDecoded": true
+  },
+  "Instagram": {
+    "result": "verified_video_only",
+    "bytes": 207035,
+    "firstFrameDecoded": true
+  },
+  "Mail.ru": {
+    "result": "no_bounded_silent_format"
+  },
+  "TikTok": {
+    "result": "no_bounded_silent_format"
+  },
+  "Яндекс Диск": {
+    "result": "no_bounded_silent_format"
+  }
+}

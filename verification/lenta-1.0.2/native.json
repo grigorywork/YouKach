@@ -1,0 +1,40 @@
+{
+  "network": false,
+  "handlers": {
+    "RutubePlaylist": {
+      "pages": 2,
+      "rows": 2,
+      "single": "Rutube"
+    },
+    "RutubeChannel": {
+      "pages": 2,
+      "rows": 2,
+      "single": "Rutube"
+    },
+    "RutubeChannelShorts": {
+      "pages": 2,
+      "rows": 2,
+      "single": "Rutube"
+    },
+    "RutubePerson": {
+      "pages": 2,
+      "rows": 2,
+      "single": "Rutube"
+    },
+    "RutubeTags": {
+      "pages": 2,
+      "rows": 2,
+      "single": "Rutube"
+    },
+    "ZenYandexChannel": {
+      "pages": 2,
+      "rows": 2,
+      "single": "ZenYandex"
+    },
+    "VKUserVideos": {
+      "pages": 2,
+      "rows": 2,
+      "single": "VK"
+    }
+  }
+}

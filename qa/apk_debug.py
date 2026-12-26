@@ -5,6 +5,7 @@ import re
 import subprocess as sp
 from zipfile import ZipFile
 from timed_audit import ROOT
+from launcher import launcher_report
 
 FILE = ROOT / 'app/build/outputs/apk/debug/app-debug.apk'
 COMPONENT = 'ru.youkach.app.EngineProbe'
@@ -25,5 +26,6 @@ def inspect(path):
         assert hashlib.sha256(engine).hexdigest()=='64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf'
         for name in ['check.mp4','check.m4a']:
             assert apk.read('assets/'+name)==(ROOT/'app/src/debug/assets'/name).read_bytes()
-    print('Verified instrumentation, package, provider, signature, embedded runtime and test media')
+    launcher_report(path)
+    print('Verified launcher, instrumentation, package, provider, signature, embedded runtime and test media')
 if __name__ == '__main__': inspect(FILE)

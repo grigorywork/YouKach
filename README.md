@@ -1,8 +1,8 @@
 # YouKach для Android
 
-YouKach 1.0.2, тестовая сборка 10, сохраняет доступное видео по ссылке на Android 8 и новее. Используйте только те материалы, которые вам разрешено скачивать.
+YouKach 1.0.2, тестовая сборка 11, сохраняет доступное видео по ссылке на Android 8 и новее. Используйте только те материалы, которые вам разрешено скачивать.
 
-[Главный экран](verification/home-1.0.2/home.png) · [Недавние](verification/home-1.0.2/recent.png) · [Скачиваются](verification/home-1.0.2/home-active.png) · [Крупные карточки](verification/home-1.0.2/downloads.png) · [Компактный список](verification/home-1.0.2/compact.png) · [Плеер](verification/home-1.0.2/playing.png)
+[Ярлык «Лента»](verification/lenta-1.0.2/launcher-system.png) · [Проверки сборки 11](verification/lenta-1.0.2/README.md) · [Главный экран](verification/home-1.0.2/home.png) · [Недавние](verification/home-1.0.2/recent.png) · [Скачиваются](verification/home-1.0.2/home-active.png) · [Крупные карточки](verification/home-1.0.2/downloads.png) · [Компактный список](verification/home-1.0.2/compact.png) · [Плеер](verification/home-1.0.2/playing.png)
 
 ## Главный экран
 
@@ -29,7 +29,7 @@ YouKach 1.0.2, тестовая сборка 10, сохраняет доступ
 
 ## Варианты ссылок в проверке
 
-Состояние проверок приведено в [таблице по площадкам](verification/collections-1.0.2/README.md). До полного подтверждения на реальных ссылках сборка 10 остаётся тестовой. Автоматическую отправку можно запустить только для отдельного файла. Для групповой загрузки выберите обычное действие YouKach.
+Результаты сетевых проверок приведены в [таблице по площадкам](verification/lenta-1.0.2/README.md). До полного подтверждения на реальных ссылках сборка 11 остаётся тестовой. Автоматическую отправку можно запустить только для отдельного файла. Для групповой загрузки выберите обычное действие YouKach.
 
 | Площадка | Виды ссылок |
 | --- | --- |
@@ -124,6 +124,7 @@ YouKach 1.0.2, тестовая сборка 10, сохраняет доступ
 
 Для PlayerProbe также требуется YouKachQA. Проверка открывает локальное видео через MediaStore и выбранную папку, ожидает кадры и проверяет возврат и обработку удалённого файла. LibraryProbe запускается только при пустой истории на тестовом эмуляторе и проверяет переход с кнопки в карточке. Все записи этих сценариев временные.
 
+    adb shell am instrument -w ru.youkach.app.debug/ru.youkach.app.LauncherProbe
     adb shell am instrument -w ru.youkach.app.debug/ru.youkach.app.PlayerProbe
     adb shell am instrument -w ru.youkach.app.debug/ru.youkach.app.LibraryProbe
     adb shell am instrument -w ru.youkach.app.debug/ru.youkach.app.InputProbe

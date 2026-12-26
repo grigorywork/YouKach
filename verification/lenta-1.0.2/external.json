@@ -1,0 +1,240 @@
+{
+  "utc": "2026-12-26T22:20:52+00:00",
+  "live": true,
+  "downloaded_media": false,
+  "collection_sample_limit": 2,
+  "metadata_attempts": 32,
+  "status_counts": {
+    "http_403": 5,
+    "proxy_refused": 10,
+    "metadata": 4,
+    "no_bundled_test_case": 11,
+    "extraction_error": 3,
+    "http_503": 2,
+    "http_404": 2,
+    "metadata_error": 1,
+    "unsupported": 2,
+    "empty": 2,
+    "flat_entries": 1
+  },
+  "platforms": {
+    "RUTUBE": {
+      "video": {
+        "handler": "Rutube",
+        "marked_working": true,
+        "status": "http_403"
+      },
+      "video_RutubeEmbed": {
+        "handler": "RutubeEmbed",
+        "marked_working": true,
+        "status": "http_403"
+      },
+      "channel": {
+        "handler": "RutubeChannel",
+        "marked_working": true,
+        "status": "http_403"
+      },
+      "playlist": {
+        "handler": "RutubePlaylist",
+        "marked_working": true,
+        "status": "http_403"
+      },
+      "shorts": {
+        "handler": "RutubeChannel",
+        "marked_working": true,
+        "status": "http_403"
+      }
+    },
+    "VK Видео": {
+      "video": {
+        "handler": "VK",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "channel": {
+        "handler": "VKUserVideos",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "playlist": {
+        "handler": "VKUserVideos",
+        "marked_working": true,
+        "status": "proxy_refused"
+      }
+    },
+    "Mail.ru": {
+      "video": {
+        "handler": "MailRu",
+        "marked_working": true,
+        "status": "metadata",
+        "video_formats": 2
+      },
+      "channel": {
+        "status": "no_bundled_test_case"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "Одноклассники": {
+      "video": {
+        "handler": "Odnoklassniki",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "channel": {
+        "status": "no_bundled_test_case"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "Яндекс Видео": {
+      "video": {
+        "handler": "YandexVideoPreview",
+        "marked_working": true,
+        "status": "extraction_error"
+      },
+      "video_YandexVideo": {
+        "handler": "YandexVideo",
+        "marked_working": true,
+        "status": "http_503"
+      },
+      "video_preview": {
+        "handler": "YandexVideoPreview",
+        "marked_working": true,
+        "status": "extraction_error"
+      },
+      "video_stream": {
+        "handler": "YandexVideo",
+        "marked_working": true,
+        "status": "http_503"
+      },
+      "channel": {
+        "status": "no_bundled_test_case"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "Яндекс Диск": {
+      "video": {
+        "handler": "YandexDisk",
+        "marked_working": true,
+        "status": "http_404"
+      },
+      "video_disk360": {
+        "handler": "YandexDisk",
+        "marked_working": true,
+        "status": "metadata",
+        "video_formats": 11
+      },
+      "video_public": {
+        "handler": "YandexDisk",
+        "marked_working": true,
+        "status": "http_404"
+      },
+      "channel": {
+        "status": "no_bundled_test_case"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "Дзен": {
+      "video": {
+        "handler": "ZenYandex",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "channel": {
+        "handler": "ZenYandexChannel",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "TikTok": {
+      "video": {
+        "handler": "TikTok",
+        "marked_working": true,
+        "status": "metadata_error"
+      },
+      "video_TikTokVM": {
+        "handler": "TikTokVM",
+        "marked_working": true,
+        "status": "unsupported"
+      },
+      "video_share": {
+        "handler": "TikTok",
+        "marked_working": true,
+        "status": "metadata",
+        "video_formats": 7
+      },
+      "video_redirect": {
+        "handler": "TikTokVM",
+        "marked_working": true,
+        "status": "unsupported"
+      },
+      "collection_encoded": {
+        "handler": "TikTokCollection",
+        "marked_working": true,
+        "status": "empty"
+      },
+      "channel": {
+        "handler": "TikTokUser",
+        "marked_working": true,
+        "status": "flat_entries",
+        "rows": 2
+      },
+      "collection": {
+        "handler": "TikTokCollection",
+        "marked_working": true,
+        "status": "empty"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    },
+    "YouTube": {
+      "video": {
+        "handler": "Youtube",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "channel": {
+        "handler": "YoutubeTab",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "playlist": {
+        "handler": "YoutubeTab",
+        "marked_working": true,
+        "status": "proxy_refused"
+      },
+      "video_short": {
+        "handler": "Youtube",
+        "marked_working": true,
+        "status": "proxy_refused"
+      }
+    },
+    "Instagram": {
+      "video": {
+        "handler": "Instagram",
+        "marked_working": true,
+        "status": "metadata",
+        "video_formats": 8
+      },
+      "channel": {
+        "handler": "InstagramUser",
+        "marked_working": false,
+        "status": "extraction_error"
+      },
+      "playlist": {
+        "status": "no_bundled_test_case"
+      }
+    }
+  }
+}

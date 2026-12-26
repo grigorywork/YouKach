@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess as sp
 import sys
+from launcher import launcher_report
 from verify_release import inspect, ARCHES
 
 EXPECTED = {'INTERNET','WRITE_EXTERNAL_STORAGE','POST_NOTIFICATIONS',
@@ -47,11 +48,13 @@ def manifest_report(apk, code):
 
 def verify_update(folder):
     report={}
-    code, = [v for v in (4, 5, 6, 7, 8, 9, 10) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
+    code, = [v for v in (4, 5, 6, 7, 8, 9, 10, 11) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
     for suffix in ('','-arm64'):
         file=folder/f'YouKach-1.0.2-r{code-2}{suffix}.apk'
         entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', code)
         entry['manifest']=manifest_report(file, code)
+        if code >= 11:
+            entry['launcher'] = launcher_report(file)
         report[file.name]=entry
     return report
 

@@ -8,7 +8,7 @@ case "$variant" in
     release) tasks=(:app:testReleaseUnitTest --rerun :app:lintRelease :app:assembleRelease);;
     *) exit 2;;
 esac
-out=verification/collections-1.0.2
+out=verification/lenta-1.0.2
 mkdir -p "$out"
 "${GRADLE_COMMAND:-./gradlew}" "${tasks[@]}" "${@:2}"
 PYTHONPATH=qa python3 - "$variant" "$out" <<'PY'

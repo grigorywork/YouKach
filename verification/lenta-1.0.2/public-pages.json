@@ -1,0 +1,58 @@
+{
+  "ok_album": {
+    "http": "200",
+    "partial_or_unavailable": false,
+    "validated_rows": 24,
+    "first_last_metadata": [
+      {
+        "status": "extraction_error"
+      },
+      {
+        "status": "proxy_refused"
+      }
+    ]
+  },
+  "ok_group": {
+    "http": "200",
+    "partial_or_unavailable": true,
+    "validated_rows": 24,
+    "first_last_metadata": [
+      {
+        "status": "extraction_error"
+      },
+      {
+        "status": "extraction_error"
+      }
+    ]
+  },
+  "mail_channel": {
+    "http": "200",
+    "partial_or_unavailable": true,
+    "validated_rows": 50,
+    "first_last_metadata": [
+      {
+        "status": "metadata",
+        "video_formats": 2
+      },
+      {
+        "status": "metadata",
+        "video_formats": 2
+      }
+    ]
+  },
+  "mail_album": {
+    "http": "200",
+    "partial_or_unavailable": false,
+    "validated_rows": 49,
+    "first_last_metadata": [
+      {
+        "status": "metadata",
+        "video_formats": 2
+      },
+      {
+        "status": "metadata",
+        "video_formats": 2
+      }
+    ]
+  }
+}

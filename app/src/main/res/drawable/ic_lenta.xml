@@ -1,0 +1,18 @@
+<!-- Android shows the middle 108 units of a 162-unit adaptive layer at rest.
+     Centre the original path bounds, then apply the approved 0.956 × 1.05 scale. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="162" android:viewportHeight="162">
+    <group android:translateX="81" android:translateY="81"
+        android:scaleX="1.0038" android:scaleY="1.0038">
+        <group android:translateX="-54.522727" android:translateY="-54.25">
+            <path
+                android:fillColor="#835AF0"
+                android:fillType="evenOdd"
+                android:pathData="M17 23 H41 Q45 23 47 26L56 40L39 64L14 29Q10 23 17 23Z M72 23H85L73 40H60Z M89.5 23H96.5L84.5 40H77.5Z M33 32 q0 -1.6 1.48 -0.8 l13.45 7.7 q1.48 0.9 0 1.8 l-13.45 7.7 q-1.48 0.8 -1.48 -0.8 Z" />
+            <path
+                android:fillColor="#36C9ED"
+                android:pathData="M59 45H79L52.5 83Q49 88 45.5 83L39 73Z M84 45H92L72 73H64 Z" />
+        </group>
+    </group>
+</vector>

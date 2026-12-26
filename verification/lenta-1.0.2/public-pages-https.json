@@ -1,0 +1,66 @@
+{
+  "ok_album": {
+    "http": "302",
+    "unavailable": true
+  },
+  "ok_group": {
+    "http": "302",
+    "unavailable": true
+  },
+  "mail_channel": {
+    "http": "200",
+    "partial_or_unavailable": true,
+    "validated_rows": 50,
+    "first_last_720": [
+      {
+        "status": "metadata",
+        "video_formats": 2,
+        "selected_height": 360,
+        "transport": "https",
+        "file_headers": {
+          "status": 200,
+          "video": true,
+          "known_length": true
+        }
+      },
+      {
+        "status": "metadata",
+        "video_formats": 2,
+        "selected_height": 360,
+        "transport": "https",
+        "file_headers": {
+          "status": 200,
+          "video": true,
+          "known_length": true
+        }
+      }
+    ]
+  },
+  "mail_album": {
+    "http": "200",
+    "partial_or_unavailable": false,
+    "validated_rows": 49,
+    "first_last_720": [
+      {
+        "status": "metadata",
+        "video_formats": 2,
+        "selected_height": 360,
+        "transport": "https",
+        "file_headers": {
+          "status": "unavailable"
+        }
+      },
+      {
+        "status": "metadata",
+        "video_formats": 2,
+        "selected_height": 360,
+        "transport": "https",
+        "file_headers": {
+          "status": 200,
+          "video": true,
+          "known_length": true
+        }
+      }
+    ]
+  }
+}

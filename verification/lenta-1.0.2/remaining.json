@@ -1,0 +1,95 @@
+{
+  "downloaded_media": false,
+  "attempts": 13,
+  "statuses": {
+    "http_403": 1,
+    "proxy_refused": 6,
+    "metadata": 2,
+    "metadata_error": 1,
+    "http_404": 1,
+    "extraction_error": 1,
+    "unsupported": 1
+  },
+  "rows": [
+    {
+      "fixture_line": 2,
+      "platform": "RUTUBE",
+      "handler": "Rutube",
+      "status": "http_403"
+    },
+    {
+      "fixture_line": 5,
+      "platform": "VK Видео",
+      "handler": "VK",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 6,
+      "platform": "VK Видео",
+      "handler": "VK",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 7,
+      "platform": "VK Видео",
+      "handler": "VK",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 8,
+      "platform": "VK Видео",
+      "handler": "VK",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 10,
+      "platform": "Mail.ru",
+      "handler": "MailRu",
+      "status": "metadata",
+      "video_formats": 2
+    },
+    {
+      "fixture_line": 11,
+      "platform": "Mail.ru",
+      "handler": "MailRu",
+      "status": "metadata_error"
+    },
+    {
+      "fixture_line": 12,
+      "platform": "Mail.ru",
+      "handler": "MailRu",
+      "status": "http_404"
+    },
+    {
+      "fixture_line": 14,
+      "platform": "Одноклассники",
+      "handler": "Odnoklassniki",
+      "status": "metadata",
+      "video_formats": 12
+    },
+    {
+      "fixture_line": 15,
+      "platform": "Одноклассники",
+      "handler": "Odnoklassniki",
+      "status": "extraction_error"
+    },
+    {
+      "fixture_line": 24,
+      "platform": "Дзен",
+      "handler": "ZenYandex",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 25,
+      "platform": "Дзен",
+      "handler": "ZenYandex",
+      "status": "proxy_refused"
+    },
+    {
+      "fixture_line": 29,
+      "platform": "TikTok",
+      "handler": "TikTokVM",
+      "status": "unsupported"
+    }
+  ]
+}
