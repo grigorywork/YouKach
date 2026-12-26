@@ -1,0 +1,25 @@
+{
+  "network": false,
+  "handlers": {
+    "TikTokUser": {
+      "pages": 2,
+      "videos": 2,
+      "marked_working": true
+    },
+    "TikTokCollection": {
+      "pages": 2,
+      "videos": 2,
+      "marked_working": true
+    },
+    "InstagramUser": {
+      "pages": 2,
+      "videos": 2,
+      "marked_working": false
+    },
+    "InstagramTag": {
+      "pages": 2,
+      "videos": 2,
+      "marked_working": true
+    }
+  }
+}

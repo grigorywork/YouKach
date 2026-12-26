@@ -7,6 +7,8 @@ import java.net.URLDecoder
 internal object VkLinks {
     val hosts = setOf("vk.com", "vk.ru", "vkvideo.ru", "m.vk.com", "m.vk.ru", "m.vkvideo.ru",
         "new.vk.com", "new.vkvideo.ru", "vksport.vk.com")
+    const val CHANNEL = "https://vkvideo.ru/@"
+    private val channel = Regex("""(?:video/)?@([a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99})(?:/all)?""")
     const val PLAYLIST = "https://vkvideo.ru/playlist/"
     private const val OWNER = "-?[0-9]{1,20}"
     private const val NUMBER = "[0-9]{1,20}"
@@ -42,6 +44,19 @@ internal object VkLinks {
         return "https://vk.com/video_ext.php?oid=$user&id=$id" + (hash?.let { "&hash=$it" } ?: "")
     }
 
+    private fun channelUrl(uri: URI, path: String): String? {
+        if (uri.parameter("z") != null) return null
+        val key = channel.matchEntire(path)?.groupValues?.get(1)
+            ?: videos.matchEntire(path)?.groupValues?.get(1)?.let {
+                if (it.startsWith('-')) "club" + it.drop(1) else "id$it"
+            } ?: return null
+        return when (uri.parameter("section")) {
+            null, "all" -> CHANNEL + key
+            "uploaded" -> CHANNEL + key + "?section=uploaded"
+            else -> null
+        }
+    }
+
     fun parse(uri: URI, original: String): Links.SupportedLink? {
         val path = uri.rawPath.trim('/')
         if (path == "video_ext.php") {
@@ -62,7 +77,7 @@ internal object VkLinks {
         val canonical = if (item != null) {
             val suffix = if (access.matches(list)) "?list=$list" else ""
             "https://vkvideo.ru/$item$suffix"
-        } else playlist ?: return null
+        } else playlist ?: channelUrl(uri, path) ?: return null
         return Links.SupportedLink(canonical, original, playlist)
     }
 }

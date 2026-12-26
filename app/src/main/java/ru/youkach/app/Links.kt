@@ -49,11 +49,9 @@ object Links {
 
     private val postId = Regex("""[a-zA-Z0-9_-]{5,32}""")
 
-    internal fun isPlaylist(url: String): Boolean =
-        url.startsWith("https://www.youtube.com/playlist?") || url.startsWith(VkLinks.PLAYLIST)
+    internal fun isPlaylist(url: String) = VideoCollections.isPlaylist(url)
+    fun collection(url: String) = VideoCollections.collection(url)
 
-    fun collection(url: String): Boolean = url.startsWith(VkLinks.PLAYLIST) ||
-        (url.startsWith("https://www.youtube.com/") && !url.contains("/watch?"))
     private val playlistId = Regex("[A-Za-z0-9_-]{8,100}")
     internal class SupportedLink(val canonical: String, val original: String, val playlist: String?)
 
@@ -81,9 +79,9 @@ object Links {
                 val parsed = runCatching { VkLinks.parse(uri, value) }.getOrNull() ?: continue
                 return parsed
             }
-            val link = runCatching { canonical(uri, host) }.getOrNull() ?: continue
+            val link = runCatching { VideoCollections.canonical(uri, host) ?: canonical(uri, host) }.getOrNull() ?: continue
             val playlist = when {
-                link.startsWith("https://www.youtube.com/playlist?") -> link
+                isPlaylist(link) -> link
                 link.startsWith("https://www.youtube.com/") -> uri.playlist()
                 else -> null
             }

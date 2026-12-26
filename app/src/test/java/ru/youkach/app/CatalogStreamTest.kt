@@ -19,7 +19,7 @@ class CatalogStreamTest {
     }
 
     @Test fun smallPlaylistAppearsBeforeTheNextPageArrives() = runWithUi { ui ->
-        val list = Catalog("playlist")
+        val list = Catalog("https://www.youtube.com/playlist?list=PLabcdefghij")
         val resume = CompletableDeferred<Unit>()
         list.loadFrom(ui) { emit ->
             repeat(10) { emit(row(it)) }
@@ -36,7 +36,7 @@ class CatalogStreamTest {
     }
 
     @Test fun subscriberReceivesEveryUniqueVideoOnceAndInOrder() = runWithUi { ui ->
-        val list = Catalog("channel")
+        val list = Catalog("https://www.youtube.com/@sample")
         val resume = CompletableDeferred<Unit>()
         val end = CompletableDeferred<String?>()
         list.loadFrom(ui) { emit ->
@@ -57,7 +57,7 @@ class CatalogStreamTest {
     }
 
     @Test fun cancellationReleasesAFullOutputBuffer() = runWithUi { ui ->
-        val list = Catalog("channel")
+        val list = Catalog("https://www.youtube.com/@sample")
         val reachedCapacity = CountDownLatch(1)
         val finished = CompletableDeferred<Unit>()
         list.loadFrom(ui) { emit ->
@@ -79,7 +79,7 @@ class CatalogStreamTest {
     }
 
     @Test fun interruptedFeedKeepsAccessibleItemsAndReportsTheFailure() = runWithUi { ui ->
-        val list = Catalog("playlist")
+        val list = Catalog("https://www.youtube.com/playlist?list=PLabcdefghij")
         list.loadFrom(ui) { emit ->
             repeat(37) { emit(row(it)) }
             throw IOException("network disconnected")

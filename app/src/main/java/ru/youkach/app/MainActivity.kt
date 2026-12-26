@@ -93,7 +93,7 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
 
     private fun inspectCurrent() {
         val link = parsed?.canonical
-        if(link==null){ problem="Вставьте ссылку на видео, плейлист VK Видео или YouTube либо канал YouTube.";return }
+        if(link==null){ problem="Вставьте ссылку на видео, плейлист или канал.";return }
         if(Links.collection(link)){
             catalog=Catalog(link).also { it.load(getApplication()) }
             return

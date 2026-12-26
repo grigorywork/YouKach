@@ -33,7 +33,7 @@ class SiteLinksTest {
 
     @Test fun unsupportedUrlsAndLookalikeHostsAreRejected() {
         for (invalid in listOf(
-            "https://rutube.ru/video/oops", "https://rutube.ru/channel/100",
+            "https://rutube.ru/video/oops", "https://rutube.ru/channel/100/extra",
             "https://vkvideo.ru/video1_2/file", "https://vkvideo.ru/videos",
             "https://vk.com@evil.org/video1_2", "https://vk.com:8080/video1_2",
             "https://example.com/vkvideo.ru/video1_2", "https://my.mail.ru/mail/user/",
@@ -41,7 +41,7 @@ class SiteLinksTest {
             "https://ok.ru.evil.org/video/543", "https://ok.ru/group/12", "https://ok.ru/video/a",
             "https://yandex.ru/video/search?text=movie", "https://disk.yandex.ru/d/folder/file",
             "https://dzen.ru/news", "https://dzen.ru/media/foo", "https://vt.tiktok.com/xx/yy",
-            "https://vm.tiktok.com.evil.org/XYZ", "https://tiktok.com/@demo",
+            "https://vm.tiktok.com.evil.org/XYZ", "https://tiktok.com/@demo/unknown",
             "https://www.tiktok.com/@demo/photo/123", "http://localhost/clip-12_123",
             "https://127.0.0.1/video/1", "file:///tmp/test", "https://www.instagram.com:443/reel/abcde"
         )) assertNull(invalid, Links.extract(invalid))

@@ -15,12 +15,15 @@ data class Entry(val url: String, val title: String, val duration: Int) {
 }
 data class Listing(val name: String, val videos: List<Entry> = emptyList(), val loading: Boolean = true, val problem: String? = null)
 
-// The flat playlist contains six scalar fields. Avoid constructing a JSON object tree per video.
+// Read only the scalar fields printed by the flat playlist template. Avoid constructing a JSON object tree per video.
 private val playlistParser by lazy { JsonFactory() }
 
-fun parseEntry(line: String): Pair<String, Entry>? = parseEntry(line, vk = false)
+fun parseEntry(line: String): Pair<String, Entry>? = parseEntry(line, Links.WATCH)
 
-internal fun parseEntry(line: String, vk: Boolean): Pair<String, Entry>? {
+internal fun parseEntry(line: String, source: String): Pair<String, Entry>? {
+    if (line.length > 128 * 1024) return null
+    var candidate: String? = null
+    var webpage: String? = null
     if (!line.startsWith("{")) return null
     var id = ""
     var title = ""
@@ -38,6 +41,8 @@ internal fun parseEntry(line: String, vk: Boolean): Pair<String, Entry>? {
                 }
                 when (key) {
                     "id" -> id = parser.getValueAsString("")
+                    "url" -> candidate = parser.valueAsString
+                    "webpage_url" -> webpage = parser.valueAsString
                     "title" -> title = displayTitle(parser.getValueAsString(""))
                     "playlist_title" -> playlist = displayTitle(parser.getValueAsString(""))
                     "duration" -> duration = parser.valueAsInt
@@ -54,25 +59,23 @@ internal fun parseEntry(line: String, vk: Boolean): Pair<String, Entry>? {
     } catch (_: IOException) {
         return null
     }
-    val url = if (vk) VkLinks.entryUrl(id) ?: return null else {
-        if (!Links.isVideoId(id)) return null
-        Links.WATCH + id
-    }
+    val url = VideoCollections.entryUrl(source, id, candidate ?: webpage) ?: return null
     if (title.startsWith("[Private video]") || title.startsWith("[Deleted video]")) return null
-    val name = playlist.takeUnless { it.isBlank() || it == "null" }
-        ?: if (vk) "Плейлист VK Видео" else "YouTube"
-    val label = title.takeUnless { it.isBlank() || it == "null" || (vk && it == id) } ?: "Видео $id"
+    val name = playlist.takeUnless { it.isBlank() || it == "null" } ?: collectionTitle(source)
+    val label = title.takeUnless { it.isBlank() || it == "null" || it == id }
+        ?: if (id.isBlank()) "Видео" else "Видео ${displayTitle(id)}"
     return name to Entry(url, label, duration)
+}
+
+private fun collectionTitle(url: String): String = when {
+    url.startsWith("https://www.youtube.com/") -> if (Links.isPlaylist(url)) "Плейлист" else "YouTube"
+    Links.isPlaylist(url) -> "Плейлист " + platformName(url)
+    else -> "Канал " + platformName(url)
 }
 
 // The metadata stream starts with the first video, without fetching each watch page.
 class Catalog(val url: String) {
-    private val vk = url.startsWith(VkLinks.PLAYLIST)
-    val state = MutableStateFlow(Listing(when {
-        vk -> "Плейлист VK Видео"
-        Links.isPlaylist(url) -> "Плейлист"
-        else -> "Канал"
-    }))
+    val state = MutableStateFlow(Listing(collectionTitle(url)))
     private val job=SupervisorJob()
     private val rows=LinkedHashMap<String,Entry>()
     private var subscribed: ((List<Entry>)->Unit)?=null
@@ -89,7 +92,7 @@ class Catalog(val url: String) {
             try {
                 // yt-dlp calls back on its output reader. Slow that thread if the UI falls behind.
                 source { line ->
-                    if (job.isActive) parseEntry(line, vk)?.let { data.trySendBlocking(it) }
+                    if (job.isActive) parseEntry(line, url)?.let { data.trySendBlocking(it) }
                 }
                 data.close()
             } catch (e: Exception) {
@@ -118,9 +121,9 @@ class Catalog(val url: String) {
             } finally {
                 data.cancel()
             }
-            if (rows.isEmpty() && problem == null) problem = if (vk) {
-                "В плейлисте VK Видео нет доступных роликов. Проверьте, открывается ли он без входа."
-            } else "В списке нет доступных видео."
+            if (rows.isEmpty() && problem == null) {
+                problem = "В списке нет доступных видео. Проверьте, открывается ли он без входа."
+            }
             push(false, problem)
             rows.clear()
             onEnd?.invoke(problem)

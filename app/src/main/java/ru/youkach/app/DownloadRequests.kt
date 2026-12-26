@@ -31,7 +31,7 @@ internal class MetadataCache(
 }
 
 internal object DownloadRequests {
-    private const val ROW = "%(.{id,title,duration,playlist_title,availability,live_status})j"
+    private const val ROW = "%(.{id,title,duration,playlist_title,availability,live_status,url,webpage_url})j"
     private val extensions = setOf("mp4", "webm", "mkv", "mov")
 
     private fun request(url: String, metadata: File? = null): YoutubeDLRequest {
@@ -49,7 +49,7 @@ internal object DownloadRequests {
     }
 
     fun list(url: String, metadata: File? = null): YoutubeDLRequest {
-        require(Links.collection(url))
+        require(Links.collection(url) && !PublicCollections.handles(url))
         return request(url, metadata)
             .addOption("--flat-playlist")
             .addOption("--lazy-playlist")
@@ -66,7 +66,16 @@ internal object DownloadRequests {
         require(!Links.collection(t.url) && t.ext in extensions && validSelection(t.selector))
         val auto = t.selector == "auto"
         val selector = if (auto) autoSelector(t.quality) else t.selector
-        return request(t.url, metadata)
+        val command = request(t.url, metadata)
+        if (t.url.startsWith("https://my.mail.ru/")) {
+            // My World sometimes advertises an HTTP URL even for a TLS-capable CDN.
+            // Apply this after format selection, including when reusing inspected metadata.
+            command.addCommands(listOf(
+                "--replace-in-metadata", "video:url", "^http://", "https://",
+                "--replace-in-metadata", "video:protocol", "^http$", "https"
+            ))
+        }
+        return command
             .addOption("-f", selector)
             .addOption("--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext)
             .addOption("--newline")

@@ -1,0 +1,168 @@
+{
+  "engine_sha256": "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf",
+  "network": "loopback",
+  "source": "synthetic video with generated silence",
+  "selector": "bv[ext=mp4][aspect_ratio<1][width<=720]+ba[ext=m4a]/b[ext=mp4][aspect_ratio<1][width<=720]/bv[aspect_ratio<1][width<=720]+ba/b[aspect_ratio<1][width<=720]/bv[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/bv[height<=720]+ba/b[height<=720]",
+  "android_selector_tested": true,
+  "metadata": "ffprobe for direct files, master playlists for HLS, MPD for DASH",
+  "cases": [
+    {
+      "case": "mp4",
+      "container": "mp4",
+      "brand": "isom",
+      "video": "h264",
+      "duration": 2.0,
+      "audio": "aac",
+      "decoded_frames": 30,
+      "bytes": 106329,
+      "identical": true
+    },
+    {
+      "case": "webm",
+      "container": "webm",
+      "brand": "webm",
+      "video": "vp9",
+      "duration": 2.013,
+      "audio": "opus",
+      "decoded_frames": 30,
+      "bytes": 57796,
+      "identical": true
+    },
+    {
+      "case": "mkv",
+      "container": "mkv",
+      "brand": "matroska",
+      "video": "h264",
+      "duration": 2.021,
+      "audio": "aac",
+      "decoded_frames": 30,
+      "bytes": 105869,
+      "identical": true
+    },
+    {
+      "case": "mov",
+      "container": "mov",
+      "brand": "qt",
+      "video": "h264",
+      "duration": 2.0,
+      "audio": "aac",
+      "decoded_frames": 30,
+      "bytes": 106380,
+      "identical": true
+    },
+    {
+      "case": "hls",
+      "container": "mp4",
+      "brand": "isom",
+      "video": "h264",
+      "duration": 2.026667,
+      "audio": "aac",
+      "decoded_frames": 30,
+      "bytes": 106580,
+      "segments": 2
+    },
+    {
+      "case": "dash",
+      "container": "mp4",
+      "brand": "isom",
+      "video": "h264",
+      "duration": 2.005,
+      "audio": "aac",
+      "decoded_frames": 30,
+      "bytes": 106333,
+      "segments": 5
+    },
+    {
+      "case": "interrupted_http",
+      "rejected": true,
+      "published": false
+    },
+    {
+      "case": "missing_hls_segment",
+      "rejected": true,
+      "published": false
+    }
+  ],
+  "baseline": {
+    "source": "synthetic video only",
+    "selector": "bv*",
+    "cases": [
+      {
+        "case": "mp4",
+        "container": "mp4",
+        "brand": "isom",
+        "video": "h264",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 104473,
+        "identical": true
+      },
+      {
+        "case": "webm",
+        "container": "webm",
+        "brand": "webm",
+        "video": "vp9",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 56626,
+        "identical": true
+      },
+      {
+        "case": "mkv",
+        "container": "mkv",
+        "brand": "matroska",
+        "video": "h264",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 104522,
+        "identical": true
+      },
+      {
+        "case": "mov",
+        "container": "mov",
+        "brand": "qt",
+        "video": "h264",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 104420,
+        "identical": true
+      },
+      {
+        "case": "hls",
+        "container": "mp4",
+        "brand": "isom",
+        "video": "h264",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 104723,
+        "segments": 2
+      },
+      {
+        "case": "dash",
+        "container": "mp4",
+        "brand": "isom",
+        "video": "h264",
+        "duration": 2.0,
+        "audio": null,
+        "decoded_frames": 30,
+        "bytes": 104473,
+        "segments": 2
+      },
+      {
+        "case": "interrupted_http",
+        "rejected": true,
+        "published": false
+      },
+      {
+        "case": "missing_hls_segment",
+        "rejected": true,
+        "published": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "utc": "2026-12-26T12:23:11.615827+00:00",
+  "dispatch": {
+    "Rutube": 2,
+    "RutubeEmbed": 1,
+    "VK": 5,
+    "MailRu": 4,
+    "Odnoklassniki": 3,
+    "YandexVideoPreview": 2,
+    "YandexVideo": 2,
+    "YandexDisk": 3,
+    "ZenYandex": 3,
+    "TikTok": 2,
+    "TikTokVM": 3,
+    "Youtube": 1,
+    "Instagram": 1
+  }
+}

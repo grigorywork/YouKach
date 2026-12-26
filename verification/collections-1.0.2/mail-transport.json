@@ -1,0 +1,129 @@
+{
+  "network": false,
+  "downloader": "HttpFD",
+  "unmodified_control": "http",
+  "path_and_query_preserved": true,
+  "checks": 20,
+  "cases": [
+    {
+      "case": "manual",
+      "cached": false,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "manual",
+      "cached": false,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "manual",
+      "cached": true,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "manual",
+      "cached": true,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "automatic",
+      "cached": false,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "automatic",
+      "cached": false,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "automatic",
+      "cached": true,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "automatic",
+      "cached": true,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "default_key",
+      "cached": false,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "default_key",
+      "cached": false,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "default_key",
+      "cached": true,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "default_key",
+      "cached": true,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "manual_default",
+      "cached": false,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "manual_default",
+      "cached": false,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "manual_default",
+      "cached": true,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "manual_default",
+      "cached": true,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "default_selector",
+      "cached": false,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "default_selector",
+      "cached": false,
+      "input": "https",
+      "request": "https"
+    },
+    {
+      "case": "default_selector",
+      "cached": true,
+      "input": "http",
+      "request": "https"
+    },
+    {
+      "case": "default_selector",
+      "cached": true,
+      "input": "https",
+      "request": "https"
+    }
+  ]
+}

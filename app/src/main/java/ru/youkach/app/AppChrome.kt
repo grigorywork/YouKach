@@ -229,7 +229,7 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
         Panel {
             Text("Поддерживаемые площадки", fontWeight = FontWeight.Medium)
             Note("YouTube, Instagram, RUTUBE, VK Видео, Mail.ru, Одноклассники, Яндекс Видео и Диск, Дзен, TikTok.")
-            Note("Плейлисты доступны для VK Видео и YouTube. Каналы — для YouTube.")
+            Note("Открытые каналы и плейлисты зависят от площадки. Если список не открывается, вставьте ссылку на отдельный ролик.")
         }
         Note("YouKach ${BuildConfig.VERSION_NAME} · MSS9LN\nyt-dlp ${Engine.VERSION} · FFmpeg · youtubedl-android 0.18.1")
         Note("Сохраняйте только видео, на скачивание которых у вас есть разрешение.")

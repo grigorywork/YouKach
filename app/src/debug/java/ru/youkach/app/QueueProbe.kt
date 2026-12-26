@@ -35,7 +35,7 @@ class QueueProbe : Instrumentation() {
     private suspend fun exercise(app: TestApp) {
         val key = UUID.randomUUID().toString().take(6)
         val tasks=(1..4).map { n ->
-            val entry = requireNotNull(parseEntry("""{"id":"-900_$n","title":"YouKach-$key"}""", vk = true)).second
+            val entry = requireNotNull(parseEntry("""{"id":"-900_$n","title":"YouKach-$key"}""", source = VkLinks.PLAYLIST)).second
             entry.task(180)
         }
         val ids=tasks.mapTo(hashSetOf()) { it.id }

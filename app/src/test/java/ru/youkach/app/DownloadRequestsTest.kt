@@ -14,6 +14,31 @@ class DownloadRequestsTest {
     private var time = 0L
     private val cache = MetadataCache({ time }, ttlMillis = 90, maxChars = 4)
 
+    @Test fun mailDownloadsUpgradeDirectHttpForManualAndAutomaticSelection() {
+        val mail = "https://my.mail.ru/corp/test/video/_myvideo/9.html"
+        val expected = listOf(
+            "--replace-in-metadata", "video:url", "^http://", "https://",
+            "--replace-in-metadata", "video:protocol", "^http$", "https"
+        )
+        for (manual in listOf(false, true)) {
+            val item = task.copy(url = mail, selector = if (manual) "360p" else "auto")
+            val metadata = if (manual) File(folder.root, "metadata.json") else null
+            val args = DownloadRequests.download(item, folder.root, metadata).buildCommand()
+            assertTrue(expected in args.windowed(expected.size))
+            assertEquals(2, args.count { it == "--replace-in-metadata" })
+            assertEquals(manual, "--load-info-json" in args)
+        }
+        val output = File("build/qa")
+        output.mkdirs()
+        File(output, "mail-https.txt").writeText(expected.joinToString("\n"))
+    }
+
+    @Test fun mailUpgradeIsNotAppliedToOtherSitesOrWhileInspecting() {
+        val flag = "--replace-in-metadata"
+        assertFalse(flag in DownloadRequests.download(task, folder.root, null).buildCommand())
+        assertFalse(flag in DownloadRequests.inspect("https://my.mail.ru/video/embed/123").buildCommand())
+    }
+
     @Test fun oneInspectionIsUsedOnce() {
         cache.put(video, "one")
         time = 89

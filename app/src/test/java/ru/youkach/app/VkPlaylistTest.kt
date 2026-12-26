@@ -47,7 +47,7 @@ class VkPlaylistTest {
             "vkvideo.ru/playlist/-1_2%2Fother", "vkvideo.ru/playlist/1_4_extra",
             "https://vkvideo.ru.other.test/playlist/-1_4","https://guest@vkvideo.ru/playlist/-1_4",
             "https://vkvideo.ru:8080/playlist/1_2","vk.com/audio_playlist-1_4",
-            "https://example.test/playlist/1_2", "vk.com/videos-900?section=all",
+            "https://example.test/playlist/1_2", "vk.com/videos-900?section=not_supported",
             "vk.com/video?z=https%3A%2F%2Fexample.test%2Fplaylist%2F1_2")) {
             assertNull(bad,Links.extract(bad))
         }
@@ -59,7 +59,7 @@ class VkPlaylistTest {
         assertFalse("--no-playlist" in list)
         assertThrows(IllegalArgumentException::class.java) { DownloadRequests.inspect(playlist) }
         assertThrows(IllegalArgumentException::class.java) { DownloadRequests.list(video) }
-        val row = requireNotNull(parseEntry("""{"id":"-900_75","url":"https://example.test/ignore"}""",vk=true))
+        val row = requireNotNull(parseEntry("""{"id":"-900_75","url":"https://example.test/ignore"}""",source = VkLinks.PLAYLIST))
         val t = row.second.task(720,"content://documents/tree/test")
         assertEquals(video,t.url)
         assertEquals("content://documents/tree/test",t.folder)
@@ -76,17 +76,17 @@ class VkPlaylistTest {
     @Test fun vkRowsUseTheirOwnNamespaceEvenAtElevenCharacters() {
         val id = "-12345_6789"
         val row = """{"id":"$id","playlist_title":"Плейлист","title":"Тест","duration":52}"""
-        val entry = requireNotNull(parseEntry(row,vk=true))
+        val entry = requireNotNull(parseEntry(row,source = VkLinks.PLAYLIST))
         assertEquals("Плейлист",entry.first)
         assertEquals(Entry("https://vkvideo.ru/video$id","Тест",52),entry.second)
         assertEquals(Links.WATCH+id,parseEntry(row)?.second?.url)
-        assertNull(parseEntry("""{"id":"abcdefghijk"}""",vk=true))
+        assertNull(parseEntry("""{"id":"abcdefghijk"}""",source = VkLinks.PLAYLIST))
         for (bad in listOf("123","-1_-12","1_2/3","1_2?list=123","../etc","abc_1","1_2_3"))
-            assertNull(bad, parseEntry("""{"id":"$bad"}""",vk=true))
-        assertNull(parseEntry("""{"id":"-1_2","availability":"private"}""",vk=true))
-        assertNull(parseEntry("""{"id":"-1_2","live_status":"is_live"}""",vk=true))
+            assertNull(bad, parseEntry("""{"id":"$bad"}""",source = VkLinks.PLAYLIST))
+        assertNull(parseEntry("""{"id":"-1_2","availability":"private"}""",source = VkLinks.PLAYLIST))
+        assertNull(parseEntry("""{"id":"-1_2","live_status":"is_live"}""",source = VkLinks.PLAYLIST))
         assertEquals("Плейлист VK Видео" to Entry(video,"Видео -900_75",0),
-            parseEntry("""{"id":"-900_75"}""",vk=true))
+            parseEntry("""{"id":"-900_75"}""",source = VkLinks.PLAYLIST))
     }
 
     @Test fun twoPagesProduceOneOrderedQueueAndSkipUnavailableItems() = runBlocking {

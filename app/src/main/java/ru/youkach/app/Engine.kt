@@ -48,13 +48,18 @@ object Engine {
         }
     }
 
-    suspend fun list(context: Context, url: String, onRow: (String) -> Unit) =
+    suspend fun list(context: Context, url: String, onRow: (String) -> Unit) {
+        if (PublicCollections.handles(url)) {
+            require(Links.extract(url) == url)
+            return PublicCollections.list(url, onRow)
+        }
         runInterruptible(Dispatchers.IO) {
             warm(context)
             val request = DownloadRequests.list(url)
             YoutubeDL.execute(request, UUID.randomUUID().toString(), false) { _, _, line -> onRow(line) }
             Unit
         }
+    }
 
     suspend fun inspect(context: Context, url: String) = withContext(Dispatchers.IO) {
         warm(context)
