@@ -4,6 +4,7 @@ import subprocess as sp
 import tempfile
 import threading
 import hashlib
+import re
 from pathlib import Path
 import json
 import sys
@@ -51,6 +52,9 @@ def execute(case, base, work):
            '--no-simulate','--progress','--match-filter','!is_live','--merge-output-format',container,
            '--abort-on-unavailable-fragments','--concurrent-fragments','4','-f',selector,
            '-o',str(work/'clip.%(ext)s')]
+    templates=(ROOT/'app/src/main/java/ru/youkach/app/DownloadProgress.kt').read_text()
+    progress=re.search(r'const val BYTES = "([^"]+)"',templates).group(1)
+    cmd.extend(['--newline','--progress-template',progress])
     start=time.monotonic()
     process=sp.run(cmd, capture_output=True, timeout=40)
     elapsed=round(time.monotonic()-start,3)
@@ -67,7 +71,12 @@ def execute(case, base, work):
            check=True,timeout=20)
     if case=='silent':
         assert output.read_bytes()==(ASSETS/'check.mp4').read_bytes()
-    return dict(case=case,streams=types,bytes=output.stat().st_size,seconds=elapsed)
+    entries=[line.strip().split('|') for line in (process.stdout+process.stderr).decode(errors='replace').splitlines()
+             if line.strip().startswith('YKBYTES|')]
+    assert entries and all(len(e)==7 and (e[6] in ('NA','None') or e[6].isdigit()) for e in entries),entries
+    speeds=[int(e[6]) for e in entries if e[1]=='downloading' and e[6].isdigit() and int(e[6])>0]
+    assert speeds, 'No speed samples from the embedded extractor'
+    return dict(case=case,streams=types,bytes=output.stat().st_size,seconds=elapsed,speedSamples=len(speeds))
 
 def exercise(case):
     with ThreadingHTTPServer(('127.0.0.1',0),TrackHandler) as server:

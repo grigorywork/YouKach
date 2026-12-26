@@ -25,8 +25,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     }
     private val pref=app.getSharedPreferences("options",Context.MODE_PRIVATE)
     var theme by mutableIntStateOf(pref.getInt("theme",0).coerceIn(0, 2))
-    var accent by mutableIntStateOf(pref.getInt("accent",0).coerceIn(0, 2))
-    var glass by mutableStateOf(pref.getBoolean("glass",false))
+    var accent by mutableIntStateOf(pref.getInt("accent",2).coerceIn(0, 2))
+    var glass by mutableStateOf(pref.getBoolean("glass",true))
     var limit by mutableIntStateOf(pref.getInt("limit",0).takeIf { it in limits } ?: 0)
     var compactDownloads by mutableStateOf(pref.getBoolean("compactDownloads", false))
         private set
@@ -41,7 +41,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         private set
     private var parsed by mutableStateOf<Links.SupportedLink?>(null)
     val playlist: String? get() = parsed?.playlist
-    var mode by mutableIntStateOf(0)
+    val hasPlaylistChoice get() = parsed?.let { it.playlist != null && !Links.collection(it.canonical) } == true
+    var showAllRecent by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null)
     var option by mutableStateOf<Option?>(null)
     var catalog by mutableStateOf<Catalog?>(null)
@@ -75,13 +76,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         problem = null
         option = null
         input = value
+        if (value.isNotBlank()) showAllRecent = false
         parsed = link
-        if (link != null) mode = when {
-            mode == 1 && link.playlist != null -> 1
-            !Links.collection(link.canonical) -> 0
-            Links.isPlaylist(link.canonical) -> 1
-            else -> 2
-        }
         exceptions.clear()
         all = true
     }
@@ -92,7 +88,7 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     }
 
     private fun inspectCurrent() {
-        val link = if (mode == 1) parsed?.playlist else parsed?.canonical
+        val link = parsed?.canonical
         if(link==null){ problem="Вставьте ссылку на видео, плейлист VK Видео или YouTube либо канал YouTube.";return }
         if(Links.collection(link)){
             catalog=Catalog(link).also { it.load(getApplication()) }
@@ -151,8 +147,12 @@ open class MainActivity: ComponentActivity() {
                         isAppearanceLightNavigationBars = !dark
                     }
                 }
-                BackHandler(enabled=model.settings||model.page==1) {
-                    if(model.settings)model.settings=false else model.page=0
+                BackHandler(enabled = model.settings || model.page == 1 || (model.showAllRecent && model.input.isBlank())) {
+                    when {
+                        model.settings -> model.settings = false
+                        model.page == 1 -> model.page = 0
+                        else -> model.showAllRecent = false
+                    }
                 }
                 val start: (Transfer?)->Unit = { retry ->
                     permit {
@@ -177,7 +177,7 @@ open class MainActivity: ComponentActivity() {
         if(allTasks.isEmpty())return
         if (!reportSubmission(model.queue.start(allTasks, follow, model.limit))) return
         model.edit("")
-        if(share) { toast("Добавлено в загрузки");finish() } else model.page=1
+        if(share) { toast("Добавлено в загрузки");finish() }
     }
     private fun reportSubmission(result: Submission): Boolean {
         when (result) {

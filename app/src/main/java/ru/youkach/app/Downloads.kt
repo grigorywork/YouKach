@@ -28,9 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private class Removal(val ids: Set<String>, val all: Boolean, val files: Int = 0)
 
 @Composable
-fun Downloads(m: ScreenModel, jobs: List<Transfer>, start: (Transfer?) -> Unit) {
+internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit) {
     val queue = m.queue
-    val frames = remember { VideoFrames() }
     val scanning by queue.scanning.collectAsStateWithLifecycle()
     val warning by queue.warning.collectAsStateWithLifecycle()
     val deleting by queue.removingFiles.collectAsStateWithLifecycle()
@@ -100,6 +99,7 @@ fun Downloads(m: ScreenModel, jobs: List<Transfer>, start: (Transfer?) -> Unit) 
     }
     removal?.let { request ->
         RemovalDialog(request, close = { removal = null }) { files ->
+            frames.forget(request.ids)
             queue.removeHistory(request.ids, includeFiles = files)
             selected.clear()
             removal = null
@@ -211,17 +211,11 @@ private fun DownloadCard(
 
 @Composable
 private fun DownloadStatus(queue: TransferQueue, task: Transfer) {
-    val progress = if (task.stage == Stage.FETCHING) {
-        val counters = queue.progress.collectAsStateWithLifecycle()
-        // The other active download must not trigger recomposition of this row.
-        val current by remember(queue, task.id) { derivedStateOf { counters.value[task.id] } }
-        current
-    } else null
+    val progress = taskProgress(queue, task)
     if (task.stage == Stage.FETCHING || task.stage == Stage.SAVING) {
-        val percent = progress?.percent ?: -1
-        if (percent >= 0) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-        else LinearProgressIndicator(Modifier.fillMaxWidth())
+        TransferBar(progress)
     }
     val color = if (task.stage == Stage.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Text(progress?.label ?: task.status, fontSize = 14.sp, color = color)
+    progress?.speedLabel?.let { Note("↓ $it") }
 }

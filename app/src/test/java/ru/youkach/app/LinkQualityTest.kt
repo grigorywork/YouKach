@@ -11,9 +11,9 @@ class LinkQualityTest {
     @Test fun listBelongsToTheFirstSupportedLink() {
         val link = "Сайт https://example.org/a и ролик (https://youtu.be/$id?si=abc&list=PLabcdefghij)."
         assertEquals(video, Links.extract(link))
-        assertEquals(list, Links.playlistOf(link))
-        assertNull(Links.playlistOf("https://instagram.com/reel/ABCDE/ $list"))
-        assertNull(Links.playlistOf("$video $list"))
+        assertEquals(list, Links.firstSupported(link)?.playlist)
+        assertNull(Links.firstSupported("https://instagram.com/reel/ABCDE/ $list")?.playlist)
+        assertNull(Links.firstSupported("$video $list")?.playlist)
     }
     @Test fun trackingDoesNotChangeTheShortsIdentity() {
         assertEquals(video, Links.extract("https://youtube.com/shorts/$id?is=example123"))

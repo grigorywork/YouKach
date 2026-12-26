@@ -138,3 +138,33 @@ internal fun historyIds(tasks: List<Transfer>): Set<String> = buildSet {
 /** The first list stays in the queue. The second contains database records only. */
 internal fun removeFromHistory(tasks: List<Transfer>, ids: Set<String>) =
     tasks.partition { it.active || it.id !in ids }
+
+// Transfers are stored newest first, including interrupted and in-flight work.
+internal fun recentVideos(jobs: List<Transfer>, all: Boolean = false): List<Transfer> {
+    var saved: ArrayList<Transfer>? = null
+    for (job in jobs) {
+        if (job.stage != Stage.FINISHED || job.uri.isBlank()) continue
+        if (saved == null) saved = ArrayList(3)
+        saved.add(job)
+        if (!all && saved.size == 3) break
+    }
+    return saved ?: emptyList()
+}
+
+// Waiting tasks contribute to the badge, but only running tasks have a progress row.
+internal class QueueOverview(jobs: List<Transfer>) {
+    val count: Int
+    val running: List<Transfer>
+
+    init {
+        var active = 0
+        val rows = ArrayList<Transfer>()
+        for (job in jobs) {
+            if (!job.active) continue
+            active++
+            if (job.stage != Stage.WAIT) rows.add(job)
+        }
+        count = active
+        running = rows
+    }
+}

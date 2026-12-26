@@ -2,8 +2,16 @@ package ru.youkach.app
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,14 +35,14 @@ fun Style(m:ScreenModel,content:@Composable ()->Unit){
     val ink=shade(0xff202235,0xfff0f1f8)
     val muted=shade(0xff62667d,0xffb2b6ca)
     val edge=shade(0xffdde0ea,0xff42465c)
-    val paper=shade(0xfff5f6fa,0xff171923)
-    val white=shade(0xffffffff,0xff222533)
-    val accent=listOf(shade(0xff006782,0xff57ddfc),shade(0xff5542a4,0xffcebbff),shade(0xff16664e,0xff77e4c4))[m.accent]
+    val paper=shade(0xfff5f6fa, if (m.glass) 0xff0c0e23 else 0xff171923)
+    val white=shade(0xffffffff, if (m.glass) 0xff191c31 else 0xff222533)
+    val accent=listOf(shade(0xff006782,0xff57ddfc),shade(0xff5542a4,0xffcebbff),shade(0xff16664e,0xff5af3cd))[m.accent]
     val colors=(if(dark) darkColorScheme() else lightColorScheme()).copy(primary=accent,onPrimary=shade(0xffffffff,0xff071d2b),
         primaryContainer=lerp(white,accent,.12f),onPrimaryContainer=accent,surface=white,background=paper,
         onBackground=ink,onSurface=ink,onSurfaceVariant=muted,outlineVariant=edge,outline=muted,
         surfaceContainer=white,surfaceContainerHigh=white,surfaceContainerLow=white)
-    val shape=RoundedCornerShape(if(m.glass)22.dp else 11.dp)
+    val shape=RoundedCornerShape(if(m.glass)14.dp else 11.dp)
     MaterialTheme(colorScheme=colors,shapes=Shapes(medium=shape,small=RoundedCornerShape(8.dp))) {
         CompositionLocalProvider(LocalContentColor provides colors.onBackground,content=content)
     }
@@ -44,7 +52,10 @@ fun Style(m:ScreenModel,content:@Composable ()->Unit){
 internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (Transfer?) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val jobs by m.queue.items.collectAsStateWithLifecycle()
-    val busy = jobs.count { it.active }
+    val overview = remember(jobs) { QueueOverview(jobs) }
+    val busy = overview.count
+    val frames = remember { VideoFrames() }
+    val homeScroll = rememberLazyListState()
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     val layout = layoutPolicy(
@@ -53,7 +64,7 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
         share || WindowInsets.ime.getBottom(density) > 0
     )
     val background = if (m.glass) Modifier.background(Brush.linearGradient(listOf(
-        lerp(colors.background, colors.primary, .18f), colors.background,
+        lerp(colors.background, colors.primary, .13f), colors.background,
         lerp(colors.background, Color(0xff9951ee), .15f)
     ))) else Modifier.background(colors.background)
     val insets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
@@ -63,16 +74,8 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     m.settings -> Settings(m, layout.stackedSettings)
-                    m.page == 1 -> Downloads(m, jobs, start)
-                    else -> Home(m, jobs, start, layout)
-                }
-            }
-            if (layout.showFooter) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LabelIcon(R.drawable.ic_folder, 16)
-                    Text(m.folders.current.name, Modifier.weight(1f).padding(end = 10.dp), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = colors.onSurfaceVariant)
-                    Note("MSS9LN")
+                    m.page == 1 -> Downloads(m, jobs, frames, start)
+                    else -> Home(m, jobs, overview.running, frames, start, layout, homeScroll, share)
                 }
             }
         }
@@ -81,13 +84,9 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
 
 @Composable
 private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int, compact: Boolean) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
         if (m.settings) {
             IconButton(onClick = { m.settings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-        } else {
-            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(33.dp))
-        }
-        if (m.settings) {
             Text("Настройки", Modifier.padding(start = 9.dp).weight(1f),
                 fontSize = 22.sp, letterSpacing = (-.7).sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -101,19 +100,31 @@ private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int,
                 else -> "Загрузки"
             }
             val navigate = { m.page = 1 - m.page }
-            if (compact) {
-                IconButton(onClick = navigate) {
-                    BadgedBox(badge = {
-                        if (busy > 0 && m.page == 0) Badge { Text(if (busy > 99) "99+" else busy.toString()) }
-                    }) {
-                        val icon = if (m.page == 1) R.drawable.ic_link else R.drawable.ic_download
-                        Icon(painterResource(icon), label, tint = MaterialTheme.colorScheme.primary)
-                    }
+            if (m.page == 1) {
+                TextButton(onClick = navigate) {
+                    LabelIcon(R.drawable.ic_link)
+                    Text(label)
                 }
             } else {
-                TextButton(onClick = navigate) {
-                    LabelIcon(if (m.page == 1) R.drawable.ic_link else R.drawable.ic_download)
-                    Text(label)
+                val colors = MaterialTheme.colorScheme
+                FilledTonalButton(onClick = navigate,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.primaryContainer, contentColor = colors.primary),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)) {
+                    Icon(painterResource(R.drawable.ic_download), if (compact) label else null, Modifier.size(20.dp))
+                    if (!compact) {
+                        Spacer(Modifier.width(7.dp))
+                        Text("Загрузки", fontWeight = FontWeight.SemiBold)
+                    }
+                    AnimatedVisibility(busy > 0,
+                        enter = fadeIn(tween(160)) + expandHorizontally(tween(160)),
+                        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(120))) {
+                        Badge(Modifier.padding(start = 9.dp), containerColor = colors.primary, contentColor = colors.onPrimary) {
+                            Crossfade(busy.coerceIn(1, 100), animationSpec = tween(130), label = "Число загрузок") {
+                                Text(if (it == 100) "99+" else it.toString(), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             }
             IconButton(onClick = { m.settings = true }) { Icon(Icons.Default.Settings, "Настройки") }

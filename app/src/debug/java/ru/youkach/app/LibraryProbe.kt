@@ -117,11 +117,54 @@ class LibraryProbe : Instrumentation() {
         } finally { shot.recycle() }
     }
 
+    // A monitor belongs to one launch. Never reuse the first player after returning home.
+    private fun openPlayer(label: String): PlayerActivity {
+        val monitor = addMonitor(PlayerActivity::class.java.name, null, false)
+        try {
+            tap(checkNotNull(findText(label)))
+            return checkNotNull(monitor.waitForActivityWithTimeout(120_000)) as PlayerActivity
+        } finally {
+            removeMonitor(monitor)
+        }
+    }
+
     private fun exercise(queue: TransferQueue, checkKept: () -> Unit) {
         val home = startActivitySync(Intent(targetContext,MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("downloads",true))
-        val monitor=addMonitor(PlayerActivity::class.java.name,null,false)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
+            until("home") { home.hasWindowFocus() && findText("Недавние") != null && findText("Ещё одно видео") != null }
+            until("recentFrame") { findText("Кадр из видео") != null && findText("00:02") != null }
+            check(findText("Видео в телефоне") == null && findText("MSS9LN") == null)
+            check(findText("Поделиться видео") != null)
+            tap(checkNotNull(findText("Все", exact = true)))
+            until("all") { findText("Свернуть", exact = true) != null && findText("Крупные карточки") == null }
+            check(findText("Видео, плейлист или канал") != null)
+            result.putString("inlineLibrary", "PASS")
+            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            until("returnHome") { findText("Все", exact = true) != null && findText("Кадр из видео") != null }
+            capture("recent")
+            val recent = openPlayer("Тестовый ролик")
+            until("recentPlayer") { recent.hasWindowFocus() }
+            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            until("recentBack") { home.hasWindowFocus() && findText("Недавние") != null }
+            result.putString("recentNavigation", "PASS")
+            val recentTask = queue.items.value.first()
+            runOnMainSync {
+                queue.change(recentTask.copy(stage = Stage.FETCHING, uri = ""), persist = false)
+                queue.report(recentTask.id, DownloadProgress(84_000_000, 120_000_000, bytesPerSecond = 8_400_000))
+            }
+            until("showActive") { findText("8,4 МБ/с") != null && findText("84 МБ из 120 МБ") != null }
+            check(findText("70%") != null)
+            capture("home-active")
+            tap(checkNotNull(findText("Скачиваются")))
+            until("collapsed") { findText("8,4 МБ/с") == null }
+            tap(checkNotNull(findText("Скачиваются")))
+            until("expanded") { findText("8,4 МБ/с") != null }
+            result.putString("liveSpeed", "PASS")
+            tap(checkNotNull(findText("Загрузки")))
+            until("downloads") { findText("Крупные карточки") != null }
+            runOnMainSync { queue.report(recentTask.id, null); queue.change(recentTask, persist = false) }
+            result.putString("downloadButton","PASS")
             until("button") { home.hasWindowFocus() && findText("Открыть видео")!=null }
             val item = queue.items.value.first()
             val sample = DownloadProgress(24_600_000, 120_000_000)
@@ -163,8 +206,7 @@ class LibraryProbe : Instrumentation() {
                 !prefs.getBoolean("compactDownloads", true) && findText("Открыть видео")?.centerY() == y
             }
             result.putString("switch","PASS")
-            tap(checkNotNull(findText("Открыть видео")))
-            val screen = checkNotNull(waitForMonitorWithTimeout(monitor,120_000)) as PlayerActivity
+            val screen = openPlayer("Открыть видео")
             until("video") {
                 var ready=false
                 runOnMainSync {
@@ -181,7 +223,6 @@ class LibraryProbe : Instrumentation() {
             until("back") { home.hasWindowFocus() && findText("Открыть видео")!=null }
             exerciseSelection(queue, checkKept)
         } finally {
-            removeMonitor(monitor)
             runOnMainSync { home.finish() }
         }
     }

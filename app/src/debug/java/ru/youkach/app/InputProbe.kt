@@ -127,7 +127,7 @@ class InputProbe : Instrumentation() {
                     putExtra(Intent.EXTRA_TEXT, "Подборка $playlist")
                 })
             }
-            until("vkShare") { received.input == playlist && received.mode == 1 }
+            until("vkShare") { received.input == playlist && !received.hasPlaylistChoice }
             check(received.playlist == "https://vkvideo.ru/playlist/-900_45")
             check(received.catalog == null && !received.loading && !Engine.ready)
             result.putString("vkShare", "PASS")
@@ -149,7 +149,7 @@ class InputProbe : Instrumentation() {
                     for (n in 1..4) emit("""{"id":"-900_$n","playlist_title":"Плейлист VK Видео"}""")
                 }
             }
-            until("vkPreview", 90_000) { model.catalog?.state?.value?.videos?.size == 4 && model.mode == 1 }
+            until("vkPreview", 90_000) { model.catalog?.state?.value?.videos?.size == 4 && !model.hasPlaylistChoice }
             runOnMainSync { model.choose("https://vkvideo.ru/video-900_2") }
             check(model.catalog!!.state.value.videos.count { model.marked(it.url) } == 3)
             uiAutomation.waitForIdle(800, 30_000)

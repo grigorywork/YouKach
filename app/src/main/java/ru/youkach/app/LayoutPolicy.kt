@@ -4,9 +4,7 @@ package ru.youkach.app
 internal data class LayoutPolicy(
     val iconNavigation: Boolean,
     val compactIntro: Boolean,
-    val stackedSettings: Boolean,
-    val showFooter: Boolean,
-    val scrollTabs: Boolean
+    val stackedSettings: Boolean
 )
 
 internal fun layoutPolicy(width: Int, height: Int, scale: Float, busy: Boolean, editing: Boolean): LayoutPolicy {
@@ -16,8 +14,6 @@ internal fun layoutPolicy(width: Int, height: Int, scale: Float, busy: Boolean, 
     return LayoutPolicy(
         iconNavigation = effectiveWidth < (if (busy) 305f else 270f),
         compactIntro = compact,
-        stackedSettings = effectiveWidth < 345f,
-        showFooter = !compact && height >= 720,
-        scrollTabs = effectiveWidth < 232f
+        stackedSettings = effectiveWidth < 345f
     )
 }

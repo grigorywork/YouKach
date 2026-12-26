@@ -34,11 +34,11 @@ class VkPlaylistTest {
             "vk.com/videos-900?z=video-900_75%2Fpl_-900_45",
             "https://vk.com/video/playlist/-900_45?z=video-900_75%2Fpl_-900_45")) {
             assertEquals(url, video, Links.extract(url))
-            assertEquals(url, playlist, Links.playlistOf(url))
+            assertEquals(url, playlist, Links.firstSupported(url)?.playlist)
         }
         assertFalse(Links.collection(video))
-        assertNull(Links.playlistOf("$video?list=ln-sample"))
-        assertNull(Links.playlistOf("$video?list=af123"))
+        assertNull(Links.firstSupported("$video?list=ln-sample")?.playlist)
+        assertNull(Links.firstSupported("$video?list=af123")?.playlist)
         assertEquals("$video?list=af123", Links.extract("$video?list=af123"))
     }
 

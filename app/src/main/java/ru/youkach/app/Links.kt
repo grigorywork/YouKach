@@ -99,7 +99,6 @@ object Links {
         return null
     }
 
-    fun playlistOf(text: String): String? = firstSupported(text)?.playlist
 
     fun extract(text: String): String? {
         // A catalog already emits this exact URL. All shared text still uses the general parser.

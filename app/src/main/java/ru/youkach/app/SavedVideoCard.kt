@@ -48,15 +48,7 @@ internal fun SavedVideoCard(
     task: Transfer, frames: VideoFrames, compact: Boolean, selecting: Boolean, marked: Boolean, modifier: Modifier
 ) {
     val context = LocalContext.current
-    var frame by remember(task.id, task.uri) { mutableStateOf(frames.cached(task)) }
-    LaunchedEffect(task.id, task.uri) {
-        if (frame == null) {
-            // Let quickly scrolled rows leave composition before scheduling any media IO.
-            delay(100)
-            frame = frames.load(context.applicationContext, task)
-        }
-    }
-    val info = frame
+    val info = rememberVideoFrame(task, frames)
     Panel(modifier.semantics { stateDescription = task.status }, marked = marked) {
         if (!compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +87,21 @@ private fun Title(label: String, modifier: Modifier, compact: Boolean) {
 }
 
 @Composable
-private fun Preview(frame: VideoFrame?, modifier: Modifier) {
+internal fun rememberVideoFrame(task: Transfer, frames: VideoFrames): VideoFrame? {
+    val context = LocalContext.current
+    var frame by remember(task.id, task.uri) { mutableStateOf(frames.cached(task)) }
+    LaunchedEffect(task.id, task.uri) {
+        if (frame == null) {
+            // Let quickly scrolled rows leave composition before scheduling any media IO.
+            delay(100)
+            frame = frames.load(context.applicationContext, task)
+        }
+    }
+    return frame
+}
+
+@Composable
+internal fun Preview(frame: VideoFrame?, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Box(modifier.clip(MaterialTheme.shapes.small).background(colors.primaryContainer),
         contentAlignment = Alignment.Center) {
@@ -115,7 +121,7 @@ private fun Preview(frame: VideoFrame?, modifier: Modifier) {
 }
 
 @Composable
-private fun VideoActions(open: (Boolean) -> Unit) {
+internal fun VideoActions(open: (Boolean) -> Unit) {
     val colors = IconButtonDefaults.filledIconButtonColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.primary)

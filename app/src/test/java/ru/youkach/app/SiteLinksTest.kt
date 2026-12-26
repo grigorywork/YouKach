@@ -14,7 +14,7 @@ class SiteLinksTest {
             assertEquals(canonical, Links.extract(canonical))
             assertEquals(raw, name, platformName(canonical))
             assertFalse(Links.collection(canonical))
-            assertNull(Links.playlistOf(raw))
+            assertNull(Links.firstSupported(raw)?.playlist)
         }
     }
 

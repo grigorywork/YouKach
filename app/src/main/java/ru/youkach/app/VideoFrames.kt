@@ -13,13 +13,17 @@ import kotlinx.coroutines.withContext
 
 internal data class VideoFrame(val bitmap: Bitmap?, val seconds: Int, val resolution: Int)
 
-// Kept only while the library is on screen. Never persist a copy of a deleted video.
+// Shared across the two lists for one screen lifetime. Nothing is written to disk.
 internal class VideoFrames {
     private val cache = object : LruCache<String, VideoFrame>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: VideoFrame) = 256 + (value.bitmap?.allocationByteCount ?: 0)
     }
 
     fun cached(task: Transfer) = cache.get(task.id)
+
+    fun forget(ids: Set<String>) {
+        for (id in ids) cache.remove(id)
+    }
 
     suspend fun load(context: Context, task: Transfer): VideoFrame? = withContext(decoder) {
         currentCoroutineContext().ensureActive()

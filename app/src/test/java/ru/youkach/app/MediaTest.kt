@@ -17,7 +17,7 @@ class MediaTest {
     @Test fun oneOrList() {
         val link="$url&list=PLabcdefghij"
         assertEquals(url,Links.extract(link))
-        assertEquals("https://www.youtube.com/playlist?list=PLabcdefghij",Links.playlistOf(link))
+        assertEquals("https://www.youtube.com/playlist?list=PLabcdefghij",Links.firstSupported(link)?.playlist)
     }
     @Test fun instagram() {
         assertEquals("https://www.instagram.com/reel/Chunk8-jurw/",Links.extract("instagram.com/shareuser/reel/Chunk8-jurw/?utm=123"))

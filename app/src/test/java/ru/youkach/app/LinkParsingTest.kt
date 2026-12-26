@@ -21,7 +21,7 @@ class LinkParsingTest {
 
     @Test fun discardControlsBeforeLookingForList() {
         val text = "Смотреть $canonical&li\u202Est=$playlist"
-        assertEquals("https://www.youtube.com/playlist?list=$playlist",Links.playlistOf(text))
+        assertEquals("https://www.youtube.com/playlist?list=$playlist",Links.firstSupported(text)?.playlist)
         assertEquals(canonical,Links.extract(text))
     }
 

@@ -25,11 +25,11 @@ def run(*cmd,timeout=240):
         raise RuntimeError(f'{Path(str(cmd[0])).name} exited with {p.returncode}')
     return p.stdout
 
-def test_device(probe):
+def test_device(probe, timeout=390):
     config=run('adb','shell','getprop','ro.kernel.qemu').strip()
     if config!='1': raise RuntimeError("Only a dedicated test emulator may run the endurance tests")
     component=f'ru.youkach.app.debug/ru.youkach.app.{probe}'
-    output=run('adb','shell','am','instrument','-w',component,timeout=390)
+    output=run('adb','shell','am','instrument','-w',component,timeout=timeout)
     fields=dict(re.findall(r'INSTRUMENTATION_RESULT: (\w+)=(.*)',output))
     if fields.get('check')!='PASS' or 'INSTRUMENTATION_CODE: -1' not in output:
         (ROOT/'.gradle'/'probe-failure.log').write_text(output)

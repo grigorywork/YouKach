@@ -27,8 +27,8 @@ def pair(index,build):
     return dict(name='compare',build=build,base=base,count=size,seed=seed,base_first=first,
                 rounds=rounds,before=before,after=after)
 
-def summarize(name):
-    lines=(DEST/'optimization.jsonl').read_text().splitlines()
+def summarize(name, destination=DEST):
+    lines=(destination/'optimization.jsonl').read_text().splitlines()
     data=[json.loads(line) for line in lines]
     sample=[r for r in data if r.get('name')=='compare' and r['build']==name]
     assert sample

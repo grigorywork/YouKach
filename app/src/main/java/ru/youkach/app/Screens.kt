@@ -1,6 +1,5 @@
 package ru.youkach.app
 
-import android.content.Context
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.compose.foundation.*
@@ -24,8 +23,6 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
@@ -72,21 +69,24 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
 }
 
 @Composable
-internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layout:LayoutPolicy){
+internal fun Home(
+    m: ScreenModel, jobs: List<Transfer>, active: List<Transfer>, frames: VideoFrames,
+    start: (Transfer?) -> Unit, layout: LayoutPolicy, scroll: LazyListState, share: Boolean
+) {
     val ctx=LocalContext.current
     val keyboard=LocalSoftwareKeyboardController.current
     val keyboardHidden = WindowInsets.ime.getBottom(LocalDensity.current) == 0
     val video=m.video
     val catalog=m.catalog
     val listing=catalog?.state?.collectAsStateWithLifecycle()?.value
-    val modes = listOf("Видео", "Плейлист", "Канал")
-    val modeIcons = listOf(R.drawable.ic_video, R.drawable.ic_playlist, R.drawable.ic_channel)
-    val hints = if (layout.stackedSettings) listOf("Вставить ссылку", "Плейлист", "Канал")
-        else listOf("Нажмите, чтобы вставить", "Плейлист VK или YouTube", "Канал YouTube")
+    val idle = video == null && listing == null && !m.loading
+    val showLibrary = idle && !share && keyboardHidden && m.input.isBlank()
+    val recent = remember(jobs, showLibrary, m.showAllRecent) {
+        if (!showLibrary) emptyList() else recentVideos(jobs, m.showAllRecent)
+    }
     val values=listing?.videos.orEmpty()
     val count=if(m.all) values.size-m.exceptions.size else m.exceptions.size
     val selected=m.option
-    val history=jobs.firstOrNull { it.stage==Stage.FINISHED }
     val playlist = m.playlist
     val colors=MaterialTheme.colorScheme
     val analyze:(String)->Unit = { value->keyboard?.hide();m.open(value) }
@@ -108,59 +108,25 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
         }
     }
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=6.dp)){
+        LazyColumn(Modifier.weight(1f),state = scroll,verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=6.dp)){
             if (m.input.isBlank() && m.problem == null && keyboardHidden) item(key = "intro") {
-                Column(Modifier.fillMaxWidth().padding(top=14.dp,bottom=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (layout.compactIntro) {
-                        Icon(painterResource(R.drawable.ic_download), null, Modifier.size(36.dp), tint = colors.primary)
-                    } else Box(Modifier.size(198.dp,110.dp)) {
-                        Box(Modifier.align(Alignment.CenterStart).padding(start=12.dp).rotate(-12f).size(116.dp,74.dp)
-                            .background(Brush.linearGradient(listOf(Color(0xffa454f0),Color(0xff665ade),Color(0xff399de5))),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
-                            Icon(Icons.Default.PlayArrow,null,Modifier.size(54.dp),tint=Color.White)
+                        Icon(painterResource(R.drawable.ic_download), null, Modifier.size(32.dp), tint = colors.primary)
+                    } else Box(Modifier.size(112.dp,60.dp)) {
+                        Box(Modifier.align(Alignment.CenterStart).padding(start=4.dp).rotate(-12f).size(73.dp,45.dp)
+                            .background(Brush.linearGradient(listOf(Color(0xffa454f0),Color(0xff665ade),Color(0xff399de5))),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center) {
+                            Icon(Icons.Default.PlayArrow,null,Modifier.size(32.dp),tint=Color.White)
                         }
-                        Surface(Modifier.align(Alignment.BottomEnd).padding(bottom=6.dp,end=12.dp).rotate(10f).size(74.dp,80.dp),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,colors.outlineVariant)){
-                            Icon(painterResource(R.drawable.ic_download),null,Modifier.padding(13.dp),tint=colors.primary)
-                        }
-                    }
-                    Text("Видео в телефоне", fontSize = if (layout.compactIntro) 20.sp else 24.sp,
-                        fontWeight=FontWeight.Bold, letterSpacing=(-.6).sp, textAlign=TextAlign.Center)
-                    Note(if (layout.compactIntro) "Видео с 9 площадок" else "YouTube, VK Видео, RUTUBE и другие")
-                }
-            }
-            item(key = "source-tabs") {
-                val tabs = if (layout.scrollTabs) Modifier.horizontalScroll(rememberScrollState()) else Modifier
-                Row(Modifier.fillMaxWidth().then(tabs)) {
-                    modes.forEachIndexed { index,name->
-                        val active=m.mode==index
-                        val tab = if (layout.scrollTabs) Modifier.widthIn(min = 100.dp).width(IntrinsicSize.Max) else Modifier.weight(1f)
-                        Column(tab, horizontalAlignment=Alignment.CenterHorizontally) {
-                            TextButton(onClick={
-                                if(index==1 && playlist!=null)analyze(playlist)
-                                else if(!active){m.edit("");m.mode=index}
-                            },contentPadding=PaddingValues(horizontal=4.dp),modifier=Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .semantics { role = Role.Tab; this.selected = active }) {
-                                val tint = if (active) colors.primary else colors.onSurfaceVariant
-                                val icon = painterResource(modeIcons[index])
-                                if (layout.stackedSettings) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(icon, null, Modifier.size(19.dp), tint = tint)
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(name, fontSize = 13.sp, maxLines = 1, color = tint)
-                                    }
-                                } else {
-                                    Icon(icon, null, Modifier.size(18.dp), tint = tint)
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(name, fontSize = 14.sp, maxLines = 1, color = tint)
-                                }
-                            }
-                            HorizontalDivider(thickness=2.dp,color=if(active)colors.primary else Color.Transparent)
+                        Surface(Modifier.align(Alignment.BottomEnd).padding(bottom=4.dp,end=4.dp).rotate(10f).size(46.dp,49.dp),shape=RoundedCornerShape(11.dp),border=BorderStroke(1.dp,colors.outlineVariant)){
+                            Icon(painterResource(R.drawable.ic_download),null,Modifier.padding(8.dp),tint=colors.primary)
                         }
                     }
                 }
             }
             item(key = "video-url") {
                 OutlinedTextField(m.input, m::edit, singleLine = true, interactionSource = fieldPress, modifier = Modifier.fillMaxWidth(),
-                    placeholder={Text(hints[m.mode],fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},shape=MaterialTheme.shapes.medium,
+                    placeholder={Text("Вставьте ссылку",fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)},shape=RoundedCornerShape(24.dp),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,imeAction=ImeAction.Go),
                     keyboardActions=KeyboardActions(onGo={analyze(m.input)}),
                     leadingIcon = {
@@ -175,15 +141,22 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
                     },
                     colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=colors.outlineVariant,unfocusedContainerColor=colors.surface,focusedContainerColor=colors.surface))
             }
-            if(playlist!=null && m.mode==0)item {TextButton(onClick={analyze(playlist)}){Text("Открыть весь плейлист")}}
+            if (m.input.isBlank() && keyboardHidden) item(key = "hint") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_magic), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Note("Видео, плейлист или канал")
+                }
+            }
+            if(playlist!=null && m.hasPlaylistChoice)item {TextButton(onClick={analyze(playlist)}){Text("Открыть весь плейлист")}}
             if(m.loading)item {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Line("Получаем видео…"){ TextButton(onClick={m.edit(m.input)}){Text("Отменить")} }
             }
             m.problem?.let { problem->item {Text(problem,color=colors.error,fontSize=14.sp)} }
-            if(video==null && listing==null && !m.loading) {
+            if (idle) {
                 item {
-                    Surface(color=colors.surface,shape=MaterialTheme.shapes.medium,border=BorderStroke(1.dp,colors.outlineVariant)){
+                    Surface(color=colors.surface,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,colors.outlineVariant)){
                         Row(Modifier.fillMaxWidth().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically){
                             LabelIcon(R.drawable.ic_quality)
                             Text("Качество",Modifier.weight(1f));Limit(m)
@@ -199,15 +172,11 @@ internal fun Home(m:ScreenModel,jobs:List<Transfer>,start:(Transfer?)->Unit,layo
                         Text(if(m.problem!=null)"Попробовать снова" else "Проверить ссылку")
                     }
                 }
-                item {
-                    if(history==null)Note("Можно отправить ссылку прямо из приложения через «Поделиться» → YouKach.",Modifier.padding(horizontal=7.dp,vertical=5.dp))
-                    else Panel(Modifier.clickable {openVideo(ctx,history,false)}) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            LabelIcon(R.drawable.ic_recent, 16)
-                            Note("Недавнее · ${platformName(history.url)}")
-                        }
-                        Line(history.title){Icon(Icons.Default.PlayArrow,"Открыть")}
+                if (showLibrary) {
+                    if (active.isNotEmpty()) item(key = "active") {
+                        ActiveVideos(m.queue, active)
                     }
+                    recentSection(recent, frames, m.showAllRecent) { m.showAllRecent = !m.showAllRecent }
                 }
             }
             if(video!=null && selected!=null) item {

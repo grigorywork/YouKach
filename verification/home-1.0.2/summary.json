@@ -1,0 +1,49 @@
+{
+  "audit": {
+    "start": "2026-12-22T12:27:41+00:00",
+    "end": "2026-12-22T14:29:31+00:00",
+    "active_ms": 7214054,
+    "passed": 1294,
+    "failed": 0,
+    "cases": {
+      "media": 157,
+      "signatures": 156,
+      "vk": 156,
+      "debug": 156,
+      "handlers": 156,
+      "release": 156,
+      "formats": 156,
+      "recent": 156,
+      "CatalogProbe": 6,
+      "QueueProbe": 6,
+      "FolderProbe": 6,
+      "EngineProbe": 6,
+      "PlayerProbe": 6,
+      "HistoryProbe": 5,
+      "LibraryProbe": 5,
+      "InputProbe": 5
+    }
+  },
+  "optimization": {
+    "start": "2026-12-22T14:32:39+00:00",
+    "end": "2026-12-26T12:10:00+00:00",
+    "active_ms": 7208897,
+    "passed": 1459,
+    "failed": 0
+  },
+  "tests": {
+    "debug": 127,
+    "release": 127
+  },
+  "probes": [
+    "CatalogProbe",
+    "EngineProbe",
+    "FolderProbe",
+    "HistoryProbe",
+    "InputProbe",
+    "LibraryProbe",
+    "PlayerProbe",
+    "QueueProbe"
+  ],
+  "signerMatchesBuild7": true
+}
