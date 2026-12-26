@@ -1,0 +1,10 @@
+    versionCode=8 minSdk=26 targetSdk=35
+    versionName=1.0.2
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 68395 ms
+    versionCode=9 minSdk=26 targetSdk=35
+    versionName=1.0.2
+Starting: Intent { cmp=ru.youkach.app/.MainActivity }

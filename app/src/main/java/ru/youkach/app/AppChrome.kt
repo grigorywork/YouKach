@@ -220,6 +220,13 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             Note("Изменения действуют для новых загрузок. Задания в очереди сохранят прежнюю папку.")
         }
         Panel {
+            var auto by remember { mutableStateOf(m.quickAuto) }
+            Line("Быстрая отправка") {
+                Switch(checked = auto, onCheckedChange = { auto = it; m.quickAuto = it })
+            }
+            Note("В меню «Поделиться» выберите «Скачать и отправить». При включённой настройке одиночный ролик скачается автоматически. Получателя выбираете вы.")
+        }
+        Panel {
             Text("Поддерживаемые площадки", fontWeight = FontWeight.Medium)
             Note("YouTube, Instagram, RUTUBE, VK Видео, Mail.ru, Одноклассники, Яндекс Видео и Диск, Дзен, TikTok.")
             Note("Плейлисты доступны для VK Видео и YouTube. Каналы — для YouTube.")

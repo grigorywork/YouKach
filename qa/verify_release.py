@@ -8,7 +8,7 @@ import sys
 import zipfile
 from timed_audit import ROOT
 
-DEBUG_ONLY = ('TestApp', 'EngineProbe', 'QueueProbe', 'CatalogProbe', 'HistoryProbe', 'InputProbe', 'FolderProbe', 'PlayerProbe', 'LibraryProbe')
+DEBUG_ONLY = ('TestApp', 'EngineProbe', 'QueueProbe', 'CatalogProbe', 'HistoryProbe', 'InputProbe', 'FolderProbe', 'PlayerProbe', 'LibraryProbe', 'QuickShareProbe')
 ARCHES = {'arm64-v8a', 'armeabi-v7a', 'x86_64'}
 PREVIOUS_SIGNER = '1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc'
 LIBS = ('python','python.zip','ffmpeg','ffprobe','ffmpeg.zip','qjs')

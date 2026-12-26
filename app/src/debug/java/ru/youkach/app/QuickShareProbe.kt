@@ -1,0 +1,115 @@
+package ru.youkach.app
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.core.content.IntentCompat
+import androidx.core.content.edit
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Exercise the real service and storage on an empty debug emulator. Never dispatch the chooser. */
+class QuickShareProbe : Instrumentation() {
+    private val result = Bundle()
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+
+    override fun onStart() {
+        try {
+            check(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
+            runBlocking { withTimeout(240_000) { exercise(targetContext.applicationContext as TestApp) } }
+            result.putString("check", "PASS")
+        } catch (e: Exception) {
+            result.putString("check", "FAILED " + e.javaClass.simpleName)
+            result.putString("line", e.stackTrace.firstOrNull { it.fileName == "QuickShareProbe.kt" }.toString())
+        }
+        finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    private suspend fun exercise(app: TestApp) = TransferDatabase(app).use { db ->
+        val queue = app.queue
+        check(app.folders.current.name == "YouKachQA" && db.load().isEmpty() && queue.items.value.isEmpty())
+        val prefs = app.getSharedPreferences("options", Context.MODE_PRIVATE)
+        val key = "quick_share_auto"
+        val original = prefs.all[key] as? Boolean
+        val bytes = app.assets.open("check.mp4").use { it.readBytes() }
+        val url = Links.WATCH + "abcdefghijk"
+        val downloads = AtomicInteger()
+        val launches = CopyOnWriteArrayList<Intent>()
+        val monitor = object : ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): ActivityResult? {
+                if (intent.component?.className == QuickShareActivity::class.java.name) return null
+                launches.add(intent)
+                return ActivityResult(Activity.RESULT_CANCELED, null)
+            }
+        }
+        var screen: Activity? = null
+        addMonitor(monitor)
+        try {
+            prefs.edit { putBoolean(key, true) }
+            app.testFetch = { task, dir, _ ->
+                check(downloads.incrementAndGet() == 1 && task.url == url && task.selector == "auto")
+                withContext(Dispatchers.IO) { File(dir, "clip.mp4").apply { writeBytes(bytes) } }
+            }
+            result.putString("phase", "receive")
+            screen = startActivitySync(Intent(app, QuickShareActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "Ролик https://youtu.be/abcdefghijk")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            result.putString("phase", "download")
+            val task = queue.items.first { it.isNotEmpty() && it.none(Transfer::active) }.single()
+            check(task.url == url && task.bytes == bytes.size.toLong())
+            val uri = checkNotNull(savedDocument(app.packageName, task))
+            check(app.contentResolver.openInputStream(uri)!!.use { it.readBytes().contentEquals(bytes) })
+            result.putString("phase", "chooser")
+            while (launches.isEmpty()) delay(100)
+            delay(1500)
+            waitForIdleSync()
+            check(downloads.get() == 1 && queue.items.value.single() == task)
+            verifyChooser(launches.single(), uri)
+            result.putInt("downloads", downloads.get())
+            result.putInt("choosers", launches.size)
+            result.putString("readOnlyFile", "PASS")
+        } finally {
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) {
+                    screen?.finish()
+                    queue.items.value.filter { it.url == url }.forEach(queue::cancel)
+                }
+                removeMonitor(monitor)
+                app.testFetch = null
+                prefs.edit(commit = true) { if (original == null) remove(key) else putBoolean(key, original) }
+                withTimeout(60_000) {
+                    val ids = queue.items.first { rows -> rows.none { it.url == url && it.active } }
+                        .filter { it.url == url }.mapTo(hashSetOf()) { it.id }
+                    withContext(Dispatchers.Main) { queue.removeHistory(ids, includeFiles = true) }
+                    while (queue.items.value.any { it.id in ids } || db.load().any { it.id in ids }) delay(150)
+                }
+            }
+        }
+    }
+
+    private fun verifyChooser(chooser: Intent, uri: Uri) {
+        check(chooser.action == Intent.ACTION_CHOOSER)
+        val send = checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+        check(send.action == Intent.ACTION_SEND && send.type == "video/mp4")
+        check(send.component == null && send.`package` == null && send.data == null)
+        check(send.extras?.keySet() == setOf(Intent.EXTRA_STREAM))
+        check(IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java) == uri)
+        val grants = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        for (intent in listOf(chooser, send)) {
+            check(intent.flags and grants == Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val clip = checkNotNull(intent.clipData)
+            check(clip.itemCount == 1 && clip.getItemAt(0).uri == uri)
+        }
+    }
+}

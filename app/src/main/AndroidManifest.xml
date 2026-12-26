@@ -26,6 +26,15 @@
                 <data android:mimeType="text/uri-list"/>
             </intent-filter>
         </activity>
+        <activity android:name=".QuickShareActivity" android:label="Скачать и отправить" android:exported="true" android:launchMode="singleTask"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.quickshare" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+                <data android:mimeType="text/uri-list"/>
+            </intent-filter>
+        </activity>
         <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
             android:exported="false" android:grantUriPermissions="true">

@@ -1,7 +1,6 @@
 """Read Gradle test and lint results and fail for any failed, skipped or missing suite."""
 import json
 from pathlib import Path
-import re
 import sys
 import xml.etree.ElementTree as ET
 import datetime
@@ -16,11 +15,14 @@ def collect(variant):
     assert expected and found==expected, (expected-found,found-expected)
     tests={name:sum(int(s.attrib[name]) for s in suites) for name in ['tests','skipped','failures','errors']}
     assert tests['tests']>0 and not any(tests[n] for n in ('skipped','failures','errors')), tests
-    lint=(app/'build/reports'/f'lint-results-{variant}.txt').read_text()
-    summary=re.search(r'(\d+) errors?, (\d+) warnings?',lint)
-    assert summary and int(summary[1])==0,lint[-500:]
+    report=ET.parse(app/'build/reports'/f'lint-results-{variant}.xml').getroot()
+    assert report.tag == 'issues', report.tag
+    issues=report.findall('issue')
+    errors=[i.attrib['id'] for i in issues if i.attrib['severity'] in ('Fatal', 'Error')]
+    assert not errors, errors
+    warnings=sum(i.attrib['severity']=='Warning' for i in issues)
     return dict(utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
-                variant=variant,**tests,lintErrors=0,lintWarnings=int(summary[2]),
+                variant=variant,**tests,lintErrors=0,lintWarnings=warnings,
                 suites={s.attrib['name'].split('.')[-1]:int(s.attrib['tests']) for s in suites})
 
 if __name__=='__main__':

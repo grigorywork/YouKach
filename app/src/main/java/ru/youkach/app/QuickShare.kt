@@ -1,0 +1,28 @@
+package ru.youkach.app
+
+/** No sender-supplied extras, file paths or captions survive this boundary. */
+internal sealed interface QuickShare {
+    data class Confirm(val url: String) : QuickShare
+    data class Prepare(val url: String, val automatic: Boolean) : QuickShare
+    data class Permission(val url: String) : QuickShare
+    data class Pending(val id: String, val offered: Boolean = false) : QuickShare
+    data class Problem(val message: String) : QuickShare
+
+    companion object {
+        fun receive(link: Links.SupportedLink?, automatic: Boolean): QuickShare {
+            val url = link?.canonical?.takeIf { Links.extract(it) == it } ?: return Problem("Нет ссылки на поддерживаемый ролик.")
+            if (Links.collection(url)) {
+                return Problem("Для плейлиста или канала выберите «Поделиться» → YouKach. Быстрая отправка работает с одним роликом.")
+            }
+            return if (automatic) Prepare(url, true) else Confirm(url)
+        }
+    }
+}
+
+internal fun QuickShare.Prepare.task(limit: Int, folder: String): Transfer {
+    require(!Links.collection(url) && Links.extract(url) == url)
+    return Transfer(url, "Видео · " + platformName(url), "auto", limit, "mp4", 0, folder = folder)
+}
+
+internal fun QuickShare.Pending.canOffer(file: Transfer?): Boolean =
+    !offered && file != null && id == file.id && file.stage == Stage.FINISHED && file.uri.isNotBlank()

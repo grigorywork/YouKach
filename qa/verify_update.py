@@ -9,7 +9,7 @@ from verify_release import inspect, ARCHES
 EXPECTED = {'INTERNET','WRITE_EXTERNAL_STORAGE','POST_NOTIFICATIONS',
             'FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC'}
 
-def manifest_report(apk):
+def manifest_report(apk, code):
     xml = sp.check_output(['aapt','dump','xmltree',str(apk),'AndroidManifest.xml'],text=True)
     for attribute in ('allowBackup','usesCleartextTraffic'):
         assert re.search(fr'android:{attribute}\(.*?\)=\(type 0x12\)0x0$',xml,re.M), attribute
@@ -31,7 +31,15 @@ def manifest_report(apk):
         else:
             assert re.search(r'android:exported\(.*?\)=\(type 0x12\)0x0$',block,re.M)
             hidden.add(name)
-    assert exported=={'ru.youkach.app.MainActivity','ru.youkach.app.ShareActivity'}, exported
+    public={'ru.youkach.app.MainActivity','ru.youkach.app.ShareActivity'}
+    if code >= 9:
+        quick='ru.youkach.app.QuickShareActivity'
+        public.add(quick)
+        block=next(c for c in components if quick in c)
+        assert 'ru.youkach.app.quickshare' in block
+        assert 'android.intent.action.SEND' in block and 'android.intent.action.VIEW' not in block
+        assert 'text/plain' in block and 'text/uri-list' in block
+    assert exported == public, exported
     assert {'ru.youkach.app.PlayerActivity','ru.youkach.app.TransferService','androidx.core.content.FileProvider'} <= hidden, hidden
     assert not set(protected)-{'androidx.profileinstaller.ProfileInstallReceiver'}
     return dict(permissions=sorted(permissions), writeThroughApi=28, public=sorted(exported),
@@ -39,11 +47,11 @@ def manifest_report(apk):
 
 def verify_update(folder):
     report={}
-    code, = [v for v in (4, 5, 6, 7, 8) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
+    code, = [v for v in (4, 5, 6, 7, 8, 9) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
     for suffix in ('','-arm64'):
         file=folder/f'YouKach-1.0.2-r{code-2}{suffix}.apk'
         entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', code)
-        entry['manifest']=manifest_report(file)
+        entry['manifest']=manifest_report(file, code)
         report[file.name]=entry
     return report
 

@@ -24,6 +24,10 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         viewModelScope.launch { folders.select(uri) }
     }
     private val pref=app.getSharedPreferences("options",Context.MODE_PRIVATE)
+    var quickAuto: Boolean
+        get() = pref.getBoolean("quick_share_auto", false)
+        set(value) { pref.edit().putBoolean("quick_share_auto", value).apply() }
+
     var theme by mutableIntStateOf(pref.getInt("theme",0).coerceIn(0, 2))
     var accent by mutableIntStateOf(pref.getInt("accent",2).coerceIn(0, 2))
     var glass by mutableStateOf(pref.getBoolean("glass",true))
