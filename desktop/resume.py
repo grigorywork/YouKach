@@ -44,7 +44,11 @@ class Clip(BaseHTTPRequestHandler):
             self.wfile.write(VIDEO[:8*MIB])
             # Wait for the app to stop yt-dlp. No timer-induced network interruption.
             self.connection.settimeout(60)
-            self.connection.recv(1)
+            try:
+                self.connection.recv(1)
+            except ConnectionResetError:
+                # A stopped client can send RST on Windows instead of a graceful FIN.
+                pass
         else:
             self.wfile.write(VIDEO[start:])
 
