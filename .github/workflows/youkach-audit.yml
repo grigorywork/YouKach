@@ -62,6 +62,27 @@ jobs:
               assert result['downloaded_media'] is False
               print("YKMetadata "+label+" "+json.dumps(result,ensure_ascii=False,separators=(',',':')))
           PY
+  desktop-metadata:
+    if: contains(github.event.head_commit.message, '[desktop-metadata]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public metadata with the packaged application
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 desktop/build.py all linux
+          python3 desktop/sites.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('desktop/build/sites-linux.json').read_text())
+          assert data['media'] is False
+          print("YKMetadata desktop "+json.dumps(data,ensure_ascii=False,separators=(',',':')))
+          PY
   android:
     if: "!contains(github.event.head_commit.message, '[desktop-check]')"
     runs-on: ubuntu-24.04
