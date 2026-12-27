@@ -40,6 +40,7 @@ adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 if [[ "${MOTION_AUDIT:-false}" == true ]]; then
   python3 -u qa/two_hour.py android --motion-audit
 elif [[ "${FULL_CHECK:-false}" == true ]]; then
+  python3 -u qa/notice_probe.py
   python3 -u qa/two_hour.py android
 else
   python3 -u qa/notice_probe.py

@@ -30,6 +30,8 @@ def execute(system,name):
         if name.endswith('Probe'):
             data=probe(name)
             if name=='QuickShareProbe':
+                assert data['startAlerts']=='1' and data['privateOneShot']=='PASS'
+                assert data['progressImportance']=='2'
                 assert data['choosers']=='1' and data['downloads']=='1' and data['readOnlyFile']=='PASS'
             return data
         if name=='resume':

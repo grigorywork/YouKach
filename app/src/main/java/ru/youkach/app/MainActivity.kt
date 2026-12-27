@@ -1,9 +1,7 @@
 package ru.youkach.app
 
-import android.Manifest
 import android.app.Application
 import android.content.*
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -126,14 +124,8 @@ open class MainActivity: ComponentActivity() {
     private fun toast(text:String) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show() }
     private fun permit(retry: Transfer?) {
         if (model.permissionRequest.waiting) return
-        val permission=when {
-            Build.VERSION.SDK_INT<29 && model.folders.current.tree.isEmpty() -> Manifest.permission.WRITE_EXTERNAL_STORAGE
-            Build.VERSION.SDK_INT>=33 -> Manifest.permission.POST_NOTIFICATIONS
-            else -> null
-        }
-        if(permission!=null && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED &&
-            (Build.VERSION.SDK_INT<33 || !getPreferences(MODE_PRIVATE).getBoolean("asked",false))) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply()
+        val permission = takeDownloadPermission(model.folders.current.tree)
+        if (permission != null) {
             model.permissionRequest.begin(retry)
             permissions.launch(permission)
         } else enqueue(retry)

@@ -4,7 +4,14 @@ package ru.youkach.app
 internal sealed interface QuickShare {
     data class Confirm(val url: String) : QuickShare
     data class Prepare(val url: String, val automatic: Boolean) : QuickShare
-    data class Permission(val url: String) : QuickShare
+    // Each prompt owns exactly one request, including when a sender replaces a link with the same URL.
+    class Permission(private val url: String, val notifications: Boolean) : QuickShare {
+        fun result(current: QuickShare, allowed: Boolean): QuickShare = when {
+            current !== this -> current
+            notifications || allowed -> Prepare(url, false)
+            else -> Problem("Нет доступа к папке загрузок. Выберите папку в настройках YouKach.")
+        }
+    }
     data class Pending(val id: String, val offered: Boolean = false) : QuickShare
     data class Problem(val message: String) : QuickShare
 

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.*
@@ -53,9 +54,15 @@ class QuickShareProbe : Instrumentation() {
         notices.cancelAll()
         val background = scenario == "closed"
         val inspectBanner = scenario == "headsUp"
-        if (inspectBanner) {
+        val prompt = scenario == "allow"
+        if (prompt) {
+            check(Build.VERSION.SDK_INT == 33 && app.packageName == "ru.youkach.app.debug")
+            prefs.edit(commit = true) { remove(NOTIFICATION_PROMPT) }
+        }
+        if (inspectBanner || prompt) {
             val info = uiAutomation.serviceInfo
-            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             uiAutomation.serviceInfo = info
         }
         val fetched = CompletableDeferred<Unit>()
@@ -92,6 +99,13 @@ class QuickShareProbe : Instrumentation() {
                 putExtra(Intent.EXTRA_TEXT, "Ролик https://youtu.be/abcdefghijk")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
+            if (prompt) {
+                result.putString("phase", "permission")
+                withTimeout(25_000) {
+                    while (!allowNotifications()) delay(100)
+                }
+                result.putBoolean("systemPermission", true)
+            }
             result.putString("phase", "download")
             withTimeout(60_000) { fetched.await() }
             waitForIdleSync()
@@ -107,6 +121,24 @@ class QuickShareProbe : Instrumentation() {
                 notices.getNotificationChannel(it.notification.channelId)?.importance == NotificationManager.IMPORTANCE_HIGH
             }
             result.putInt("startAlerts", high.size)
+            result.putBoolean("asked", prefs.getBoolean(NOTIFICATION_PROMPT, false))
+            if (scenario.startsWith("denied")) {
+                result.putBoolean("settingsHint", withTimeoutOrNull(5_000) {
+                    while (uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Настроить уведомления")
+                            ?.any { it.isVisibleToUser } != true) delay(100)
+                    true
+                } ?: false)
+            }
+            if (high.isNotEmpty()) {
+                val start = high.single()
+                check(start.tag == queue.items.value.single().id)
+                check(start.notification.visibility == android.app.Notification.VISIBILITY_PRIVATE)
+                check(start.notification.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE != 0)
+                check(start.notification.timeoutAfter in 1_000L..10_000L)
+                check(start.notification.contentIntent != null)
+                if (Build.VERSION.SDK_INT >= 31) check(start.notification.contentIntent.isImmutable)
+                result.putString("privateOneShot", "PASS")
+            }
             result.putInt("startNotices", active.size)
             result.putInt("progressImportance", notices.getNotificationChannel("video")?.importance ?: -1)
             if (background) {
@@ -154,6 +186,15 @@ class QuickShareProbe : Instrumentation() {
                 }
             }
         }
+    }
+
+    // Only the Android 13 test image's permission dialog on this disposable debug AVD.
+    private fun allowNotifications(): Boolean {
+        val root = uiAutomation.rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller")) return false
+        val button = root.findAccessibilityNodeInfosByViewId("com.android.permissioncontroller:id/permission_allow_button")
+            .firstOrNull { it.isVisibleToUser && it.isEnabled } ?: return false
+        return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     // Observe the actual SystemUI window without expanding the notification shade. Never log other text.

@@ -48,4 +48,26 @@ class QuickShareTest {
         assertFalse(state.canOffer(job.copy(id = "other")))
         Stage.entries.filter { it != Stage.FINISHED }.forEach { assertFalse(state.canOffer(job.copy(stage = it))) }
     }
+
+    @Test fun decliningNotificationsStillStartsOnlyTheConfirmedVideo() {
+        val prompt = QuickShare.Permission(canonical, notifications = true)
+        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, false))
+        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, true))
+    }
+
+    @Test fun oldPermissionReplyCannotStartAnotherRequestEvenForSameAddress() {
+        val prompt = QuickShare.Permission(canonical, notifications = true)
+        val replacement = QuickShare.Permission(canonical, notifications = true)
+        assertSame(replacement, prompt.result(replacement, true))
+        val other = QuickShare.Confirm(Links.WATCH + "abcdefghijl")
+        assertSame(other, prompt.result(other, false))
+        val running = QuickShare.Pending("existing")
+        assertSame(running, prompt.result(running, true))
+    }
+
+    @Test fun storageAccessIsStillRequiredOnLegacyDevices() {
+        val prompt = QuickShare.Permission(canonical, notifications = false)
+        assertTrue(prompt.result(prompt, false) is QuickShare.Problem)
+        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, true))
+    }
 }

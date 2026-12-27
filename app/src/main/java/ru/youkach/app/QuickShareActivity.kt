@@ -1,8 +1,6 @@
 package ru.youkach.app
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,16 +31,25 @@ import kotlinx.coroutines.delay
 
 // Retain the request over a rotation. After process death never replay a sender's intent.
 internal class QuickShareModel : ViewModel() {
+    var prompt by mutableStateOf<QuickShare.Permission?>(null)
+    var banner by mutableStateOf(BannerAccess.ENABLED)
     var state by mutableStateOf<QuickShare>(QuickShare.Problem("Откройте «Загрузки», чтобы проверить файл."))
 }
 
 class QuickShareActivity : ComponentActivity() {
     private val request by viewModels<QuickShareModel>()
     private val model by viewModels<ScreenModel>()
-    private val storage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        val waiting = request.state as? QuickShare.Permission ?: return@registerForActivityResult
-        request.state = if (allowed) QuickShare.Prepare(waiting.url, false)
-            else QuickShare.Problem("Нет доступа к папке загрузок. Выберите папку в настройках YouKach.")
+    private val access = registerForActivityResult(ActivityResultContracts.RequestPermission(), ::permissionResult)
+
+    private fun permissionResult(allowed: Boolean) {
+        val prompt = request.prompt ?: return
+        request.prompt = null
+        request.state = prompt.result(request.state, allowed)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (request.state is QuickShare.Pending) request.banner = bannerAccess()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,15 +77,24 @@ class QuickShareActivity : ComponentActivity() {
             return
         }
         val destination = model.folders.current.tree
-        if (Build.VERSION.SDK_INT < 29 && destination.isEmpty() &&
-            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            request.state = QuickShare.Permission(state.url)
-            storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val permission = takeDownloadPermission(destination)
+        if (permission != null) {
+            val prompt = QuickShare.Permission(state.url, notifications = Build.VERSION.SDK_INT >= 33)
+            request.prompt = prompt
+            request.state = prompt
+            try {
+                access.launch(permission)
+            } catch (_: RuntimeException) {
+                permissionResult(false)
+            }
             return
         }
         val task = state.task(model.limit, destination)
         request.state = when (model.queue.start(listOf(task))) {
-            Submission.ADDED -> QuickShare.Pending(task.id)
+            Submission.ADDED -> {
+                request.banner = announceQuickDownload(task.id)
+                QuickShare.Pending(task.id)
+            }
             Submission.DUPLICATE -> QuickShare.Problem("Этот ролик уже скачивается. Отправьте его из «Загрузок» после сохранения.")
             Submission.FAILED -> QuickShare.Problem("Не удалось начать загрузку. Попробуйте ещё раз.")
         }
@@ -92,8 +108,9 @@ class QuickShareActivity : ComponentActivity() {
         val file = pending?.let { job -> jobs.firstOrNull { it.id == job.id } }
         val resumed by lifecycle.currentStateAsState()
         val foreground = resumed == Lifecycle.State.RESUMED && LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(foreground, state, file) {
-            if (!foreground) return@LaunchedEffect
+        val prompting = request.prompt != null
+        LaunchedEffect(foreground, state, file, prompting) {
+            if (!foreground || prompting) return@LaunchedEffect
             if (state is QuickShare.Prepare && state.automatic) delay(1500)
             if (isFinishing || request.state != state || !hasWindowFocus() ||
                 lifecycle.currentState != Lifecycle.State.RESUMED) return@LaunchedEffect
@@ -134,10 +151,15 @@ class QuickShareActivity : ComponentActivity() {
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                                 TextButton({ finish() }) { Text("Отмена") }
                             }
-                            is QuickShare.Permission -> Text("Ожидаем разрешение на сохранение файла…")
+                            is QuickShare.Permission -> Text(if (state.notifications)
+                                "Можно разрешить уведомления или продолжить без них."
+                                else "Ожидаем разрешение на сохранение файла…")
                             is QuickShare.Problem -> Text(state.message)
                             is QuickShare.Pending -> FileProgress(file)
                         }
+                    }
+                    if (pending != null && file != null && request.banner != BannerAccess.ENABLED) {
+                        BannerHint(request.banner)
                     }
                     if (state is QuickShare.Problem || pending != null && file?.active != true) {
                         TextButton(onClick = {
@@ -153,6 +175,18 @@ class QuickShareActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun BannerHint(access: BannerAccess) {
+        Panel {
+            Note(when (access) {
+                BannerAccess.APP_DISABLED -> "Уведомления выключены. Ход загрузки виден здесь."
+                BannerAccess.CHANNEL_QUIET -> "Баннеры быстрой загрузки отключены в настройках Android."
+                else -> "Android не смог показать уведомление. Ход загрузки виден здесь."
+            })
+            TextButton({ openBannerSettings(access) }) { Text("Настроить уведомления") }
+        }
+    }
+
+    @Composable
     private fun FileProgress(file: Transfer?) {
         if (file == null) {
             Text("Файл удалён из списка загрузок.")
@@ -160,6 +194,7 @@ class QuickShareActivity : ComponentActivity() {
         }
         Text(file.title, fontWeight = FontWeight.Bold)
         if (file.active) {
+            Text("Видео добавлено в загрузки")
             val progress = taskProgress(model.queue, file)
             TransferBar(progress)
             Text(progress?.label ?: file.status)

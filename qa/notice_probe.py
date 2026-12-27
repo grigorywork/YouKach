@@ -27,8 +27,19 @@ def exercise():
         pm('revoke')
         pm('set-permission-flags','user-set','user-fixed')
         denied = observe('denied')
-        assert foreground['enabled']==closed['enabled']=='true'
-        assert denied['enabled']=='false'
+        again = observe('deniedAgain')
+        pm('clear-permission-flags','user-set','user-fixed')
+        allowed = observe('allow')
+        for data in (foreground,closed,allowed):
+            assert data['enabled']=='true' and data['startAlerts']=='1'
+            assert data['privateOneShot']=='PASS'
+            assert data['progressImportance']==data['importance']=='2'
+        for data in (denied,again):
+            assert data['enabled']=='false' and data['startAlerts']==data['startNotices']=='0'
+            assert data['asked']==data['settingsHint']=='true'
+        assert again['permissionPrompts']=='0'
+        assert allowed['systemPermission']=='true'
+        assert foreground['systemBanner']=='true'
     finally:
         pm('clear-permission-flags','user-set','user-fixed')
         pm('grant')
