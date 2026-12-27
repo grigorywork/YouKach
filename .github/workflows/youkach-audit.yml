@@ -83,6 +83,20 @@ jobs:
           assert data['media'] is False
           print("YKMetadata desktop "+json.dumps(data,ensure_ascii=False,separators=(',',':')))
           PY
+  trust:
+    if: contains(github.event.head_commit.message, '[trust-check]')
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python -u qa/trust_check.py
   android:
     if: "!contains(github.event.head_commit.message, '[desktop-check]')"
     runs-on: ubuntu-24.04
