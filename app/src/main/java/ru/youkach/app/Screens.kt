@@ -2,6 +2,10 @@ package ru.youkach.app
 
 import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,6 +55,7 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
                 val out=java.io.ByteArrayOutputStream()
                 val buf=ByteArray(8192)
                 while(true) {
+                    currentCoroutineContext().ensureActive()
                     val n=input.read(buf)
                     if(n<0)break
                     if(out.size()+n>4*1024*1024)return@withContext null
@@ -65,7 +70,7 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
             opts.inJustDecodeBounds=false
             BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)?.asImageBitmap()
         } finally {conn.disconnect()}
-    }.getOrNull()
+    }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 }
 
 @Composable
@@ -179,10 +184,17 @@ internal fun Home(
                     recentSection(recent, frames, m.showAllRecent) { m.showAllRecent = !m.showAllRecent }
                 }
             }
-            if(video!=null && selected!=null) item {
-                val bitmap by produceState<ImageBitmap?>(null,video.cover){value=video.cover?.let {fetchCover(it)}}
+            if(video!=null && selected!=null) item(key = "selected-video") {
+                val bitmap = key(video.cover) {
+                    produceState<ImageBitmap?>(null) { value = video.cover?.let { fetchCover(it) } }.value
+                }
                 Panel {
-                    bitmap?.let { Image(it,null,Modifier.fillMaxWidth().aspectRatio(16f/8.7f).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop) }
+                    AnimatedVisibility(bitmap != null, enter = expandVertically(tween(RESIZE_MS)) + fadeIn(tween(REVEAL_MS))) {
+                        bitmap?.let {
+                            Image(it, null, Modifier.fillMaxWidth().aspectRatio(16f / 8.7f)
+                                .clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                        }
+                    }
                     Text(video.title,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                     Note(listOfNotNull(video.platform,video.seconds.takeIf {it>0}?.let(::duration),selected.ext.uppercase(),
                         selected.bytes.takeIf {it>0}?.let {"≈ "+byteLabel(it)}).joinToString(" · "))

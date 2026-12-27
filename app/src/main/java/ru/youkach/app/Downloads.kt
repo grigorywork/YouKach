@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -28,7 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private class Removal(val ids: Set<String>, val all: Boolean, val files: Int = 0)
 
 @Composable
-internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit) {
+internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit, scroll: LazyListState) {
     val queue = m.queue
     val scanning by queue.scanning.collectAsStateWithLifecycle()
     val warning by queue.warning.collectAsStateWithLifecycle()
@@ -85,11 +86,11 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
         if (deleting) Note("Удаляем видео…")
         if (scanning > 0) Note("Добавляем ролики в очередь…")
         warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(11.dp)) {
             if (jobs.isEmpty()) item {
                 Panel {
                     Text("Загрузок пока нет")
-                    TextButton(onClick = { m.page = 0 }) { Text("Добавить ссылку") }
+                    TextButton(onClick = { m.route = Route.HOME }) { Text("Добавить ссылку") }
                 }
             }
             items(sorted, key = { it.id }) { task ->
@@ -151,7 +152,7 @@ private fun RemovalDialog(request: Removal, close: () -> Unit, remove: (Boolean)
 
 @Composable
 private fun SelectionBar(count: Int, close: () -> Unit, selectAll: () -> Unit, delete: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = close) { Icon(Icons.Default.Close, "Снять выделение") }
         Text("Выбрано $count", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         TextButton(onClick = selectAll) { Text("Все") }

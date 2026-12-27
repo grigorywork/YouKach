@@ -3,6 +3,9 @@ package ru.youkach.app
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
@@ -31,7 +34,7 @@ internal fun taskProgress(queue: TransferQueue, task: Transfer): DownloadProgres
 internal fun TransferBar(progress: DownloadProgress?) {
     val percent = progress?.percent ?: -1
     if (percent >= 0) {
-        val fraction by animateFloatAsState(percent / 100f, tween(200), label = "Загружено")
+        val fraction by animateFloatAsState(percent / 100f, tween(REVEAL_MS, easing = LinearEasing), label = "Загружено")
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
     } else LinearProgressIndicator(Modifier.fillMaxWidth())
 }
@@ -48,7 +51,9 @@ internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>) {
                 FoldArrow(expanded)
             }
         }
-        AnimatedVisibility(expanded, enter = expandVertically(tween(200)), exit = shrinkVertically(tween(160))) {
+        AnimatedVisibility(expanded,
+            enter = expandVertically(tween(RESIZE_MS)) + fadeIn(tween(REVEAL_MS)),
+            exit = shrinkVertically(tween(REVEAL_MS)) + fadeOut(tween(115))) {
             Surface(shape = MaterialTheme.shapes.medium,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.padding(horizontal = 13.dp)) {

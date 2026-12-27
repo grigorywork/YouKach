@@ -1,0 +1,16 @@
+{
+  "network": "loopback",
+  "source": "synthetic silent MP4 with distinct IDs",
+  "rows": 11000,
+  "unique": 10000,
+  "stopped_after": 3700,
+  "requests": 10000,
+  "ordered": true,
+  "download_archive_reused": true,
+  "repeated_requests": 0,
+  "hashes_verified": 10000,
+  "decoded_samples": 4,
+  "total_bytes": 435670000,
+  "partial_files": 0,
+  "transfer_seconds": 105.529
+}

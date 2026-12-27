@@ -1,5 +1,8 @@
 package ru.youkach.app
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -14,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -49,7 +53,8 @@ internal fun SavedVideoCard(
 ) {
     val context = LocalContext.current
     val info = rememberVideoFrame(task, frames)
-    Panel(modifier.semantics { stateDescription = task.status }, marked = marked) {
+    Panel(modifier.semantics { stateDescription = task.status }
+        .animateContentSize(tween(RESIZE_MS)), marked = marked) {
         if (!compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val tint = if (MaterialTheme.colorScheme.surface.luminance() > .5f) Color(0xff7143bb) else Color(0xffc7a4ff)
@@ -106,10 +111,13 @@ internal fun Preview(frame: VideoFrame?, modifier: Modifier) {
     Box(modifier.clip(MaterialTheme.shapes.small).background(colors.primaryContainer),
         contentAlignment = Alignment.Center) {
         val bitmap = frame?.bitmap
+        // A cached frame starts opaque. Only a late arriving frame needs the reveal.
+        val opacity by animateFloatAsState(if (bitmap == null) 0f else 1f, tween(REVEAL_MS), label = "Кадр")
         if (bitmap == null) {
             Icon(painterResource(R.drawable.ic_video), null, Modifier.size(32.dp), tint = colors.primary)
         } else {
-            Image(bitmap.asImageBitmap(), "Кадр из видео", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(bitmap.asImageBitmap(), "Кадр из видео",
+                Modifier.fillMaxSize().graphicsLayer { alpha = opacity }, contentScale = ContentScale.Crop)
         }
         if (frame != null && frame.seconds > 0) {
             Text(duration(frame.seconds), Modifier.align(Alignment.BottomEnd).padding(5.dp)

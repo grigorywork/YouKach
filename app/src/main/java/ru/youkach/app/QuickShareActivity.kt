@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,7 +114,7 @@ class QuickShareActivity : ComponentActivity() {
                         Text("Скачать и отправить", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         IconButton({ finish() }) { Icon(Icons.Default.Close, "Закрыть") }
                     }
-                    Panel {
+                    Panel(Modifier.animateContentSize(tween(RESIZE_MS))) {
                         when (state) {
                             is QuickShare.Confirm -> {
                                 Text(platformName(state.url), fontWeight = FontWeight.Bold)

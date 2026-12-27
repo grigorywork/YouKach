@@ -1,0 +1,74 @@
+{
+  "network": "loopback",
+  "source": "testsrc2 + generated silence",
+  "cases": {
+    "h264": {
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 7680,
+          "height": 4320
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "bytes": 9782174,
+      "decoded_frames": 8,
+      "container": "mp4"
+    },
+    "hevc": {
+      "streams": [
+        {
+          "codec_name": "hevc",
+          "codec_type": "video",
+          "width": 7680,
+          "height": 4320
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "bytes": 3465798,
+      "decoded_frames": 8,
+      "container": "mp4"
+    },
+    "vp9": {
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 7680,
+          "height": 4320
+        },
+        {
+          "codec_name": "opus",
+          "codec_type": "audio"
+        }
+      ],
+      "bytes": 4550273,
+      "decoded_frames": 8,
+      "container": "webm"
+    },
+    "av1": {
+      "streams": [
+        {
+          "codec_name": "av1",
+          "codec_type": "video",
+          "width": 7680,
+          "height": 4320
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "bytes": 3924478,
+      "decoded_frames": 8,
+      "container": "mp4"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "handler": "vk:uservideos",
+  "network": false,
+  "offsets": [
+    0,
+    2
+  ],
+  "rows": 4,
+  "unique": 3,
+  "video_handler": "vk"
+}

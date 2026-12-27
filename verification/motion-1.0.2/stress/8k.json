@@ -1,0 +1,22 @@
+{
+  "network": "loopback",
+  "source": "synthetic repeated testsrc2, silent",
+  "video": {
+    "codec_name": "h264",
+    "codec_type": "video",
+    "width": 7680,
+    "height": 4320
+  },
+  "bytes": 4474782470,
+  "interrupted_at": 4312793241,
+  "offsets": [
+    0,
+    4312793241
+  ],
+  "incomplete_published": false,
+  "sha256": "f1a4b27dc3a3f70d1afac2dbdf0cbb8d8b7ca130b918bf8ec69612f7630e8e61",
+  "identical": true,
+  "decoded_frames": 2976,
+  "expected_frames": 2976,
+  "transfer_seconds": 16.077
+}

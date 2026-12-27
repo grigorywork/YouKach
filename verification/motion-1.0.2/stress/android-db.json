@@ -1,0 +1,12 @@
+{
+  "api": 30,
+  "check": "PASS",
+  "db_bytes": 15876096,
+  "deleted": 12500,
+  "elapsed_ms": 129670,
+  "first_file_bytes": 5368709223,
+  "heap_limit_bytes": 201326592,
+  "recovered_as_interrupted": 20000,
+  "remaining": 37500,
+  "rows": 50000
+}

@@ -139,14 +139,16 @@ internal fun historyIds(tasks: List<Transfer>): Set<String> = buildSet {
 internal fun removeFromHistory(tasks: List<Transfer>, ids: Set<String>) =
     tasks.partition { it.active || it.id !in ids }
 
+internal const val RECENT_LIMIT = 3
+
 // Transfers are stored newest first, including interrupted and in-flight work.
 internal fun recentVideos(jobs: List<Transfer>, all: Boolean = false): List<Transfer> {
     var saved: ArrayList<Transfer>? = null
     for (job in jobs) {
         if (job.stage != Stage.FINISHED || job.uri.isBlank()) continue
-        if (saved == null) saved = ArrayList(3)
+        if (saved == null) saved = ArrayList(RECENT_LIMIT)
         saved.add(job)
-        if (!all && saved.size == 3) break
+        if (!all && saved.size == RECENT_LIMIT) break
     }
     return saved ?: emptyList()
 }

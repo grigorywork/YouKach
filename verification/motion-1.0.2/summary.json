@@ -1,0 +1,57 @@
+{
+  "start": "2026-12-26T23:01:59+00:00",
+  "end": "2026-12-27T03:02:55+00:00",
+  "target_ms": 14400000,
+  "active_ms": 14408950,
+  "passed": 474,
+  "failed_attempts": [],
+  "active_ms_by_build": {
+    "11": 1255714,
+    "12": 13153236
+  },
+  "passed_by_build": {
+    "11": {
+      "media": 9,
+      "signatures": 9,
+      "debug": 9,
+      "formats": 9,
+      "handlers": 8,
+      "release": 8,
+      "scale": 8,
+      "native_collections": 8,
+      "social_collections": 8,
+      "mail_transport": 8,
+      "vk_playlist": 8,
+      "container_checks": 8,
+      "LauncherProbe": 1,
+      "InputProbe": 1,
+      "QuickShareProbe": 1,
+      "CatalogProbe": 1
+    },
+    "12": {
+      "media": 19,
+      "signatures": 19,
+      "debug": 19,
+      "formats": 19,
+      "handlers": 19,
+      "release": 19,
+      "scale": 19,
+      "native_collections": 19,
+      "social_collections": 19,
+      "mail_transport": 19,
+      "vk_playlist": 19,
+      "container_checks": 19,
+      "LauncherProbe": 13,
+      "InputProbe": 13,
+      "QuickShareProbe": 13,
+      "CatalogProbe": 13,
+      "QueueProbe": 13,
+      "EngineProbe": 13,
+      "FolderProbe": 13,
+      "HistoryProbe": 13,
+      "PlayerProbe": 13,
+      "LibraryProbe": 13,
+      "MotionProbe": 12
+    }
+  }
+}

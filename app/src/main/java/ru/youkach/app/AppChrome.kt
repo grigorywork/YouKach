@@ -3,7 +3,11 @@ package ru.youkach.app
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +60,9 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
     val busy = overview.count
     val frames = remember { VideoFrames() }
     val homeScroll = rememberLazyListState()
+    val downloadsScroll = rememberLazyListState()
+    val route = m.route
+    val entrance = rememberEntrance(route)
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     val layout = layoutPolicy(
@@ -70,12 +77,12 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
     val insets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     Box(Modifier.fillMaxSize().then(background).then(insets), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 650.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-            TopBar(m, share, close, busy, layout.iconNavigation)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    m.settings -> Settings(m, layout.stackedSettings)
-                    m.page == 1 -> Downloads(m, jobs, frames, start)
-                    else -> Home(m, jobs, overview.running, frames, start, layout, homeScroll, share)
+            TopBar(m, share, close, busy, layout.iconNavigation, entrance)
+            Box(Modifier.weight(1f).fillMaxWidth().enterPage(entrance)) {
+                when (route) {
+                    Route.HOME_SETTINGS, Route.DOWNLOAD_SETTINGS -> Settings(m, layout.stackedSettings)
+                    Route.DOWNLOADS -> Downloads(m, jobs, frames, start, downloadsScroll)
+                    Route.HOME -> Home(m, jobs, overview.running, frames, start, layout, homeScroll, share)
                 }
             }
         }
@@ -83,24 +90,26 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
 }
 
 @Composable
-private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int, compact: Boolean) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (m.settings) {
-            IconButton(onClick = { m.settings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int, compact: Boolean, entrance: Entrance?) {
+    val route = m.route
+    val downloads = route == Route.DOWNLOADS
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).enterPage(entrance, header = true), verticalAlignment = Alignment.CenterVertically) {
+        if (route.settings) {
+            IconButton(onClick = { m.route = route.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
             Text("Настройки", Modifier.padding(start = 9.dp).weight(1f),
                 fontSize = 22.sp, letterSpacing = (-.7).sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else Spacer(Modifier.weight(1f))
         if (share) {
             IconButton(onClick = close) { Icon(Icons.Default.Close, "Закрыть") }
-        } else if (!m.settings) {
+        } else if (!route.settings) {
             val label = when {
-                m.page == 1 -> "К ссылке"
+                downloads -> "К ссылке"
                 busy > 0 -> "Загрузки ($busy)"
                 else -> "Загрузки"
             }
-            val navigate = { m.page = 1 - m.page }
-            if (m.page == 1) {
+            val navigate = { m.route = if (downloads) Route.HOME else Route.DOWNLOADS }
+            if (downloads) {
                 TextButton(onClick = navigate) {
                     LabelIcon(R.drawable.ic_link)
                     Text(label)
@@ -116,18 +125,33 @@ private fun TopBar(m: ScreenModel, share: Boolean, close: () -> Unit, busy: Int,
                         Spacer(Modifier.width(7.dp))
                         Text("Загрузки", fontWeight = FontWeight.SemiBold)
                     }
-                    AnimatedVisibility(busy > 0,
-                        enter = fadeIn(tween(160)) + expandHorizontally(tween(160)),
-                        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(120))) {
-                        Badge(Modifier.padding(start = 9.dp), containerColor = colors.primary, contentColor = colors.onPrimary) {
-                            Crossfade(busy.coerceIn(1, 100), animationSpec = tween(130), label = "Число загрузок") {
-                                Text(if (it == 100) "99+" else it.toString(), fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+                    DownloadBadge(busy)
                 }
             }
-            IconButton(onClick = { m.settings = true }) { Icon(Icons.Default.Settings, "Настройки") }
+            IconButton(onClick = { m.route = route.openSettings() }) { Icon(Icons.Default.Settings, "Настройки") }
+        }
+    }
+}
+
+@Composable
+private fun DownloadBadge(count: Int) {
+    // When the last jobs finish together, the exiting badge keeps its last real count.
+    var last by remember { mutableIntStateOf(0) }
+    val shown = badgeCount(count, last)
+    SideEffect { last = shown }
+    AnimatedVisibility(count > 0,
+        enter = fadeIn(tween(REVEAL_MS)) + expandHorizontally(tween(REVEAL_MS)),
+        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(120))) {
+        Badge(Modifier.padding(start = 9.dp), containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary) {
+            AnimatedContent(shown, transitionSpec = {
+                val sign = if (targetState > initialState) 1 else -1
+                val enter = fadeIn(tween(REVEAL_MS)) + slideInVertically(tween(REVEAL_MS)) { sign * it / 2 }
+                val exit = fadeOut(tween(110)) + slideOutVertically(tween(110)) { -sign * it / 2 }
+                (enter togetherWith exit).using(SizeTransform { _, _ -> tween(REVEAL_MS) })
+            }, label = "Число загрузок") { value ->
+                Text(if (value == 100) "99+" else value.toString(), fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

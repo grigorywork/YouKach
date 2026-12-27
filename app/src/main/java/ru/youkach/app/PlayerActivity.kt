@@ -1,6 +1,8 @@
 package ru.youkach.app
 
+import android.animation.ValueAnimator
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -44,6 +46,9 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 34 && ValueAnimator.areAnimatorsEnabled()) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.player_underlay, R.anim.player_exit)
+        }
         // Activity launch diagnostics may include Intent.data. Keep the document in private extras.
         if (!BuildConfig.DEBUG) Log.setLogLevel(Log.LOG_LEVEL_OFF)
         val file = intent.getStringExtra(EXTRA_DOCUMENT)?.toUri()

@@ -1,5 +1,7 @@
 package ru.youkach.app
 
+import android.animation.ValueAnimator
+import android.app.ActivityOptions
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -154,8 +156,14 @@ fun openVideo(context: Context, t: Transfer, share: Boolean) {
         Toast.makeText(context, "Файл недоступен. Проверьте папку загрузки.", Toast.LENGTH_LONG).show()
         return
     }
-    if (share) externalVideo(context, uri, mime[t.ext], true)
-    else context.startActivity(playbackIntent(context, uri, t))
+    if (share) {
+        externalVideo(context, uri, mime[t.ext], true)
+        return
+    }
+    val options = if (ValueAnimator.areAnimatorsEnabled()) {
+        ActivityOptions.makeCustomAnimation(context, R.anim.player_enter, R.anim.player_underlay)
+    } else ActivityOptions.makeCustomAnimation(context, 0, 0)
+    context.startActivity(playbackIntent(context, uri, t), options.toBundle())
 }
 
 internal fun playbackIntent(context: Context, uri: Uri, t: Transfer): Intent {

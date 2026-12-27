@@ -29,14 +29,17 @@ def launcher_report(apk):
     entries = variants(icon)
     # A v33-only result can pass lint and leave older phones without an icon.
     base = [k for k in entries if re.fullmatch(r'anydpi(?:-v26)?', k)]
-    assert len(base) == 1 and 'anydpi-v33' in entries, f'Missing launcher variant: {sorted(entries)}'
+    assert len(base) == 1, f'Missing launcher variant: {sorted(entries)}'
     regular = xml(entries[base[0]])
-    themed = xml(entries['anydpi-v33'])
+    themed = xml(entries['anydpi-v33']) if 'anydpi-v33' in entries else regular
     for tree in (regular, themed):
         assert 'E: adaptive-icon ' in tree
-    assert re.findall('E: (\\S+)', regular) == ['adaptive-icon', 'background', 'foreground']
-    assert re.findall('E: (\\S+)', themed) == ['adaptive-icon', 'background', 'foreground', 'monochrome']
-    background, foreground = values(regular, 'drawable')
+    layers = ['adaptive-icon', 'background', 'foreground']
+    if 'anydpi-v33' not in entries:
+        layers.append('monochrome')
+    assert re.findall(r'E: (\S+)', regular) == layers
+    assert re.findall(r'E: (\S+)', themed) == ['adaptive-icon', 'background', 'foreground', 'monochrome']
+    background, foreground = values(regular, 'drawable')[:2]
     assert values(themed, 'drawable') == [background, foreground, foreground]
     mark = layer(foreground)
     assert values(mark, 'fillColor') == ['#ff835af0', '#ff36c9ed']

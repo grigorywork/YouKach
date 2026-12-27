@@ -42,21 +42,26 @@ internal fun LazyListScope.recentSection(
             }
         }
     }
-    if (expanded) {
-        items(videos, key = { "recent-${it.id}" }) { video ->
-            Surface(Modifier.animateItem(), shape = MaterialTheme.shapes.medium) {
-                RecentRow(video, frames)
-            }
-        }
-    } else item(key = "recent-group") {
+    // Keep the first rows and their decoded frames mounted as the rest expand.
+    val shown = minOf(videos.size, RECENT_LIMIT)
+    item(key = "recent-group") {
         Surface(Modifier.animateItem(), shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface.copy(alpha = .92f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column {
-                videos.forEachIndexed { index, video ->
+                for (index in 0 until shown) {
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 8.dp))
+                    val video = videos[index]
                     key(video.id) { RecentRow(video, frames) }
                 }
+            }
+        }
+    }
+    if (expanded && videos.size > shown) {
+        items(videos.subList(shown, videos.size), key = { "recent-${it.id}" }) { video ->
+            Surface(Modifier.animateItem(fadeInSpec = tween(REVEAL_MS),
+                placementSpec = tween(RESIZE_MS), fadeOutSpec = tween(120)), shape = MaterialTheme.shapes.medium) {
+                RecentRow(video, frames)
             }
         }
     }

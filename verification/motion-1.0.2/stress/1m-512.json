@@ -1,0 +1,20 @@
+{
+  "slowest_queue_page_ms": 440,
+  "duplicates": 125000,
+  "discarded": 46875,
+  "pages": 1954,
+  "order_verified": true,
+  "elapsed_ms": 32046,
+  "heap_limit_bytes": 805306368,
+  "unique": 828125,
+  "batch": 512,
+  "progress": {
+    "merging": true,
+    "bytes": 9800000000,
+    "monotonic": true,
+    "samples": 9108,
+    "quality": 4320
+  },
+  "repeat_insertions": 0,
+  "rows": 1000000
+}

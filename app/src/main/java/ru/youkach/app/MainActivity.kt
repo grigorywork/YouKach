@@ -39,8 +39,8 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         compactDownloads = compact
         pref.edit().putBoolean("compactDownloads", compact).apply()
     }
-    var page by mutableIntStateOf(0)
-    var settings by mutableStateOf(false)
+    internal var route by mutableStateOf(Route.HOME)
+    internal val permissionRequest = DownloadPermission()
     var input by mutableStateOf("")
         private set
     private var parsed by mutableStateOf<Links.SupportedLink?>(null)
@@ -72,6 +72,7 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     }
 
     private fun setInput(value: String, link: Links.SupportedLink?) {
+        permissionRequest.inputChanged()
         request?.cancel()
         catalog?.detach()
         catalog = null
@@ -116,15 +117,15 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
 
 open class MainActivity: ComponentActivity() {
     private val model:ScreenModel by viewModels()
-    private var pending:(()->Unit)?=null
     private val share get()=this is ShareActivity
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if(allowed || Build.VERSION.SDK_INT>=33) pending?.invoke()
+        val action = model.permissionRequest.consume() ?: return@registerForActivityResult
+        if (allowed || Build.VERSION.SDK_INT >= 33) enqueue(action.retry)
         else toast("Нет доступа к папке загрузок.")
-        pending=null
     }
     private fun toast(text:String) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show() }
-    private fun permit(run:()->Unit) {
+    private fun permit(retry: Transfer?) {
+        if (model.permissionRequest.waiting) return
         val permission=when {
             Build.VERSION.SDK_INT<29 && model.folders.current.tree.isEmpty() -> Manifest.permission.WRITE_EXTERNAL_STORAGE
             Build.VERSION.SDK_INT>=33 -> Manifest.permission.POST_NOTIFICATIONS
@@ -133,9 +134,9 @@ open class MainActivity: ComponentActivity() {
         if(permission!=null && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED &&
             (Build.VERSION.SDK_INT<33 || !getPreferences(MODE_PRIVATE).getBoolean("asked",false))) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("asked",true).apply()
-            pending=run
+            model.permissionRequest.begin(retry)
             permissions.launch(permission)
-        } else run()
+        } else enqueue(retry)
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,25 +152,22 @@ open class MainActivity: ComponentActivity() {
                         isAppearanceLightNavigationBars = !dark
                     }
                 }
-                BackHandler(enabled = model.settings || model.page == 1 || (model.showAllRecent && model.input.isBlank())) {
-                    when {
-                        model.settings -> model.settings = false
-                        model.page == 1 -> model.page = 0
-                        else -> model.showAllRecent = false
-                    }
+                BackHandler(enabled = model.route != Route.HOME || (model.showAllRecent && model.input.isBlank())) {
+                    if (model.route != Route.HOME) model.route = model.route.back()
+                    else model.showAllRecent = false
                 }
-                val start: (Transfer?)->Unit = { retry ->
-                    permit {
-                        if (retry != null) {
-                            val task = retry.copy(stage = Stage.WAIT, error = "", folder = model.folders.current.tree)
-                            reportSubmission(model.queue.start(listOf(task)))
-                        } else submit()
-                    }
-                }
-                Screen(model, share, { finish() }, start)
+                Screen(model, share, { finish() }, ::permit)
             }
         }
     }
+
+    private fun enqueue(retry: Transfer?) {
+        if (retry == null) return submit()
+        if (model.queue.items.value.none { it.id == retry.id && !it.active }) return
+        val task = retry.copy(stage = Stage.WAIT, error = "", folder = model.folders.current.tree)
+        reportSubmission(model.queue.start(listOf(task)))
+    }
+
     private fun submit(){
         val v=model.video
         val op=model.option
@@ -202,7 +200,9 @@ open class MainActivity: ComponentActivity() {
             // A sender may suggest an address, but only the user may start the request.
             // Discard the original caption, ClipData and any unrelated extras.
             setIntent(Intent(this, ShareActivity::class.java))
-        } else if(intent.getBooleanExtra("downloads",false)){model.settings=false;model.page=1}
+        } else if (intent.getBooleanExtra("downloads", false)) {
+            model.route = Route.DOWNLOADS
+        }
     }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);route(intent) }
 }
