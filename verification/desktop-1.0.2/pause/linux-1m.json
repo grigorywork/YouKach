@@ -1,0 +1,16 @@
+{
+  "preview": true,
+  "database": {
+    "duplicates": 0,
+    "recovered": true,
+    "elapsed_ms": 127138,
+    "rows": 1000000,
+    "order": true
+  },
+  "download": true,
+  "system": "Linux",
+  "ui": true,
+  "cleanup": true,
+  "pause_ui": true,
+  "links": 32
+}

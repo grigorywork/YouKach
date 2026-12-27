@@ -1,0 +1,19 @@
+{
+  "sparse_copy": {
+    "retry_bytes": 5368709223,
+    "rollbacks": 1,
+    "synthetic_disk_full_at": 4295098368,
+    "partial_published": false,
+    "publications": 1
+  },
+  "catalog": {
+    "batches": 1975,
+    "order_verified": true,
+    "elapsed_ms": 4293,
+    "heap_limit_bytes": 805306368,
+    "unique": 1000000,
+    "rows": 1200000,
+    "max_batch": 512,
+    "first_batch_ms": 136
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "check": "PASS",
+  "engine": "2026.12.12",
+  "fetch_ms": "39122",
+  "progress_samples": "6",
+  "published_bytes": "4115109",
+  "received_bytes": "4115298",
+  "resolution": "7680x4320",
+  "tracks": "video/avc, audio/mp4a-latm"
+}

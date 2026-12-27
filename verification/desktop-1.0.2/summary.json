@@ -1,0 +1,76 @@
+{
+  "windows": {
+    "start": "2026-12-27T10:00:33+00:00",
+    "end": "2026-12-27T14:01:25+00:00",
+    "active_ms": 14451655,
+    "passed": 227,
+    "failed_attempts": [],
+    "checks": {
+      "ui-10000": 38,
+      "8k-large": 1,
+      "ui-1000000": 1,
+      "ui-100000": 38,
+      "8k-small": 38,
+      "ui-25000": 37,
+      "ui-50000": 37,
+      "ui-15000": 37
+    }
+  },
+  "linux": {
+    "start": "2026-12-27T09:53:17+00:00",
+    "end": "2026-12-27T13:53:38+00:00",
+    "active_ms": 14419281,
+    "passed": 630,
+    "failed_attempts": [],
+    "checks": {
+      "ui-10000": 106,
+      "8k-large": 1,
+      "ui-1000000": 1,
+      "ui-100000": 105,
+      "8k-small": 105,
+      "ui-25000": 104,
+      "ui-50000": 104,
+      "ui-15000": 104
+    }
+  },
+  "android": {
+    "start": "2026-12-27T10:00:55+00:00",
+    "end": "2026-12-27T14:02:22+00:00",
+    "active_ms": 14416640,
+    "passed": 158,
+    "failed_attempts": [
+      [
+        "android8k",
+        "2026-12-27T10:01:29+00:00"
+      ],
+      [
+        "android8k",
+        "2026-12-27T10:01:48+00:00"
+      ]
+    ],
+    "checks": {
+      "android8k": 8,
+      "catalog1m": 8,
+      "history50k": 8,
+      "files10k": 8,
+      "queue1m": 7,
+      "MotionProbe": 7,
+      "LauncherProbe": 7,
+      "InputProbe": 7,
+      "QuickShareProbe": 7,
+      "CatalogProbe": 7,
+      "QueueProbe": 7,
+      "EngineProbe": 7,
+      "FolderProbe": 7,
+      "HistoryProbe": 7,
+      "PlayerProbe": 7,
+      "LibraryProbe": 7,
+      "codecs": 7,
+      "native_collections": 7,
+      "social_collections": 7,
+      "vk_playlist": 7,
+      "mail_transport": 7,
+      "container_checks": 7
+    }
+  }
+}

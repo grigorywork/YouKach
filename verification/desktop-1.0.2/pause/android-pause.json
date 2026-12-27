@@ -1,0 +1,21 @@
+{
+  "system": "android",
+  "cases": [
+    {
+      "age_hours": 48,
+      "paused_bytes": 2096128,
+      "actual_offset": 2096128,
+      "bytes": 4237863,
+      "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+      "verified": true
+    },
+    {
+      "age_hours": 72,
+      "paused_bytes": 2096128,
+      "actual_offset": 2096128,
+      "bytes": 4237863,
+      "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+      "verified": true
+    }
+  ]
+}
