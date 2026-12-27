@@ -1,0 +1,69 @@
+name: YouKach verification
+on:
+  push:
+    branches: [feature/youkach-1.0.2]
+    paths:
+      - '.github/workflows/youkach-audit.yml'
+      - 'qa/two_hour.py'
+      - 'qa/emulator_checks.sh'
+      - 'app/src/**'
+      - 'app/build.gradle'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    if: contains(github.event.head_commit.message, '[full-check]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux
+          - os: windows-2022
+            target: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 165
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and verify packaged tools
+        shell: bash
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Build package
+        run: python desktop/build.py all ${{ matrix.target }}
+      - name: Verify native window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./desktop/windows/smoke.ps1
+      - name: Two hours of queue, media, resume and UI checks
+        run: python -u qa/two_hour.py ${{ matrix.target }}
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Android unit tests and Lint
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          bash gradlew --max-workers=2 -PemulatorOnly :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          PYTHONPATH=qa python3 -c "from record_checks import collect; print(collect('debug'))"
+      - name: Android release checks
+        if: contains(github.event.head_commit.message, '[release-check]')
+        run: |
+          bash gradlew --max-workers=2 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          PYTHONPATH=qa python3 -c "from record_checks import collect; print(collect('release'))"
+      - name: Emulator and local media
+        if: hashFiles('qa/emulator_checks.sh') != ''
+        env:
+          FULL_CHECK: ${{ contains(github.event.head_commit.message, '[full-check]') || contains(github.event.head_commit.message, '[android-check]') }}
+        run: bash qa/emulator_checks.sh
