@@ -64,6 +64,7 @@ class QuickShareProbe : Instrumentation() {
             info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             uiAutomation.serviceInfo = info
+            if (Build.VERSION.SDK_INT >= 33) uiAutomation.setCacheEnabled(false)
         }
         val fetched = CompletableDeferred<Unit>()
         val publish = CompletableDeferred<Unit>()
@@ -129,8 +130,7 @@ class QuickShareProbe : Instrumentation() {
             result.putBoolean("asked", prefs.getBoolean(NOTIFICATION_PROMPT, false))
             if (scenario.startsWith("denied")) {
                 result.putBoolean("settingsHint", withTimeoutOrNull(5_000) {
-                    while (uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Настроить уведомления")
-                            ?.any { it.isVisibleToUser } != true) delay(100)
+                    while (!hasLabel(uiAutomation.rootInActiveWindow, "Настроить уведомления")) delay(100)
                     true
                 } ?: false)
             }
@@ -202,12 +202,19 @@ class QuickShareProbe : Instrumentation() {
         return button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    private fun hasLabel(node: AccessibilityNodeInfo?, text: String): Boolean {
+        if (node == null) return false
+        if (node.isVisibleToUser && (node.text?.toString() == text || node.contentDescription?.toString() == text)) return true
+        for (i in 0 until node.childCount) if (hasLabel(node.getChild(i), text)) return true
+        return false
+    }
+
     // Observe the actual SystemUI window without expanding the notification shade. Never log other text.
     private fun systemBanner(): Boolean = uiAutomation.windows.any { window ->
         if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
         val root = window.root ?: return@any false
         root.packageName?.toString() == "com.android.systemui" &&
-            root.findAccessibilityNodeInfosByText("Видео добавлено в загрузки").any { it.isVisibleToUser }
+            hasLabel(root, "Видео добавлено в загрузки")
     }
 
     private fun verifyChooser(chooser: Intent, uri: Uri) {

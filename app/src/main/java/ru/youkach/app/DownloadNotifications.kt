@@ -76,6 +76,10 @@ internal fun Context.announceQuickDownload(id: String): BannerAccess {
             .setContentTitle("Видео добавлено в загрузки")
             .setContentText("Нажмите, чтобы посмотреть ход загрузки")
             .setContentIntent(tap)
+            // Keep the system from automatically grouping the start event with the quiet
+            // foreground service and delivering the alert only on a synthetic summary.
+            .setGroup(START_CHANNEL)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)

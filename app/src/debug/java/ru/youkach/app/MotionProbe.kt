@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -90,6 +91,8 @@ class MotionProbe : Instrumentation() {
         val draw = ViewTreeObserver.OnDrawListener { frames.incrementAndGet() }
         val view = home.window.decorView
         try {
+            // Compose assigns fresh virtual node IDs on every route replacement.
+            if (Build.VERSION.SDK_INT >= 33) uiAutomation.setCacheEnabled(false)
             until("home") { home.hasWindowFocus() && node("Загрузки") != null }
             runOnMainSync {
                 view.viewTreeObserver.addOnDrawListener(draw)
