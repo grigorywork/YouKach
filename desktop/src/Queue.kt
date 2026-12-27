@@ -168,7 +168,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     fun cancelAll() {
         if (follow != null) cancelLookup()
         running.values.forEach { it.cancel() }
-        library.cancelAll()
+        library.cancelAll(running.keys)
         changed()
     }
     fun retry(id: String) {

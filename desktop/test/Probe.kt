@@ -158,11 +158,29 @@ private fun database(n: Int): JSONObject {
         check(db.claim()?.id == interrupted.id)
         db.cancel(interrupted.id)
         check(db.claim()?.title == "Тест 1")
-        db.cancelAll()
+        fun held(suffix: Char): Pair<Transfer, Path> {
+            val t = Transfer(Links.WATCH + "abcdefghij" + suffix, "Пауза", "auto", 720, "mp4", 100, folder = dest)
+            check(db.enqueue(t))
+            val part = Files.createDirectory(workFolder(t)).resolve("clip.mp4.part")
+            Files.write(part, byteArrayOf(1,2,3))
+            db.pause(t.id, 3, 100)
+            return t to part
+        }
+        val (queued, idle) = held('u')
+        val (saved, pausedPart) = held('v')
+        val (working, busyPart) = held('w')
+        val keep = Files.writeString(idle.resolveSibling("keep.txt"), "preserve")
+        check(db.resume(queued.id) == 1 && db.resume(working.id) == 1)
+        db.cancelAll(setOf(working.id))
+        val cancelled = checkNotNull(db.lookup(queued.id)).task
+        check(cancelled.stage == Stage.CANCELED && cancelled.partialBytes == 0L)
+        check(!Files.exists(idle) && Files.readString(keep) == "preserve")
+        check(Files.size(busyPart) == 3L && db.lookup(working.id)?.task?.stage == Stage.CANCELED)
+        check(Files.size(pausedPart) == 3L && db.lookup(saved.id)?.task?.stage == Stage.PAUSED)
         check(db.shelf(0).active == 0)
     }
     return JSONObject().put("rows",n).put("order",true).put("duplicates",0)
-        .put("recovered",true).put("elapsed_ms",(System.nanoTime()-started)/1_000_000)
+        .put("cancel_cleanup",true).put("recovered",true).put("elapsed_ms",(System.nanoTime()-started)/1_000_000)
 }
 
 private fun engine(tools: TestTools) {
@@ -206,6 +224,18 @@ fun main(args: Array<String>) {
     out = Path.of(args[1]).toAbsolutePath()
     val tools = TestTools(Path.of("bin").toAbsolutePath())
     val report = JSONObject().put("system",System.getProperty("os.name"))
+    for (name in listOf("SSL_CERT_FILE", "SSL_CERT_DIR")) {
+        val custom = mutableMapOf(name to "custom")
+        configureDownloadTrust(custom)
+        check(custom == mapOf(name to "custom"))
+    }
+    val env = mutableMapOf<String,String>()
+    configureDownloadTrust(env)
+    if (windows) check(env.isEmpty())
+    else if (Files.isReadable(Path.of("/etc/ssl/certs/ca-certificates.crt"))) {
+        check(env["SSL_CERT_FILE"] == "/etc/ssl/certs/ca-certificates.crt")
+    }
+    report.put("trust",true)
     val links = Files.readAllLines(dir.resolve("cases.tsv"))
     for ((i, row) in links.withIndex()) {
         val parts = row.split('\t')

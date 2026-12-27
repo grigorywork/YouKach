@@ -39,6 +39,7 @@ internal open class Tools(val bin: Path) {
         stop.check()
         val builder = ProcessBuilder(command).directory(dir.toFile())
         builder.environment()["PYTHONUTF8"] = "1"
+        if (command.first() == tool("yt-dlp")) configureDownloadTrust(builder.environment())
         val process = builder.start()
         process.outputStream.close()
         stop.attach(process)

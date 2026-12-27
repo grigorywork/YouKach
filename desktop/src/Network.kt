@@ -27,3 +27,18 @@ internal fun useSystemNetwork() {
         .flatMap { if (it.startsWith(".")) listOf("*$it", it.drop(1)) else listOf(it) }
     if (hosts.isNotEmpty()) System.setProperty("http.nonProxyHosts", hosts.joinToString("|"))
 }
+
+// The standalone Linux downloader's bundled OpenSSL can look in a non-system prefix.
+// Keep the administrator's explicit trust settings, including a custom certificate directory.
+private val systemBundle by lazy {
+    listOf("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem").firstOrNull {
+        val path = Path.of(it)
+        Files.isRegularFile(path) && Files.isReadable(path)
+    }
+}
+
+internal fun configureDownloadTrust(environment: MutableMap<String, String>) {
+    if (windows || "SSL_CERT_FILE" in environment || "SSL_CERT_DIR" in environment) return
+    systemBundle?.let { environment["SSL_CERT_FILE"] = it }
+}

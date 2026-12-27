@@ -146,7 +146,12 @@ internal class Library(val home: Path) : AutoCloseable {
     fun resume(id: String?) = if (id == null) update("UPDATE jobs SET stage='WAIT' WHERE stage='PAUSED'")
         else update("UPDATE jobs SET stage='WAIT' WHERE id=? AND stage='PAUSED'", id)
     fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE id=? AND ($active OR stage='PAUSED')", id)
-    fun cancelAll() = update("UPDATE jobs SET stage='CANCELED' WHERE $active")
+    fun cancelAll(running: Set<String> = emptySet()) {
+        // Only resumed, queued jobs have idle partials. The worker owns its files until it exits.
+        val partials = query("SELECT * FROM jobs WHERE stage='WAIT' AND partial>0", row=::item)
+        update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE $active")
+        for (entry in partials) if (entry.task.id !in running) clearParts(entry.task)
+    }
     fun fail(id: String, reason: String) = update("UPDATE jobs SET stage='FAILED',error=? WHERE id=? AND stage='FETCHING'", reason, id)
     fun complete(t: Transfer, file: Path, title: String) {
         check(update("""UPDATE jobs SET stage='FINISHED',partial=0,bytes=?,path=?,title=?,stamp=? WHERE id=?""",

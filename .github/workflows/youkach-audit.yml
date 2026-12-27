@@ -8,6 +8,8 @@ on:
       - 'qa/emulator_checks.sh'
       - 'app/src/**'
       - 'app/build.gradle'
+      - 'desktop/src/**'
+      - 'desktop/test/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -98,7 +100,7 @@ jobs:
           persist-credentials: false
       - run: python -u qa/trust_check.py
   android:
-    if: "!contains(github.event.head_commit.message, '[desktop-check]')"
+    if: "!contains(github.event.head_commit.message, '[desktop-check]') && !contains(github.event.head_commit.message, '[desktop-metadata]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 175
     steps:
