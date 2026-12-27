@@ -58,12 +58,16 @@ def main():
         raise RuntimeError('Assertions required')
     parser=argparse.ArgumentParser()
     parser.add_argument('system', choices=['windows','linux','android'])
+    parser.add_argument('--motion-audit',action='store_true',help='Ten additional minutes of Android navigation stress')
     args=parser.parse_args()
+    target=600000 if args.motion_audit else TARGET
+    if args.motion_audit and args.system!='android':
+        parser.error('Motion audit requires Android')
     system=args.system
     if system=='android':
         assert run(['adb','shell','getprop','ro.kernel.qemu']).strip()=='1'
         assert PACKAGE in run(['adb','shell','dumpsys','package',PACKAGE])
-        cycle=PHONE
+        cycle=['MotionProbe'] if args.motion_audit else PHONE
         initial=[]
     else:
         assert platform.system().lower()==system
@@ -77,8 +81,8 @@ def main():
         record=dict(system=system,utc=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     event=event,index=index,active_ms=elapsed,**fields)
         print('YKRun '+json.dumps(record,separators=(',',':'),ensure_ascii=True),flush=True)
-    emit('start',target_ms=TARGET)
-    while elapsed<TARGET:
+    emit('start',target_ms=target)
+    while elapsed<target:
         case=initial[index] if index<len(initial) else cycle[(index-len(initial))%len(cycle)]
         for attempt in range(2):
             start=time.monotonic_ns()

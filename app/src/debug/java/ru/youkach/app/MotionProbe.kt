@@ -128,7 +128,15 @@ class MotionProbe : Instrumentation() {
             result.putString("phase", "interrupt")
             runOnMainSync { next(0) }
             check(done.await(90, TimeUnit.SECONDS))
-            until("lastTarget") { firstRow() == anchor && node("Тема") == null }
+            // The final postOnAnimation updates the model before Compose publishes the new
+            // accessibility nodes. A cached row can briefly look valid from the previous route.
+            result.putString("phase", "settle")
+            waitForIdleSync()
+            uiAutomation.waitForIdle(350, 8_000)
+            until("lastTarget") {
+                model.route == Route.DOWNLOADS && firstRow() == anchor && node("Тема") == null &&
+                    node("К ссылке")?.isEnabled == true
+            }
             click("К ссылке")
             until("toLink") { model.route == Route.HOME && node("черновик") != null && firstRow() == null }
             click("Настройки")

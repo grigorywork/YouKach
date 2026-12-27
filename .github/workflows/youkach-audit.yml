@@ -125,5 +125,6 @@ jobs:
       - name: Emulator and local media
         if: hashFiles('qa/emulator_checks.sh') != ''
         env:
+          MOTION_AUDIT: ${{ contains(github.event.head_commit.message, '[motion-audit]') }}
           FULL_CHECK: ${{ contains(github.event.head_commit.message, '[full-check]') || contains(github.event.head_commit.message, '[android-check]') }}
         run: bash qa/emulator_checks.sh

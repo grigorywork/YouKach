@@ -37,7 +37,9 @@ package=ru.youkach.app.debug
 adb shell run-as "$package" mkdir -p shared_prefs
 printf '%s\n' '<map><string name="name">YouKachQA</string></map>' | adb shell -T "run-as $package sh -c 'cat > shared_prefs/download_location.xml'"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
-if [[ "${FULL_CHECK:-false}" == true ]]; then
+if [[ "${MOTION_AUDIT:-false}" == true ]]; then
+  python3 -u qa/two_hour.py android --motion-audit
+elif [[ "${FULL_CHECK:-false}" == true ]]; then
   python3 -u qa/two_hour.py android
 else
   python3 -u qa/notice_probe.py
