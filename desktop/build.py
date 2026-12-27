@@ -98,8 +98,10 @@ def prepare(platform):
     put(artifact('yt-dlp' + ('.exe' if win else '_linux')).open('rb'), 'yt-dlp')
     with zipfile.ZipFile(artifact('deno-x86_64-' + ('pc' if win else 'unknown'))) as z:
         put(z.open('deno' + ext), 'deno')
-    name = 'ffmpeg-master-latest-' + ('win' if win else 'linux') + '64-gpl'
-    ffmpeg = artifact(name)
+    suffix = '-win64-gpl.zip' if win else '-linux64-gpl.tar.xz'
+    archive, = [key for key in LOCK if key.startswith('ffmpeg-') and key.endswith(suffix)]
+    ffmpeg = artifact(archive)
+    name = archive.removesuffix('.zip' if win else '.tar.xz')
     if win:
         with zipfile.ZipFile(ffmpeg) as z:
             for tool in ('ffmpeg', 'ffprobe'):
