@@ -40,5 +40,5 @@ adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 if [[ "${FULL_CHECK:-false}" == true ]]; then
   python3 -u qa/two_hour.py android
 else
-  PYTHONPATH=qa python3 -c "from two_hour import execute; print(execute('android','QuickShareProbe'))"
+  python3 -u qa/notice_probe.py
 fi

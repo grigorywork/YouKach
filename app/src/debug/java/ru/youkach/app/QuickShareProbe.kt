@@ -2,6 +2,7 @@ package ru.youkach.app
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,7 +19,13 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Exercise the real service and storage on an empty debug emulator. Never dispatch the chooser. */
 class QuickShareProbe : Instrumentation() {
     private val result = Bundle()
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var scenario = "foreground"
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        scenario = arguments?.getString("scenario") ?: scenario
+        result.putString("scenario", scenario)
+        start()
+    }
 
     override fun onStart() {
         try {
@@ -40,11 +47,21 @@ class QuickShareProbe : Instrumentation() {
         val original = prefs.all[key] as? Boolean
         val bytes = app.assets.open("check.mp4").use { it.readBytes() }
         val url = Links.WATCH + "abcdefghijk"
+        val notices = app.getSystemService(NotificationManager::class.java)
+        notices.cancelAll()
+        val background = scenario == "closed"
+        val fetched = CompletableDeferred<Unit>()
+        val publish = CompletableDeferred<Unit>()
         val downloads = AtomicInteger()
+        val requests = AtomicInteger()
         val launches = CopyOnWriteArrayList<Intent>()
         val monitor = object : ActivityMonitor() {
             override fun onStartActivity(intent: Intent): ActivityResult? {
                 if (intent.component?.className == QuickShareActivity::class.java.name) return null
+                if (intent.action == "android.content.pm.action.REQUEST_PERMISSIONS") {
+                    requests.incrementAndGet()
+                    return null
+                }
                 launches.add(intent)
                 return ActivityResult(Activity.RESULT_CANCELED, null)
             }
@@ -55,6 +72,8 @@ class QuickShareProbe : Instrumentation() {
             prefs.edit { putBoolean(key, true) }
             app.testFetch = { task, dir, _ ->
                 check(downloads.incrementAndGet() == 1 && task.url == url && task.selector == "auto")
+                fetched.complete(Unit)
+                publish.await()
                 withContext(Dispatchers.IO) { File(dir, "clip.mp4").apply { writeBytes(bytes) } }
             }
             result.putString("phase", "receive")
@@ -65,25 +84,42 @@ class QuickShareProbe : Instrumentation() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
             result.putString("phase", "download")
+            withTimeout(60_000) { fetched.await() }
+            waitForIdleSync()
+            if (background) {
+                val activity = checkNotNull(screen)
+                withContext(Dispatchers.Main) { activity.finish() }
+                withTimeout(15_000) { while (!activity.isDestroyed) delay(50) }
+            }
+            publish.complete(Unit)
             val task = queue.items.first { it.isNotEmpty() && it.none(Transfer::active) }.single()
             check(task.url == url && task.bytes == bytes.size.toLong())
             val uri = checkNotNull(savedDocument(app.packageName, task))
             check(app.contentResolver.openInputStream(uri)!!.use { it.readBytes().contentEquals(bytes) })
             result.putString("phase", "chooser")
-            while (launches.isEmpty()) delay(100)
+            if (!background) withTimeout(30_000) { while (launches.isEmpty()) delay(100) }
             delay(1500)
             waitForIdleSync()
             check(downloads.get() == 1 && queue.items.value.single() == task)
-            verifyChooser(launches.single(), uri)
+            if (background) check(launches.isEmpty()) else verifyChooser(launches.single(), uri)
+            val ready = notices.activeNotifications.firstOrNull { !it.isOngoing }?.notification
+            val importance = ready?.let { notices.getNotificationChannel(it.channelId)?.importance }
+            result.putBoolean("enabled", notices.areNotificationsEnabled())
+            result.putInt("permissionPrompts", requests.get())
+            result.putInt("importance", importance ?: -1)
+            result.putInt("noticeActions", ready?.actions?.size ?: 0)
+            result.putBoolean("notice", ready != null)
             result.putInt("downloads", downloads.get())
             result.putInt("choosers", launches.size)
-            result.putString("readOnlyFile", "PASS")
+            if (!background) result.putString("readOnlyFile", "PASS")
         } finally {
             withContext(NonCancellable) {
                 withContext(Dispatchers.Main) {
                     screen?.finish()
                     queue.items.value.filter { it.url == url }.forEach(queue::cancel)
                 }
+                publish.complete(Unit)
+                notices.cancelAll()
                 removeMonitor(monitor)
                 app.testFetch = null
                 prefs.edit(commit = true) { if (original == null) remove(key) else putBoolean(key, original) }

@@ -16,9 +16,9 @@ DESKTOP = ['ui-25000','ui-50000','resume','ui-100000','8k-small','ui-10000']
 PHONE = ['QuickShareProbe','QueueProbe','android8k','resume','catalog1m','queue1m','files10k','MotionProbe']
 
 
-def probe(name):
+def probe(name, scenario="foreground"):
     result = run(['adb','shell','am','instrument','-w','-e','managed','yes',
-                  PACKAGE+'/ru.youkach.app.'+name],timeout=600)
+                  '-e','scenario',scenario,PACKAGE+'/ru.youkach.app.'+name],timeout=600)
     values = dict(re.findall(r'INSTRUMENTATION_RESULT: (\w+)=(.*)',result))
     if values.get('check')!='PASS' or 'INSTRUMENTATION_CODE: -1' not in result:
         raise RuntimeError(result[-1000:])
