@@ -64,7 +64,6 @@ class QuickShareProbe : Instrumentation() {
             info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             uiAutomation.serviceInfo = info
-            if (Build.VERSION.SDK_INT >= 33) uiAutomation.setCacheEnabled(false)
         }
         val fetched = CompletableDeferred<Unit>()
         val publish = CompletableDeferred<Unit>()

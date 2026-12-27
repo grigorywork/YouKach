@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -91,8 +90,6 @@ class MotionProbe : Instrumentation() {
         val draw = ViewTreeObserver.OnDrawListener { frames.incrementAndGet() }
         val view = home.window.decorView
         try {
-            // Compose assigns fresh virtual node IDs on every route replacement.
-            if (Build.VERSION.SDK_INT >= 33) uiAutomation.setCacheEnabled(false)
             until("home") { home.hasWindowFocus() && node("Загрузки") != null }
             runOnMainSync {
                 view.viewTreeObserver.addOnDrawListener(draw)
@@ -136,9 +133,11 @@ class MotionProbe : Instrumentation() {
             result.putString("phase", "settle")
             waitForIdleSync()
             uiAutomation.waitForIdle(350, 8_000)
+            // Reconnect the accessibility view to the final set of Compose virtual nodes.
+            uiAutomation.serviceInfo = uiAutomation.serviceInfo
             until("lastTarget") {
                 model.route == Route.DOWNLOADS && firstRow() == anchor && node("Тема") == null &&
-                    node("К ссылке")?.isEnabled == true
+                    node("К ссылке")?.let { it.refresh() && it.isEnabled } == true
             }
             click("К ссылке")
             until("toLink") { model.route == Route.HOME && node("черновик") != null && firstRow() == null }
