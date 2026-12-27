@@ -93,9 +93,12 @@ internal open class Tools(val bin: Path) {
         fun flush() {
             if (batch.isEmpty()) return
             stop.check()
-            emit(name, batch.toList())
-            delivered += batch.size
+            // A subscriber may stop after a sample or cancel a page. Do not replay that page
+            // from finally or mask its exception with a subsequent stop.check().
+            val page = batch.toList()
             batch.clear()
+            emit(name, page)
+            delivered += page.size
         }
         fun read(row: String) {
             stop.check()

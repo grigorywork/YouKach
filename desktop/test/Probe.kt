@@ -190,6 +190,18 @@ private fun engine(tools: TestTools) {
     val rows = mutableListOf<Entry>()
     tools.catalog(playlist, dir, Stop()) { _, items -> rows.addAll(items) }
     check(rows.map { it.url }.distinct().size==3)
+    val sample = IllegalStateException("Sample complete")
+    val early = Stop()
+    var callbacks = 0
+    val error = runCatching {
+        tools.catalog(playlist, dir, early) { _, entries ->
+            check(entries.isNotEmpty())
+            callbacks++
+            early.cancel()
+            throw sample
+        }
+    }.exceptionOrNull()
+    check(callbacks == 1 && error === sample)
     val task = Transfer(video,"Fixture","auto",0,"mp4",0L,folder=folder.toString())
     val records = mutableListOf<DownloadProgress>()
     val ready = tools.download(task, Stop()) { records.add(it) }
