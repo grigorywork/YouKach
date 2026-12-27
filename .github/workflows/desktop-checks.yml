@@ -1,0 +1,26 @@
+name: YouKach desktop
+on:
+  push:
+    branches: [feature/youkach-1.0.2]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build Windows x64
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+          python desktop/build.py all windows
+      - name: Run queue, media and UI checks
+        run: python desktop/test.py --rows 100000
