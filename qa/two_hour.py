@@ -52,6 +52,7 @@ def execute(system,name):
     data=desktop(name,system)
     if name.startswith('ui-'):
         assert data['pause_ui'] and data['preview'] and data['database']['order']
+        assert data['database']['cancel_cleanup'] and data['trust']
     return data
 
 
