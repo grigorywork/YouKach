@@ -22,7 +22,7 @@ def exercise():
         return data
     try:
         pm('grant')
-        foreground = observe('foreground')
+        foreground = observe('headsUp')
         closed = observe('closed')
         pm('revoke')
         pm('set-permission-flags','user-set','user-fixed')

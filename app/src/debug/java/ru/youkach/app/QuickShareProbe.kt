@@ -1,5 +1,6 @@
 package ru.youkach.app
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
 import android.app.NotificationManager
@@ -8,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.*
@@ -50,6 +52,12 @@ class QuickShareProbe : Instrumentation() {
         val notices = app.getSystemService(NotificationManager::class.java)
         notices.cancelAll()
         val background = scenario == "closed"
+        val inspectBanner = scenario == "headsUp"
+        if (inspectBanner) {
+            val info = uiAutomation.serviceInfo
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            uiAutomation.serviceInfo = info
+        }
         val fetched = CompletableDeferred<Unit>()
         val publish = CompletableDeferred<Unit>()
         val downloads = AtomicInteger()
@@ -70,8 +78,9 @@ class QuickShareProbe : Instrumentation() {
         addMonitor(monitor)
         try {
             prefs.edit { putBoolean(key, true) }
-            app.testFetch = { task, dir, _ ->
+            app.testFetch = { task, dir, report ->
                 check(downloads.incrementAndGet() == 1 && task.url == url && task.selector == "auto")
+                report(DownloadProgress(1200L, bytes.size.toLong()))
                 fetched.complete(Unit)
                 publish.await()
                 withContext(Dispatchers.IO) { File(dir, "clip.mp4").apply { writeBytes(bytes) } }
@@ -86,6 +95,20 @@ class QuickShareProbe : Instrumentation() {
             result.putString("phase", "download")
             withTimeout(60_000) { fetched.await() }
             waitForIdleSync()
+            if (inspectBanner) {
+                val visible = withTimeoutOrNull(4500) {
+                    while (!systemBanner()) delay(100)
+                    true
+                } ?: false
+                result.putBoolean("systemBanner", visible)
+            } else delay(350)
+            val active = notices.activeNotifications.toList()
+            val high = active.filter {
+                notices.getNotificationChannel(it.notification.channelId)?.importance == NotificationManager.IMPORTANCE_HIGH
+            }
+            result.putInt("startAlerts", high.size)
+            result.putInt("startNotices", active.size)
+            result.putInt("progressImportance", notices.getNotificationChannel("video")?.importance ?: -1)
             if (background) {
                 val activity = checkNotNull(screen)
                 withContext(Dispatchers.Main) { activity.finish() }
@@ -102,7 +125,7 @@ class QuickShareProbe : Instrumentation() {
             waitForIdleSync()
             check(downloads.get() == 1 && queue.items.value.single() == task)
             if (background) check(launches.isEmpty()) else verifyChooser(launches.single(), uri)
-            val ready = notices.activeNotifications.firstOrNull { !it.isOngoing }?.notification
+            val ready = notices.activeNotifications.firstOrNull { it.id == 2 && !it.isOngoing }?.notification
             val importance = ready?.let { notices.getNotificationChannel(it.channelId)?.importance }
             result.putBoolean("enabled", notices.areNotificationsEnabled())
             result.putInt("permissionPrompts", requests.get())
@@ -131,6 +154,14 @@ class QuickShareProbe : Instrumentation() {
                 }
             }
         }
+    }
+
+    // Observe the actual SystemUI window without expanding the notification shade. Never log other text.
+    private fun systemBanner(): Boolean = uiAutomation.windows.any { window ->
+        if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
+        val root = window.root ?: return@any false
+        root.packageName?.toString() == "com.android.systemui" &&
+            root.findAccessibilityNodeInfosByText("Видео добавлено в загрузки").any { it.isVisibleToUser }
     }
 
     private fun verifyChooser(chooser: Intent, uri: Uri) {
