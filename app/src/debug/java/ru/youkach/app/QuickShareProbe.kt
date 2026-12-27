@@ -115,10 +115,15 @@ class QuickShareProbe : Instrumentation() {
                     true
                 } ?: false
                 result.putBoolean("systemBanner", visible)
-            } else delay(350)
+            }
+            delay(350)
             val active = notices.activeNotifications.toList()
+            result.putString("posted", active.joinToString(",") {
+                "${it.id}/${it.notification.channelId}/${it.notification.flags}"
+            })
             val high = active.filter {
-                notices.getNotificationChannel(it.notification.channelId)?.importance == NotificationManager.IMPORTANCE_HIGH
+                it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 &&
+                    notices.getNotificationChannel(it.notification.channelId)?.importance == NotificationManager.IMPORTANCE_HIGH
             }
             result.putInt("startAlerts", high.size)
             result.putBoolean("asked", prefs.getBoolean(NOTIFICATION_PROMPT, false))

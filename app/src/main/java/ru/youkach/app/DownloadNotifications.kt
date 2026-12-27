@@ -12,6 +12,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
 
 private const val START_CHANNEL = "quick_share_start"
 private const val START_NOTICE = 3
@@ -31,7 +32,7 @@ internal fun Activity.takeDownloadPermission(folder: String): String? {
     val asked = listOf("MainActivity", "ShareActivity").any {
         getSharedPreferences(it, Context.MODE_PRIVATE).getBoolean("asked", false)
     }
-    options.edit().putBoolean(NOTIFICATION_PROMPT, true).apply()
+    options.edit { putBoolean(NOTIFICATION_PROMPT, true) }
     return if (asked) null else Manifest.permission.POST_NOTIFICATIONS
 }
 
