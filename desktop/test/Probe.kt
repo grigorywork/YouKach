@@ -1,0 +1,198 @@
+package ru.youkach.app
+
+import javafx.application.Platform
+import javafx.scene.control.Button
+import javafx.scene.control.TextField
+import javafx.scene.input.Clipboard
+import javafx.scene.input.ClipboardContent
+import javafx.scene.image.PixelFormat
+import java.awt.image.BufferedImage
+import java.nio.file.*
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
+import org.json.JSONObject
+
+private val video = "https://www.youtube.com/watch?v=abcdefghijk"
+private val playlist = "https://www.youtube.com/playlist?list=PLabcdefghij"
+private lateinit var dir: Path
+private lateinit var out: Path
+
+private class TestTools(bin: Path) : Tools(bin) {
+    override fun source(url: String): List<String> {
+        val json = when {
+            Links.collection(url) -> "list.json"
+            url.startsWith(Links.WATCH + "qa") -> url.takeLast(1) + ".json"
+            else -> "clip.json"
+        }
+        return listOf("--no-clean-info-json", "--load-info-json",dir.resolve(json).toString())
+    }
+}
+
+private fun <T> fx(block: () -> T): T {
+    val result = FutureTask(block)
+    Platform.runLater(result)
+    return result.get(15,TimeUnit.SECONDS)
+}
+private fun waitFor(label: String, valid: () -> Boolean) {
+    repeat(480) { if (valid()) return; Thread.sleep(100) }
+    error("Timed out at $label")
+}
+private fun capture(stage: StageFX, name: String) {
+    Thread.sleep(360)
+    fx {
+        val image = stage.scene.snapshot(null)
+        val w = image.width.toInt()
+        val h = image.height.toInt()
+        val pixels = IntArray(w*h)
+        image.pixelReader.getPixels(0,0,w,h,PixelFormat.getIntArgbInstance(),pixels,0,w)
+        val png = BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB)
+        png.setRGB(0,0,w,h,pixels,0,w)
+        ImageIO.write(png,"png",out.resolve("$name.png").toFile())
+    }
+}
+
+private fun ui(tools: Tools) {
+    Platform.startup {}
+    Platform.setImplicitExit(false)
+    val db = Library(dir.resolve("ui").also(Files::createDirectories))
+    val target = Files.createDirectories(dir.resolve("YouKach"))
+    db.preference("folder",target.toString())
+    val stage = fx { StageFX() }
+    val screen = fx { WindowView(stage,db,tools).apply { open() } }
+    fun hit(id: String) = fx { (stage.scene.lookup("#$id") as Button).fire() }
+    fun present(id: String) = fx { stage.scene.lookup("#$id") != null }
+    try {
+        capture(stage,"home")
+        fx {
+            check(Clipboard.getSystemClipboard().setContent(ClipboardContent().apply { putString(video) }))
+        }
+        hit("paste")
+        check(fx { (stage.scene.lookup("#link") as TextField).text == video })
+        hit("inspect")
+        waitFor("inspect") { present("download") }
+        capture(stage,"quality")
+        hit("download")
+        waitFor("download") { Files.list(target).use { it.anyMatch { p -> p.toString().endsWith(".mp4") } } }
+        hit("downloads")
+        Thread.sleep(1100)
+        capture(stage,"history")
+        repeat(5) { hit("back");hit("downloads") }
+        hit("back")
+        check(fx { (stage.scene.lookup("#link") as TextField).text == video })
+        hit("settings")
+        capture(stage,"settings")
+        hit("back")
+        fx { (stage.scene.lookup("#link") as TextField).text = playlist }
+        hit("inspect")
+        waitFor("playlist") { present("downloadAll") }
+        Thread.sleep(1200)
+        capture(stage,"playlist")
+        hit("downloadAll")
+        waitFor("downloadAll") { Files.list(target).use { it.filter { p -> p.toString().endsWith(".mp4") }.count() == 4L } }
+        hit("downloads")
+        Thread.sleep(1200)
+        capture(stage,"multiple")
+    } finally {
+        fx { screen.close();stage.close() }
+        Platform.exit()
+    }
+}
+
+private fun database(n: Int): JSONObject {
+    val path = Files.createDirectories(dir.resolve("database"))
+    val dest = Files.createDirectories(dir.resolve("queue")).toRealPath().toString()
+    val started = System.nanoTime()
+    val interrupted: Transfer
+    Library(path).use { db ->
+        var count = 0
+        for (start in 0 until n step 512) {
+            val rows = (start until minOf(start+512,n)).map {
+                Entry(Links.WATCH + "qa" + (100_000_000 + it), "Тест $it",13)
+            }
+            db.append(rows + rows.take(17))
+            check(db.enqueueAll(dest,4320,count) == rows.size)
+            count=db.endOfCatalog()
+        }
+        check(db.catalogSize()==n && db.enqueueAll(dest,4320)==0)
+        check(db.shelf(0).active == n)
+        val last=db.catalog(n/PAGE_SIZE)
+        check(last.rows.last().title == "Тест ${n-1}")
+        interrupted = checkNotNull(db.claim())
+        check(interrupted.title == "Тест 0")
+    }
+    Library(path).use { db ->
+        check(db.lookup(interrupted.id)?.task?.stage == Stage.FAILED)
+        check(db.retry(interrupted.id))
+        check(db.claim()?.id == interrupted.id)
+        db.cancel(interrupted.id)
+        check(db.claim()?.title == "Тест 1")
+        db.cancelAll()
+        check(db.shelf(0).active == 0)
+    }
+    return JSONObject().put("rows",n).put("order",true).put("duplicates",0)
+        .put("recovered",true).put("elapsed_ms",(System.nanoTime()-started)/1_000_000)
+}
+
+private fun engine(tools: TestTools) {
+    val folder = Files.createDirectories(dir.resolve("файлы и пробелы")).toRealPath()
+    val info = tools.inspect(video,dir,Stop())
+    check(info.options.isNotEmpty())
+    val rows = mutableListOf<Entry>()
+    tools.catalog(playlist, dir, Stop()) { _, items -> rows.addAll(items) }
+    check(rows.map { it.url }.distinct().size==3)
+    val task = Transfer(video,"Fixture","auto",0,"mp4",0L,folder=folder.toString())
+    val records = mutableListOf<DownloadProgress>()
+    val ready = tools.download(task, Stop()) { records.add(it) }
+    check(records.any { it.downloaded>0 })
+    val sentinel = folder.resolve("Пример.mp4")
+    Files.writeString(sentinel,"old")
+    val dest = publish(task, ready.copy(title="Пример"))
+    check(Files.readString(sentinel)=="old" && dest.fileName.toString()=="Пример (1).mp4")
+    check(Files.mismatch(dest,dir.resolve("seed.mp4")) == -1L)
+    val preview = folder.resolve("cover.jpg")
+    tools.preview(dest, preview,Stop())
+    check(ImageIO.read(preview.toFile()).width==320)
+    Library(dir).use { db ->
+        check(db.enqueue(task))
+        check(!db.enqueue(task.copy(id=java.util.UUID.randomUUID().toString())))
+        db.complete(checkNotNull(db.claim()),dest,"Пример")
+        check(verifiedFile(db.lookup(task.id)!!) == dest)
+        check(db.forget(setOf(task.id),false)==0 && Files.exists(dest))
+        check(db.enqueue(task))
+        db.complete(checkNotNull(db.claim()),dest,"Пример")
+        Files.writeString(dest,"replacement")
+        check(db.forget(setOf(task.id),true)==1 && Files.readString(dest)=="replacement")
+        db.complete(task,dest,"Пример")
+        check(db.forget(setOf(task.id),true)==0 && !Files.exists(dest))
+    }
+    val canceled = Stop().apply { cancel() }
+    check(runCatching { tools.download(task,canceled) {} }.exceptionOrNull() is InterruptedException)
+}
+
+fun main(args: Array<String>) {
+    dir = Path.of(args[0]).toRealPath()
+    out = Path.of(args[1]).toAbsolutePath()
+    val tools = TestTools(Path.of("bin").toAbsolutePath())
+    val report = JSONObject().put("system",System.getProperty("os.name"))
+    val links = Files.readAllLines(dir.resolve("cases.tsv"))
+    for ((i, row) in links.withIndex()) {
+        val parts = row.split('\t')
+        check(Links.extract(parts[3]) == parts[2]) { "Link case ${i+1}" }
+    }
+    for (url in listOf("file:///private", "https://youtube.com@127.0.0.1/watch?v=abcdefghijk",
+        "https://localhost/watch?v=abcdefghijk","https://vkvideo.ru.example.org/video-1_2"))
+        check(Links.extract(url)==null)
+    report.put("links",links.size)
+    report.put("database",database(args[2].toInt()))
+    println("Queue and library PASS")
+    engine(tools)
+    report.put("download",true).put("preview",true).put("cleanup",true)
+    println("Media PASS")
+    if (args[3] == "ui") {
+        try { ui(tools) } finally { Platform.exit() }
+        report.put("ui",true)
+        println("GUI PASS")
+    }
+    Files.writeString(out.resolve("checks.json"), report.toString(2) + "\n")
+}
