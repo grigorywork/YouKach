@@ -14,7 +14,12 @@ import java.io.File
 
 // Debug-only end-to-end check with two local tracks. The production URL validator stays unchanged.
 class EngineProbe: Instrumentation() {
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments);start() }
+    private var large = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        large = arguments?.getString("resolution") == "8k"
+        start()
+    }
     override fun onStart() {
         val app=targetContext
         val tmp=File(app.cacheDir,"qa").apply { deleteRecursively();mkdirs() }
@@ -22,6 +27,13 @@ class EngineProbe: Instrumentation() {
         val result=Bundle()
         var step="init"
         try {
+            val fixture = File(app.cacheDir, "youkach-test-8k.mp4")
+            val height = if (large) 4320 else 180
+            val movie = if (large) {
+                check(fixture.length() in 1..16_777_216L)
+                fixture.readBytes()
+            } else app.assets.open("check.mp4").use { it.readBytes() }
+            val audio = app.assets.open("check.m4a").use { it.readBytes() }
             thread(isDaemon=true) {
                 while(!server.isClosed) {
                     val socket=runCatching { server.accept() }.getOrNull() ?: break
@@ -29,7 +41,7 @@ class EngineProbe: Instrumentation() {
                         val reader=s.getInputStream().bufferedReader()
                         val line=reader.readLine().orEmpty()
                         while(!reader.readLine().isNullOrEmpty()) { }
-                        val data=app.assets.open(if("m4a" in line) "check.m4a" else "check.mp4").use { it.readBytes() }
+                        val data = if ("m4a" in line) audio else movie
                         val out=s.getOutputStream()
                         out.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: video/mp4\r\nContent-Length: ${data.size}\r\n\r\n".toByteArray())
                         out.write(data)
@@ -43,7 +55,7 @@ class EngineProbe: Instrumentation() {
             step="merge"
             val base="http://127.0.0.1:${server.localPort}"
             val info=File(tmp,"info.json").apply {
-                writeText("""{"id":"local","title":"Smoke","extractor":"generic","extractor_key":"Generic","webpage_url":"$base","formats":[{"format_id":"v","url":"$base/check.mp4","ext":"mp4","vcodec":"avc1","acodec":"none","height":180},{"format_id":"a","url":"$base/check.m4a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}""")
+                writeText("""{"id":"local","title":"Smoke","extractor":"generic","extractor_key":"Generic","webpage_url":"$base","formats":[{"format_id":"v","url":"$base/check.mp4","ext":"mp4","vcodec":"avc1","acodec":"none","height":$height},{"format_id":"a","url":"$base/check.m4a","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}""")
             }
             val url = "https://www.youtube.com/watch?v=BaW_jenozKc"
             val option = parseVideo(url, info.readText()).preferred(0)
@@ -55,7 +67,7 @@ class EngineProbe: Instrumentation() {
             val samples = mutableListOf<DownloadProgress>()
             YoutubeDL.execute(request, task.id, false) { _, _, line -> reader.accept(line)?.let(samples::add) }
             step="bytes"
-            val total = listOf("check.mp4","check.m4a").sumOf { app.assets.open(it).use { data -> data.readBytes().size.toLong() } }
+            val total = movie.size.toLong() + audio.size
             val last = samples.last()
             check(last.merging && last.downloaded == total && last.total == total)
             check(samples.zipWithNext().all { (a,b) -> a.downloaded <= b.downloaded })
@@ -68,6 +80,12 @@ class EngineProbe: Instrumentation() {
             val parser=MediaExtractor()
             parser.setDataSource(combined.absolutePath)
             val types=(0 until parser.trackCount).map { parser.getTrackFormat(it).getString(MediaFormat.KEY_MIME) ?: "" }
+            if (large) {
+                val track = parser.getTrackFormat(types.indexOfFirst { it.startsWith("video/") })
+                check(track.getInteger(MediaFormat.KEY_HEIGHT) == 4320)
+                check(track.getInteger(MediaFormat.KEY_WIDTH) == 7680)
+                result.putString("resolution", "7680x4320")
+            }
             parser.release()
             check(types.any { it.startsWith("video") } && types.any { it.startsWith("audio") })
             result.putString("tracks",types.joinToString())

@@ -11,7 +11,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 330
     env:
       PYTHONUTF8: "1"
     steps:
@@ -24,5 +24,11 @@ jobs:
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
           $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
           python desktop/build.py all windows
+      - name: Launch and close portable EXE
+        shell: pwsh
+        run: ./desktop/windows/smoke.ps1
       - name: Run queue, media and UI checks
         run: python desktop/test.py --rows 100000
+      - name: Four hours of Windows checks
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[audit-windows]')
+        run: python -u qa/post_ports.py windows

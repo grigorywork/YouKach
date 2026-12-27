@@ -19,7 +19,10 @@ import java.nio.file.*
 import java.nio.file.StandardOpenOption.*
 import java.util.concurrent.atomic.AtomicBoolean
 
-fun main(args: Array<String>) = Application.launch(Desktop::class.java, *args)
+fun main(args: Array<String>) {
+    useSystemNetwork()
+    Application.launch(Desktop::class.java, *args)
+}
 
 internal fun dataDirectory(): Path {
     val home = Path.of(System.getProperty("user.home"))

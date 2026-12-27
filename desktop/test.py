@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),V
                          '-Dmonocle.screen.size=1280x920']
         sp.run([str(java),'-Xmx384m','-Dfile.encoding=UTF-8',*settings,'-cp',os.pathsep.join(cp),
             'ru.youkach.app.ProbeKt',tmp,str(result),str(args.rows),'off' if args.no_ui else 'ui'],
-            cwd=app,timeout=850,check=True)
+            cwd=app,timeout=3200 if args.rows >= 500000 else 850,check=True)
     finally:
         listener.shutdown()
         thread.join()

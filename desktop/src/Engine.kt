@@ -66,7 +66,7 @@ internal open class Tools(val bin: Path) {
 
     private fun run(url: String, args: List<String>, dir: Path, stop: Stop, line: (String) -> Unit) {
         val base = listOf(tool("yt-dlp"), "--ignore-config", "--no-plugin-dirs", "--no-warnings",
-            "--no-cache-dir", "--encoding", "utf-8", "--socket-timeout", "18", "--retries", "2",
+            "--no-cache-dir", "--compat-options", "no-certifi", "--encoding", "utf-8", "--socket-timeout", "18", "--retries", "2",
             "--extractor-retries", "1", "--ffmpeg-location", bin.toAbsolutePath().toString(),
             "--js-runtimes", "deno:" + tool("deno"), if (Links.collection(url)) "--yes-playlist" else "--no-playlist")
         execute(base + args + source(url), dir, stop, line)

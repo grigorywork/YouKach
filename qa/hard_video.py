@@ -18,7 +18,7 @@ import tempfile
 import threading
 import time
 
-from engine_check import ENGINE
+ENGINE = Path(__file__).resolve().parents[1] / 'app/src/main/res/raw/ytdlp'
 
 MIB = 1024**2
 FOUR_GIB = 4096 * MIB
