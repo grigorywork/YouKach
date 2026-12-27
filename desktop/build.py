@@ -18,7 +18,7 @@ ICON = ROOT / 'verification/motion-1.0.2/launcher-system.png'
 SHARED = ('Links', 'VkLinks', 'VideoSites', 'VideoCollections', 'PublicCollections',
           'SocialCollections', 'VideoInfoReader', 'Media', 'Catalog', 'Transfers', 'DownloadProgress')
 LOCK = {url.split('/')[-1]: (digest, url) for digest, url in
-        (line.split() for line in (HERE / 'artifacts.lock').read_text().splitlines())}
+        (line.split() for line in (HERE / 'artifacts.lock').read_text(encoding='utf-8').splitlines())}
 
 
 def artifact(prefix):
@@ -59,7 +59,7 @@ def compile_code():
                 '-kotlin-home', str(compiler), '-jvm-target', '21', '-cp', os.pathsep.join(map(str, cp)),
                 *flags, '-d', str(target), *map(str, inputs if test else source + inputs)], check=True)
         if not test:
-            text = (ANDROID / 'DownloadRequests.kt').read_text()
+            text = (ANDROID / 'DownloadRequests.kt').read_text(encoding='utf-8')
             with zipfile.ZipFile(target, 'a', zipfile.ZIP_DEFLATED) as jar:
                 jar.writestr('row.txt', re.search(r'const val ROW = "([^"]+)"', text)[1])
                 jar.write(ICON, 'icon.png')

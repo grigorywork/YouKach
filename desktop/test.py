@@ -72,4 +72,4 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),V
     finally:
         listener.shutdown()
         thread.join()
-    print((result/'checks.json').read_text())
+    print((result/'checks.json').read_text(encoding='utf-8'))
