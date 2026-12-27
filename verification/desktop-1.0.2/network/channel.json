@@ -1,0 +1,17 @@
+{
+  "TikTok": {
+    "validated_rows": 2,
+    "limit": 2,
+    "downloaded_media": false,
+    "metadata": [
+      {
+        "status": "metadata",
+        "video_formats": 3
+      },
+      {
+        "status": "metadata",
+        "video_formats": 3
+      }
+    ]
+  }
+}

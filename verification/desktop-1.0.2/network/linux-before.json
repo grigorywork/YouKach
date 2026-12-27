@@ -1,0 +1,227 @@
+{
+  "checks": [
+    {
+      "case": "RUTUBE/video",
+      "status": "certificate"
+    },
+    {
+      "case": "RUTUBE/video_RutubeEmbed",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/channel",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/playlist",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/shorts",
+      "status": "certificate"
+    },
+    {
+      "case": "VK Видео/video",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "VK Видео/channel",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "VK Видео/playlist",
+      "status": "certificate"
+    },
+    {
+      "case": "Mail.ru/video",
+      "status": "certificate"
+    },
+    {
+      "case": "Одноклассники/video",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Видео/video",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Видео/video_YandexVideo",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Видео/video_preview",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Видео/video_stream",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Диск/video",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Диск/video_disk360",
+      "status": "certificate"
+    },
+    {
+      "case": "Яндекс Диск/video_public",
+      "status": "certificate"
+    },
+    {
+      "case": "Дзен/video",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "Дзен/channel",
+      "status": "certificate"
+    },
+    {
+      "case": "TikTok/video",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "TikTok/video_TikTokVM",
+      "status": "certificate"
+    },
+    {
+      "formats": 1,
+      "case": "TikTok/video_share",
+      "status": "metadata"
+    },
+    {
+      "case": "TikTok/video_redirect",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "TikTok/collection_encoded",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "TikTok/channel",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "TikTok/collection",
+      "status": "certificate"
+    },
+    {
+      "case": "YouTube/video",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "YouTube/channel",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "YouTube/playlist",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "YouTube/video_short",
+      "status": "proxy_refused"
+    },
+    {
+      "formats": 4,
+      "case": "Instagram/video",
+      "status": "metadata"
+    },
+    {
+      "rows_checked": 0,
+      "case": "Instagram/channel",
+      "status": "certificate"
+    },
+    {
+      "case": "RUTUBE/fixture-2",
+      "status": "certificate"
+    },
+    {
+      "case": "VK Видео/fixture-5",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-6",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-7",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-8",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "Mail.ru/fixture-10",
+      "status": "certificate"
+    },
+    {
+      "case": "Mail.ru/fixture-11",
+      "status": "certificate"
+    },
+    {
+      "case": "Mail.ru/fixture-12",
+      "status": "http_404"
+    },
+    {
+      "case": "Одноклассники/fixture-14",
+      "status": "certificate"
+    },
+    {
+      "case": "Одноклассники/fixture-15",
+      "status": "certificate"
+    },
+    {
+      "case": "Дзен/fixture-24",
+      "status": "certificate"
+    },
+    {
+      "case": "Дзен/fixture-25",
+      "status": "certificate"
+    },
+    {
+      "case": "TikTok/fixture-29",
+      "status": "certificate"
+    },
+    {
+      "rows_checked": 0,
+      "case": "ok_album",
+      "status": "network_or_extractor"
+    },
+    {
+      "rows_checked": 0,
+      "case": "ok_group",
+      "status": "network_or_extractor"
+    },
+    {
+      "rows_checked": 0,
+      "case": "mail_channel",
+      "status": "network_or_extractor"
+    },
+    {
+      "rows_checked": 0,
+      "case": "mail_album",
+      "status": "network_or_extractor"
+    }
+  ],
+  "os": "Linux",
+  "counts": {
+    "certificate": 32,
+    "metadata": 2,
+    "http_404": 1,
+    "proxy_refused": 9,
+    "network_or_extractor": 5
+  },
+  "media": false
+}

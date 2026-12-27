@@ -18,8 +18,10 @@ def run():
             '-an','-threads','2','-preset','ultrafast','-c:v','libx264','-pix_fmt','yuv420p',str(path)],check=True)
         assert 0 < path.stat().st_size <= 16*1024*1024
         try:
-            sp.run(['adb','exec-in','run-as',package,'sh','-c',f"'cat > {fixture}'"],
-                   input=path.read_bytes(),timeout=240,check=True)
+            command=f"run-as {package} sh -c 'cat > {fixture} && wc -c < {fixture}'"
+            received=sp.check_output(['adb','shell','-T',command],input=path.read_bytes(),timeout=240)
+            if int(received.strip()) != path.stat().st_size:
+                raise RuntimeError('Incomplete 8K fixture transfer to the Android emulator')
             out=sp.check_output(['adb','shell','am','instrument','-w','-e','resolution','8k',
                 package+'/ru.youkach.app.EngineProbe'],timeout=1600,text=True)
             fields=dict(re.findall(r'INSTRUMENTATION_RESULT: (\w+)=(.*)',out))

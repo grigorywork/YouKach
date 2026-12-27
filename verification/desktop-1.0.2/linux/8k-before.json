@@ -1,0 +1,21 @@
+{
+  "system": "linux",
+  "bytes": 4474780731,
+  "interrupted_at": 4312793241,
+  "resume_offset": 4311743488,
+  "hash_verified": true,
+  "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+  "video": {
+    "width": 7680,
+    "height": 4320
+  },
+  "frames": 2976,
+  "progress": {
+    "preview": true,
+    "monotonic": true,
+    "max_bytes": 4474780731,
+    "samples": 34,
+    "speed_received": true
+  },
+  "seconds": 98.07
+}

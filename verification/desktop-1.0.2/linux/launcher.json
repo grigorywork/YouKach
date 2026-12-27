@@ -1,0 +1,7 @@
+{
+  "system": "Linux",
+  "headless": "Monocle",
+  "from_archive": true,
+  "javafx_thread": true,
+  "created_library": true
+}

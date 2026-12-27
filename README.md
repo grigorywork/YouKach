@@ -1,4 +1,12 @@
-# YouKach для Android
+# YouKach
+
+YouKach сохраняет разрешённые к скачиванию видео по ссылке. Есть тестовые сборки для Android, Windows x64 и Linux x64.
+
+- [Установка и сборка для Windows и Linux](desktop/README.md)
+- [Проверки площадок и нагрузочные испытания](verification/desktop-1.0.2/README.md)
+- [Главный экран](verification/desktop-1.0.2/linux/home.png) · [Плейлист](verification/desktop-1.0.2/linux/playlist.png) · [История](verification/desktop-1.0.2/linux/multiple.png)
+
+## Android
 
 YouKach 1.0.2, тестовая сборка 12, сохраняет доступное видео по ссылке на Android 8 и новее. Используйте только те материалы, которые вам разрешено скачивать.
 

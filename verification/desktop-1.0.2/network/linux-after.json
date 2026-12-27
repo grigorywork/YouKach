@@ -1,0 +1,236 @@
+{
+  "checks": [
+    {
+      "case": "RUTUBE/video",
+      "status": "http_403"
+    },
+    {
+      "case": "RUTUBE/video_RutubeEmbed",
+      "status": "http_403"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/channel",
+      "status": "http_403"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/playlist",
+      "status": "http_403"
+    },
+    {
+      "rows_checked": 0,
+      "case": "RUTUBE/shorts",
+      "status": "http_403"
+    },
+    {
+      "case": "VK Видео/video",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "VK Видео/channel",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "VK Видео/playlist",
+      "status": "proxy_refused"
+    },
+    {
+      "formats": 2,
+      "case": "Mail.ru/video",
+      "status": "metadata"
+    },
+    {
+      "formats": 1,
+      "case": "Одноклассники/video",
+      "status": "metadata"
+    },
+    {
+      "case": "Яндекс Видео/video",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "Яндекс Видео/video_YandexVideo",
+      "status": "http_503"
+    },
+    {
+      "case": "Яндекс Видео/video_preview",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "Яндекс Видео/video_stream",
+      "status": "http_503"
+    },
+    {
+      "case": "Яндекс Диск/video",
+      "status": "http_404"
+    },
+    {
+      "formats": 5,
+      "case": "Яндекс Диск/video_disk360",
+      "status": "metadata"
+    },
+    {
+      "case": "Яндекс Диск/video_public",
+      "status": "http_404"
+    },
+    {
+      "case": "Дзен/video",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "Дзен/channel",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "TikTok/video",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "TikTok/video_TikTokVM",
+      "status": "unsupported"
+    },
+    {
+      "formats": 1,
+      "case": "TikTok/video_share",
+      "status": "metadata"
+    },
+    {
+      "case": "TikTok/video_redirect",
+      "status": "unsupported"
+    },
+    {
+      "rows_checked": 0,
+      "case": "TikTok/collection_encoded",
+      "status": "empty"
+    },
+    {
+      "rows_checked": 2,
+      "case": "TikTok/channel",
+      "status": "sample"
+    },
+    {
+      "rows_checked": 0,
+      "case": "TikTok/collection",
+      "status": "empty"
+    },
+    {
+      "case": "YouTube/video",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "YouTube/channel",
+      "status": "proxy_refused"
+    },
+    {
+      "rows_checked": 0,
+      "case": "YouTube/playlist",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "YouTube/video_short",
+      "status": "proxy_refused"
+    },
+    {
+      "formats": 4,
+      "case": "Instagram/video",
+      "status": "metadata"
+    },
+    {
+      "rows_checked": 0,
+      "case": "Instagram/channel",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "RUTUBE/fixture-2",
+      "status": "http_403"
+    },
+    {
+      "case": "VK Видео/fixture-5",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-6",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-7",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "VK Видео/fixture-8",
+      "status": "proxy_refused"
+    },
+    {
+      "formats": 2,
+      "case": "Mail.ru/fixture-10",
+      "status": "metadata"
+    },
+    {
+      "case": "Mail.ru/fixture-11",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "Mail.ru/fixture-12",
+      "status": "http_404"
+    },
+    {
+      "case": "Одноклассники/fixture-14",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "Одноклассники/fixture-15",
+      "status": "network_or_extractor"
+    },
+    {
+      "case": "Дзен/fixture-24",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "Дзен/fixture-25",
+      "status": "proxy_refused"
+    },
+    {
+      "case": "TikTok/fixture-29",
+      "status": "unsupported"
+    },
+    {
+      "rows_checked": 2,
+      "case": "ok_album",
+      "status": "sample"
+    },
+    {
+      "rows_checked": 0,
+      "case": "ok_group",
+      "status": "unavailable"
+    },
+    {
+      "rows_checked": 2,
+      "case": "mail_channel",
+      "status": "sample"
+    },
+    {
+      "rows_checked": 2,
+      "case": "mail_album",
+      "status": "sample"
+    }
+  ],
+  "os": "Linux",
+  "counts": {
+    "metadata": 6,
+    "unsupported": 3,
+    "http_503": 2,
+    "http_404": 3,
+    "http_403": 6,
+    "unavailable": 1,
+    "sample": 4,
+    "proxy_refused": 16,
+    "network_or_extractor": 6,
+    "empty": 2
+  },
+  "media": false
+}
