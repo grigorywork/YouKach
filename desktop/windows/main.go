@@ -31,7 +31,6 @@ func main() {
 	}
 	cmd := exec.Command(filepath.Join(root, "runtime", "bin", "javaw.exe"), args...)
 	cmd.Dir = root
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if cmd.Run() != nil {
 		failure()
 	}

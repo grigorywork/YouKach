@@ -1,5 +1,6 @@
 """Portable x64 builds, using pinned artifacts and a local user-owned cache."""
 import argparse
+import filecmp
 import hashlib
 import os
 from pathlib import Path
@@ -142,9 +143,12 @@ def package(platform):
     root = OUT / platform / 'YouKach'
     if not (root / 'runtime').is_dir():
         prepare(platform)
-    shutil.copyfile(OUT / 'youkach.jar', root / 'lib/youkach.jar')
+    target_jar = root / 'lib/youkach.jar'
+    if not target_jar.is_file() or not filecmp.cmp(OUT / 'youkach.jar', target_jar, shallow=False):
+        shutil.copyfile(OUT / 'youkach.jar', target_jar)
     shutil.copyfile(HERE / 'README.md', root / 'README.txt')
     shutil.copyfile(HERE / 'THIRD-PARTY.md', root / 'THIRD-PARTY.md')
+    shutil.copytree(HERE / 'licenses', root / 'licenses', dirs_exist_ok=True)
     shutil.copyfile(HERE / 'artifacts.lock', root / 'licenses/artifacts.lock')
     name = OUT / ('YouKach-1.0.2-' + platform + '-x64')
     if platform == 'windows':
