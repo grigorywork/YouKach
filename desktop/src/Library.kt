@@ -9,7 +9,7 @@ internal data class Item(val task: Transfer, val error: String, val path: String
 internal data class Page<T>(val rows: List<T>, val count: Int, val index: Int) {
     val hasNext get() = (index + 1) * PAGE_SIZE < count
 }
-internal data class Shelf(val active: Int, val waiting: List<Item>, val recent: List<Item>, val history: Page<Item>)
+internal data class Shelf(val active: Int, val waiting: List<Item>, val recent: List<Item>, val history: Page<Item>, val paused: Int)
 
 /** All callers use the same serial background executor. The library stores paths, never media. */
 internal class Library(val home: Path) : AutoCloseable {
@@ -28,7 +28,12 @@ internal class Library(val home: Path) : AutoCloseable {
                 selector TEXT NOT NULL DEFAULT 'auto', ext TEXT NOT NULL DEFAULT 'mp4',
                 stage TEXT NOT NULL DEFAULT 'WAIT', bytes INTEGER NOT NULL DEFAULT 0,
                 path TEXT NOT NULL DEFAULT '', stamp INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '')""")
-            sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS live ON jobs(url) WHERE $active")
+            val hasPartial = sql.executeQuery("PRAGMA table_info(jobs)").use { columns ->
+                generateSequence { if (columns.next()) columns.getString("name") else null }.any { it == "partial" }
+            }
+            if (!hasPartial) sql.execute("ALTER TABLE jobs ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
+            sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS reserved ON jobs(url) WHERE stage IN ('WAIT','FETCHING','PAUSED')")
+            sql.execute("DROP INDEX IF EXISTS live")
             sql.execute("CREATE INDEX IF NOT EXISTS stages ON jobs(stage,seq)")
             sql.execute("CREATE INDEX IF NOT EXISTS running ON jobs(seq) WHERE $active")
             sql.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -52,7 +57,7 @@ internal class Library(val home: Path) : AutoCloseable {
     private fun item(r: ResultSet) = Item(
         Transfer(r.getString("url"), r.getString("title"), r.getString("selector"), r.getInt("quality"),
             r.getString("ext"), r.getLong("bytes"), r.getString("id"), Stage.valueOf(r.getString("stage")),
-            folder = r.getString("folder")), r.getString("error"), r.getString("path"), r.getLong("stamp"))
+            folder = r.getString("folder"), partialBytes = r.getLong("partial")), r.getString("error"), r.getString("path"), r.getLong("stamp"))
 
     fun preference(key: String) = query("SELECT value FROM settings WHERE key=?", key) { it.getString(1) }.firstOrNull()
     fun preference(key: String, value: String) {
@@ -95,31 +100,38 @@ internal class Library(val home: Path) : AutoCloseable {
     }
 
     // One insertion per selection, including across pages. No unbounded queue of objects on the UI thread.
-    fun enqueueAll(folder: String, quality: Int, since: Int = 0): Int {
-        return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder)
-            SELECT lower(hex(randomblob(16))),url,title,?,? FROM catalog WHERE seq>? ORDER BY seq""",
-            quality, folder, since)
+    fun enqueueAll(folder: String, quality: Int, since: Int = 0, paused: Boolean = false): Int {
+        return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder,stage)
+            SELECT lower(hex(randomblob(16))),url,title,?,?,? FROM catalog WHERE seq>? ORDER BY seq""",
+            quality, folder, if (paused) "PAUSED" else "WAIT", since)
     }
 
     fun shelf(requested: Int): Shelf {
         val total = count("jobs")
         val page = requested.coerceIn(0, maxOf(0,(total - 1) / PAGE_SIZE))
         val activeCount = count("jobs WHERE $active")
-        val busy = query("SELECT * FROM jobs WHERE stage='FETCHING' ORDER BY seq LIMIT 2", row=::item)
+        val pausedCount = count("jobs WHERE stage='PAUSED'")
+        val pendingCount = activeCount + pausedCount
+        val featured = if (activeCount == 0 && pausedCount > 0) "PAUSED" else "FETCHING"
+        val busy = query("SELECT * FROM jobs WHERE stage=? ORDER BY seq LIMIT 2", featured, row=::item)
         val recent = query("SELECT * FROM jobs WHERE stage='FINISHED' ORDER BY seq DESC LIMIT 3", row=::item)
         val offset = page * PAGE_SIZE
         val rows = buildList {
             if (offset < activeCount) addAll(query("SELECT * FROM jobs WHERE $active ORDER BY seq LIMIT ? OFFSET ?",
                 PAGE_SIZE, offset, row=::item))
-            if (size < PAGE_SIZE && offset + size < total)
-                addAll(query("SELECT * FROM jobs WHERE NOT ($active) ORDER BY seq DESC LIMIT ? OFFSET ?",
+            if (size < PAGE_SIZE && pausedCount > 0 && offset + size < pendingCount)
+                addAll(query("SELECT * FROM jobs WHERE stage='PAUSED' ORDER BY seq LIMIT ? OFFSET ?",
                     PAGE_SIZE - size, maxOf(0, offset - activeCount), row=::item))
+            if (size < PAGE_SIZE && offset + size < total)
+                addAll(query("SELECT * FROM jobs WHERE NOT ($active) AND stage!='PAUSED' ORDER BY seq DESC LIMIT ? OFFSET ?",
+                    PAGE_SIZE - size, maxOf(0, offset - pendingCount), row=::item))
         }
-        return Shelf(activeCount, busy, recent, Page(rows, total, page))
+        return Shelf(activeCount, busy, recent, Page(rows, total, page), pausedCount)
     }
 
-    fun claim(): Transfer? {
-        val t = query("SELECT * FROM jobs WHERE stage='WAIT' ORDER BY seq LIMIT 1", row=::item)
+    fun claim(running: Set<String> = emptySet()): Transfer? {
+        val exclude = if (running.isEmpty()) "" else "AND id NOT IN (" + running.joinToString { "?" } + ")"
+        val t = query("SELECT * FROM jobs WHERE stage='WAIT' $exclude ORDER BY seq LIMIT 1", *running.toTypedArray(), row=::item)
             .firstOrNull()?.task ?: return null
         update("UPDATE jobs SET stage='FETCHING' WHERE id=?", t.id)
         return t.copy(stage = Stage.FETCHING)
@@ -128,11 +140,16 @@ internal class Library(val home: Path) : AutoCloseable {
     fun retry(id: String): Boolean = update("""UPDATE OR IGNORE jobs SET stage='WAIT',error=''
         WHERE id=? AND stage IN ('FAILED','CANCELED')""", id) > 0
 
-    fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED' WHERE id=? AND $active", id)
+    fun pause(id: String, bytes: Long, total: Long) =
+        update("UPDATE jobs SET stage='PAUSED',partial=?,bytes=CASE WHEN ?>0 THEN ? ELSE bytes END WHERE id=? AND ($active OR stage='PAUSED')", bytes,total,total,id)
+    fun pauseWaiting() = update("UPDATE jobs SET stage='PAUSED' WHERE stage='WAIT'")
+    fun resume(id: String?) = if (id == null) update("UPDATE jobs SET stage='WAIT' WHERE stage='PAUSED'")
+        else update("UPDATE jobs SET stage='WAIT' WHERE id=? AND stage='PAUSED'", id)
+    fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE id=? AND ($active OR stage='PAUSED')", id)
     fun cancelAll() = update("UPDATE jobs SET stage='CANCELED' WHERE $active")
     fun fail(id: String, reason: String) = update("UPDATE jobs SET stage='FAILED',error=? WHERE id=? AND stage='FETCHING'", reason, id)
     fun complete(t: Transfer, file: Path, title: String) {
-        check(update("""UPDATE jobs SET stage='FINISHED',bytes=?,path=?,title=?,stamp=? WHERE id=?""",
+        check(update("""UPDATE jobs SET stage='FINISHED',partial=0,bytes=?,path=?,title=?,stamp=? WHERE id=?""",
             Files.size(file), file.toString(), title, Files.getLastModifiedTime(file).toMillis(), t.id) == 1)
     }
     fun lookup(id: String) = query("SELECT * FROM jobs WHERE id=?", id, row=::item).firstOrNull()
@@ -140,7 +157,7 @@ internal class Library(val home: Path) : AutoCloseable {
         var skipped = 0
         for (id in ids) {
             val entry = lookup(id) ?: continue
-            if (entry.task.active) continue
+            if (entry.task.reserved) continue
             if (deleteFiles && entry.path.isNotEmpty()) {
                 try { Files.delete(verifiedFile(entry)) } catch (_: Exception) { skipped++; continue }
             }

@@ -75,8 +75,8 @@ object Engine {
         withContext(Dispatchers.IO) {
             warm(context)
             checkFolder(context, t.folder)
-            checkCapacity(context, dir, t.bytes)
-            val json = if (t.selector == "auto") null else cache.take(t.url)
+            checkCapacity(context, dir, t.bytes, Resume.bytes(dir))
+            val json = if (t.selector == "auto" || Resume.bytes(dir) > 0) null else cache.take(t.url)
             val metadata = json?.let { File(dir, "metadata.json") }
             try {
                 if (metadata != null) metadata.writeText(requireNotNull(json))
@@ -91,8 +91,16 @@ object Engine {
             DownloadRequests.output(dir)
         }
 
-    private suspend fun fetch(t: Transfer, dir: File, metadata: File?, report: (DownloadProgress) -> Unit) {
-        val request = DownloadRequests.download(t, dir, metadata)
+    internal suspend fun fetch(t: Transfer, dir: File, metadata: File?, report: (DownloadProgress) -> Unit) {
+        val signature = Resume.expected(dir)
+        if (signature != null) {
+            val probe = DownloadRequests.download(t, dir, metadata, signature, verify = true)
+            val fresh = runInterruptible {
+                YoutubeDL.execute(probe, t.id, false, null).out.lineSequence().singleOrNull { it.startsWith("YK1|") }
+            }
+            Resume.verify(signature, fresh)
+        }
+        val request = DownloadRequests.download(t, dir, metadata, signature)
         val reader = ProgressReader(t)
         runInterruptible {
             YoutubeDL.execute(request, t.id, false) { _, _, line -> reader.accept(line)?.let(report) }

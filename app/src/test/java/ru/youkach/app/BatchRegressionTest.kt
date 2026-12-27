@@ -38,7 +38,7 @@ class BatchRegressionTest {
         repeat(150) { index ->
             val past = List(random.nextInt(350)) { item().copy(stage = Stage.entries.random(random)) }
             val batch = List(if (index % 2 == 0) random.nextInt(13) else random.nextInt(120)) { item() }
-            val inProgress = past.filter { it.active }.toMutableList()
+            val inProgress = past.filter { it.active || it.stage == Stage.PAUSED }.toMutableList()
             val expected = batch.filter { task ->
                 val accepted = inProgress.none {
                     it.id == task.id || it.url == task.url &&
@@ -49,7 +49,9 @@ class BatchRegressionTest {
             }
             assertEquals(expected, queueAdditions(past, batch))
             val ordered = past.filter { it.active && it.stage != Stage.WAIT } +
-                past.filter { it.stage == Stage.WAIT }.asReversed() + past.filterNot { it.active }
+                past.filter { it.stage == Stage.WAIT }.asReversed() +
+                past.filter { it.stage == Stage.PAUSED }.asReversed() +
+                past.filterNot { it.active || it.stage == Stage.PAUSED }
             assertEquals(ordered, displayOrder(past))
         }
     }

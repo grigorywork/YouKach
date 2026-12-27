@@ -19,7 +19,9 @@ private lateinit var dir: Path
 private lateinit var out: Path
 
 private class TestTools(bin: Path) : Tools(bin) {
+    @Volatile var barrier: java.util.concurrent.CountDownLatch? = null
     override fun source(url: String): List<String> {
+        barrier?.let { check(it.await(60,TimeUnit.SECONDS)) }
         val json = when {
             Links.collection(url) -> "list.json"
             url.startsWith(Links.WATCH + "qa") -> url.takeLast(1) + ".json"
@@ -52,7 +54,7 @@ private fun capture(stage: StageFX, name: String) {
     }
 }
 
-private fun ui(tools: Tools) {
+private fun ui(tools: TestTools) {
     Platform.startup {}
     Platform.setImplicitExit(false)
     val db = Library(dir.resolve("ui").also(Files::createDirectories))
@@ -72,7 +74,30 @@ private fun ui(tools: Tools) {
         hit("inspect")
         waitFor("inspect") { present("download") }
         capture(stage,"quality")
-        hit("download")
+        fun action(name: String) {
+            waitFor(name) {
+                fx {
+                    val button = stage.scene.root.lookupAll(".button").filterIsInstance<Button>()
+                        .firstOrNull { it.accessibleText == name } ?: return@fx false
+                    button.fire()
+                    true
+                }
+            }
+        }
+        val barrier = java.util.concurrent.CountDownLatch(1)
+        tools.barrier = barrier
+        try {
+            hit("download")
+            action("Пауза")
+            waitFor("paused") { fx { stage.scene.root.lookupAll(".button").any { it.accessibleText == "Продолжить" } } }
+            hit("downloads")
+            capture(stage,"paused")
+            action("Продолжить")
+            hit("back")
+        } finally {
+            tools.barrier = null
+            barrier.countDown()
+        }
         waitFor("download") { Files.list(target).use { it.anyMatch { p -> p.toString().endsWith(".mp4") } } }
         hit("downloads")
         Thread.sleep(1100)
@@ -123,6 +148,12 @@ private fun database(n: Int): JSONObject {
     }
     Library(path).use { db ->
         check(db.lookup(interrupted.id)?.task?.stage == Stage.FAILED)
+        check(db.pauseWaiting() == n-1)
+        check(db.shelf(0).paused == n-1 && db.claim()==null)
+        val paused = db.shelf(0).history.rows.first().task
+        check(paused.stage == Stage.PAUSED)
+        check(db.forget(setOf(paused.id), false) == 0 && db.lookup(paused.id) != null)
+        check(db.resume(null) == n-1)
         check(db.retry(interrupted.id))
         check(db.claim()?.id == interrupted.id)
         db.cancel(interrupted.id)
@@ -191,7 +222,7 @@ fun main(args: Array<String>) {
     println("Media PASS")
     if (args[3] == "ui") {
         try { ui(tools) } finally { Platform.exit() }
-        report.put("ui",true)
+        report.put("ui",true).put("pause_ui",true)
         println("GUI PASS")
     }
     Files.writeString(out.resolve("checks.json"), report.toString(2) + "\n")

@@ -62,10 +62,10 @@ internal object DownloadRequests {
         return request(url).addOption("--dump-single-json").addOption("--skip-download")
     }
 
-    fun download(t: Transfer, directory: File, metadata: File?): YoutubeDLRequest {
+    fun download(t: Transfer, directory: File, metadata: File?, signature: String? = null, verify: Boolean = false): YoutubeDLRequest {
         require(!Links.collection(t.url) && t.ext in extensions && validSelection(t.selector))
         val auto = t.selector == "auto"
-        val selector = if (auto) autoSelector(t.quality) else t.selector
+        val selector = Resume.selector(t, signature)
         val command = request(t.url, metadata)
         if (t.url.startsWith("https://my.mail.ru/")) {
             // My World sometimes advertises an HTTP URL even for a TLS-capable CDN.
@@ -75,9 +75,13 @@ internal object DownloadRequests {
                 "--replace-in-metadata", "video:protocol", "^http$", "https"
             ))
         }
-        return command
+        command
             .addOption("-f", selector)
             .addOption("--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext)
+        if (verify) return command.addOption("--simulate").addOption("--print", Resume.SIGNATURE)
+        return command
+            .addOption("--continue")
+            .addCommands(listOf("--print-to-file", "before_dl:" + Resume.SIGNATURE, File(directory, Resume.FILE).absolutePath))
             .addOption("--newline")
             .addOption("--no-simulate")
             .addOption("--progress")

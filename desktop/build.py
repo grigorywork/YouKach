@@ -17,7 +17,7 @@ CACHE = Path(os.environ.get('YOUKACH_CACHE', HERE / 'build/cache')).resolve()
 OUT = HERE / 'build'
 ICON = ROOT / 'verification/motion-1.0.2/launcher-system.png'
 SHARED = ('Links', 'VkLinks', 'VideoSites', 'VideoCollections', 'PublicCollections',
-          'SocialCollections', 'VideoInfoReader', 'Media', 'Catalog', 'Transfers', 'DownloadProgress')
+          'SocialCollections', 'VideoInfoReader', 'Media', 'Catalog', 'Transfers', 'DownloadProgress', 'Resume')
 LOCK = {url.split('/')[-1]: (digest, url) for digest, url in
         (line.split() for line in (HERE / 'artifacts.lock').read_text(encoding='utf-8').splitlines())}
 

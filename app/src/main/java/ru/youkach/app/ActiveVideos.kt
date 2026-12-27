@@ -40,13 +40,13 @@ internal fun TransferBar(progress: DownloadProgress?) {
 }
 
 @Composable
-internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>) {
+internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>, start: (Transfer?) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(true) }
     Column(Modifier.padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(onClickLabel = if (expanded) "Свернуть" else "Развернуть") { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Скачиваются", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(if (active.firstOrNull()?.stage == Stage.PAUSED) "На паузе" else "Скачиваются", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 FoldArrow(expanded)
             }
@@ -59,7 +59,11 @@ internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>) {
                 Column(Modifier.padding(horizontal = 13.dp)) {
                     active.forEachIndexed { index, task ->
                         if (index > 0) HorizontalDivider()
-                        key(task.id) { ActiveRow(task, taskProgress(queue, task)) }
+                        key(task.id) {
+                            ActiveRow(task, taskProgress(queue, task)) {
+                                if (task.stage == Stage.PAUSED) start(task) else queue.pause(task)
+                            }
+                        }
                     }
                 }
             }
@@ -68,7 +72,7 @@ internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>) {
 }
 
 @Composable
-private fun ActiveRow(task: Transfer, progress: DownloadProgress?) {
+private fun ActiveRow(task: Transfer, progress: DownloadProgress?, toggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(task.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -78,10 +82,13 @@ private fun ActiveRow(task: Transfer, progress: DownloadProgress?) {
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        TransferBar(progress)
+        if (task.stage != Stage.PAUSED) TransferBar(progress)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Note(progress?.sizeLabel ?: task.status, Modifier.weight(1f))
             progress?.percent?.takeIf { it >= 0 }?.let { Note("$it%") }
+            if (task.stage != Stage.SAVING) TextButton(onClick = toggle) {
+                Text(if (task.stage == Stage.PAUSED) "Продолжить" else "Пауза")
+            }
         }
     }
 }

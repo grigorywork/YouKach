@@ -13,7 +13,7 @@ function cleanup_history_lab() {
 trap cleanup_history_lab EXIT
 cp settings.gradle build.gradle gradle.properties "$work/"
 mkdir -p "$work/app/src/main/java"
-cp app/src/main/java/ru/youkach/app/{TransferDatabase,Transfers}.kt qa/HardHistoryProbe.kt "$work/app/src/main/java/"
+cp app/src/main/java/ru/youkach/app/{TransferDatabase,Transfers,DownloadProgress}.kt qa/HardHistoryProbe.kt "$work/app/src/main/java/"
 cat > "$work/app/src/main/AndroidManifest.xml" <<XML
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:allowBackup="false"/>

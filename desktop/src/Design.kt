@@ -12,6 +12,7 @@ import javafx.scene.paint.*
 
 internal enum class Sign(val path: String) {
     DOWN("M12 3V15M6 9L12 15L18 9M3 15V20H21V15"),
+    PAUSE("M8 5V19M16 5V19"),
     PLAY("M7 4L20 12L7 20Z"),
     LINK("M9 15L15 9M10 6L12 4A5.6 5.6 0 0 1 20 12L18 14M6 10L4 12A5.6 5.6 0 0 0 12 20L14 18"),
     FOLDER("M2 5H10L12 7H22V20H2ZM2 10H22"),

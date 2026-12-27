@@ -118,18 +118,28 @@ internal open class Tools(val bin: Path) {
         Files.list(work).use { paths ->
             require(paths.allMatch { it.fileName.toString().startsWith("clip.") && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) })
         }
+        val signature = Resume.expected(work.toFile())
         val auto = t.selector == "auto"
-        val args = buildList {
+        val options = buildList {
             if (t.url.startsWith("https://my.mail.ru/")) addAll(listOf(
                 "--replace-in-metadata","video:url","^http://","https://",
                 "--replace-in-metadata","video:protocol","^http$","https"))
-            addAll(listOf("-f", if (auto) autoSelector(t.quality) else t.selector,
-                "--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext,
+            addAll(listOf("-f", Resume.selector(t, signature),
+                "--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext))
+        }
+        if (signature != null) {
+            val fresh = mutableListOf<String>()
+            run(t.url, options + listOf("--simulate","--print",Resume.SIGNATURE), work, stop) {
+                if (it.startsWith("YK1|")) fresh.add(it)
+            }
+            Resume.verify(signature, fresh.singleOrNull())
+        }
+        val args = options + listOf(
+                "--print-to-file","before_dl:" + Resume.SIGNATURE,Resume.FILE,
                 "--newline","--progress","--no-simulate","--continue","--print",ProgressReader.PLAN,
                 "--print","before_dl:YKTITLE|%(title)j","--progress-template",ProgressReader.BYTES,
                 "--match-filter","!is_live","--concurrent-fragments","4","--progress-delta","0.35",
-                "--abort-on-unavailable-fragments","-o","clip.%(ext)s"))
-        }
+                "--abort-on-unavailable-fragments","-o","clip.%(ext)s")
         var name = t.title
         val reader = ProgressReader(t)
         run(t.url, args, work, stop) { line ->

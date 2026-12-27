@@ -166,10 +166,11 @@ class QuickShareActivity : ComponentActivity() {
             progress?.speedLabel?.let { Note("↓ $it") }
             Note("После сохранения откроется меню отправки. Если закрыть экран, файл останется в загрузках.")
             if (file.stage != Stage.SAVING) {
-                TextButton({ model.queue.cancel(file) }) { Text("Отменить загрузку") }
+                TransferActions(model.queue, file) { model.queue.resume(file.id) }
             }
         } else {
             Text(file.status)
+            if (file.stage == Stage.PAUSED) TransferActions(model.queue, file) { model.queue.resume(file.id) }
             if (file.stage == Stage.FINISHED) {
                 Button({ openVideo(this@QuickShareActivity, file, true) }, Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Share, null)

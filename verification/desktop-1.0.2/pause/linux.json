@@ -1,0 +1,38 @@
+{
+  "system": "linux",
+  "cases": [
+    {
+      "age_hours": 48,
+      "server_range": true,
+      "paused_bytes": 8387584,
+      "requested_offset": 8387584,
+      "actual_offset": 8387584,
+      "changed_source_rejected": null,
+      "bytes": 16820775,
+      "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+      "verified": true
+    },
+    {
+      "age_hours": 72,
+      "server_range": true,
+      "paused_bytes": 8387584,
+      "requested_offset": 8387584,
+      "actual_offset": 8387584,
+      "changed_source_rejected": true,
+      "bytes": 16820775,
+      "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+      "verified": true
+    },
+    {
+      "age_hours": 72,
+      "server_range": false,
+      "paused_bytes": 8387584,
+      "requested_offset": 8387584,
+      "actual_offset": 0,
+      "changed_source_rejected": true,
+      "bytes": 16820775,
+      "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+      "verified": true
+    }
+  ]
+}

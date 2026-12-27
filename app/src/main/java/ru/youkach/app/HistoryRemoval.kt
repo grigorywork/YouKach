@@ -18,7 +18,7 @@ internal fun removeSelectedFiles(
     val deleted = mutableSetOf<String>()
     var failures = 0
     for (task in selected) {
-        if (task.active) continue
+        if (task.reserved) continue
         if (task.stage != Stage.FINISHED) {
             removedIds.add(task.id)
             continue

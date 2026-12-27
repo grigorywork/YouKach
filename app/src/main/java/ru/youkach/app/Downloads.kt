@@ -52,7 +52,7 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
         if (selecting) {
             SelectionBar(selected.size,
                 close = { selected.clear() },
-                selectAll = { jobs.forEach { if (!it.active) selected[it.id] = Unit } },
+                selectAll = { jobs.forEach { if (!it.reserved) selected[it.id] = Unit } },
                 delete = {
                     val ids = selected.keys.toSet()
                     val files = jobs.count { it.id in ids && it.stage == Stage.FINISHED }
@@ -67,12 +67,24 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
                     Box {
                         IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Действия с загрузками") }
                         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                            if (jobs.any { it.stage == Stage.WAIT || it.stage == Stage.FETCHING }) {
+                                DropdownMenuItem(text = { Text("Приостановить все") }, onClick = {
+                                    expanded = false
+                                    queue.pauseAll()
+                                })
+                            }
+                            if (jobs.any { it.stage == Stage.PAUSED }) {
+                                DropdownMenuItem(text = { Text("Продолжить все") }, onClick = {
+                                    expanded = false
+                                    queue.resume()
+                                })
+                            }
                             if (jobs.any { it.active } || scanning > 0) {
                                 DropdownMenuItem(text = { Text("Отменить все") }, onClick = {
                                     expanded = false
                                     queue.stopAll()
                                 })
-                            } else {
+                            } else if (jobs.any { !it.reserved }) {
                                 DropdownMenuItem(text = { Text("Очистить историю") }, onClick = {
                                     expanded = false
                                     removal = Removal(historyIds(jobs), all = true)
@@ -171,7 +183,7 @@ private fun DownloadCard(
 ) {
     val ctx = LocalContext.current
     val ready = task.stage == Stage.FINISHED
-    val modifier = if (task.active) Modifier else Modifier
+    val modifier = if (task.reserved) Modifier else Modifier
         .semantics { if (selecting) toggleableState = ToggleableState(marked) }
         .combinedClickable(
             role = if (selecting) Role.Checkbox else Role.Button,
@@ -196,18 +208,40 @@ private fun DownloadCard(
         Note(listOfNotNull(platformName(task.url),
             if (task.selector != "auto" && task.quality > 0) "${task.quality}p" else null,
             task.ext.uppercase().takeIf { task.selector != "auto" },
-            task.bytes.takeIf { it > 0 && task.stage != Stage.FETCHING }?.let {
+            task.bytes.takeIf { it > 0 && task.stage != Stage.FETCHING && task.stage != Stage.PAUSED }?.let {
                 "≈ " + byteLabel(it)
             }).joinToString(" · "))
         DownloadStatus(queue, task)
-        if (!selecting || task.active) {
+        if (!selecting || task.reserved) {
             when (task.stage) {
-                Stage.FAILED, Stage.CANCELED -> TextButton(onClick = { start(task) }) { Text("Повторить") }
-                Stage.FETCHING, Stage.WAIT -> TextButton(onClick = { queue.cancel(task) }) { Text("Отменить") }
+                Stage.FAILED, Stage.CANCELED -> TextButton(onClick = { start(task) }) {
+                    Text(if (task.partialBytes > 0) "Продолжить" else "Повторить")
+                }
+                Stage.FETCHING, Stage.WAIT, Stage.PAUSED -> TransferActions(queue, task) { start(task) }
                 Stage.SAVING, Stage.FINISHED -> Unit
             }
         }
     }
+}
+
+@Composable
+internal fun TransferActions(queue: TransferQueue, task: Transfer, resume: () -> Unit) {
+    val paused = task.stage == Stage.PAUSED
+    var confirm by remember(task.id, task.stage) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { if (paused) resume() else queue.pause(task) }) {
+            Text(if (paused) "Продолжить" else "Пауза")
+        }
+        TextButton(onClick = {
+            if (task.partialBytes > 0 || task.stage == Stage.FETCHING) confirm = true else queue.cancel(task)
+        }) { Text("Отменить") }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Отменить загрузку?") },
+        text = { Text("Скачанная часть будет удалена. Чтобы вернуться к загрузке позже, оставьте её на паузе.") },
+        confirmButton = { TextButton({ confirm = false; queue.cancel(task) }) { Text("Удалить часть") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Назад") } })
 }
 
 @Composable

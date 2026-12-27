@@ -6,6 +6,12 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.util.UUID
+
+// Keep partial media out of cache eviction, public storage and device backups.
+// Only a derived, fixed-width identifier is ever used as a path component.
+internal fun partialFolder(app: Application, id: String): File =
+    File(File(app.noBackupFilesDir, "transfers"), UUID.nameUUIDFromBytes(id.toByteArray()).toString())
 
 enum class Submission { ADDED, DUPLICATE, FAILED }
 
@@ -33,6 +39,17 @@ class TransferQueue(private val app: Application) {
         return true
     }
     internal var cancelDownload: ((String) -> Unit)? = null
+    internal var pauseDownload: ((String) -> Unit)? = null
+    internal val loaded = CompletableDeferred<Unit>()
+    private var pauseIncoming = false
+
+    internal suspend fun prepare(id: String): File = withContext(storage.coroutineContext.minusKey(Job)) {
+        partialFolder(app, id).also { check(it.mkdirs() || it.isDirectory) }
+    }
+
+    private fun discard(id: String) {
+        storage.launch { partialFolder(app, id).deleteRecursively() }
+    }
     private val feeds=mutableSetOf<Catalog>()
     val scanning=MutableStateFlow(0)
     val warning=MutableStateFlow<String?>(null)
@@ -42,7 +59,7 @@ class TransferQueue(private val app: Application) {
             val past=runCatching { db.load() }.onFailure {
                 warning.value = "Не удалось прочитать историю загрузок."
             }.getOrDefault(emptyList())
-            withContext(Dispatchers.Main) { state.value=state.value + past }
+            withContext(Dispatchers.Main) { state.value=state.value + past; loaded.complete(Unit) }
         }
     }
     private fun persist(list:List<Transfer>,delete:Boolean=false) {
@@ -68,7 +85,7 @@ class TransferQueue(private val app: Application) {
             forget(ids)
             return
         }
-        val selected = state.value.filter { !it.active && it.id in ids }
+        val selected = state.value.filter { !it.reserved && it.id in ids }
         deleting.value = true
         storage.launch {
             val result = removeSelectedFiles(selected) { deleteSavedVideo(app, it) }
@@ -86,6 +103,7 @@ class TransferQueue(private val app: Application) {
         val (kept, removed) = removeFromHistory(state.value, ids)
         if (removed.isEmpty()) return
         persist(removed, delete = true)
+        removed.filter { it.stage == Stage.FAILED }.forEach { discard(it.id) }
         state.value = kept
         warning.value = null
     }
@@ -110,13 +128,49 @@ class TransferQueue(private val app: Application) {
             feeds.add(feed)
             scanning.value=feeds.size
             val destination = tasks.firstOrNull()?.folder.orEmpty()
-            feed.follow({ more -> add(more.map { it.task(limit, destination) }) }) { message ->
+            feed.follow({ more -> add(more.map {
+                val task = it.task(limit, destination)
+                if (pauseIncoming) task.copy(stage = Stage.PAUSED) else task
+            }) }) { message ->
                 if(message!=null) warning.value=message
                 feeds.remove(feed)
+                if (feeds.isEmpty()) pauseIncoming = false
                 scanning.value=feeds.size
                 wake.trySend(Unit)
             }
         }
+        return launch(added, feed)
+    }
+
+    internal fun pause(t: Transfer) {
+        val task = state.value.find { it.id == t.id } ?: return
+        when (task.stage) {
+            Stage.WAIT -> change(task.copy(stage = Stage.PAUSED))
+            Stage.FETCHING -> pauseDownload?.invoke(task.id)
+            else -> return
+        }
+        wake.trySend(Unit)
+    }
+
+    internal fun pauseAll() {
+        pauseIncoming = feeds.isNotEmpty()
+        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.PAUSED) }
+        state.value.filter { it.stage == Stage.FETCHING }.forEach { pauseDownload?.invoke(it.id) }
+        wake.trySend(Unit)
+    }
+
+    internal fun resume(id: String? = null): Submission {
+        val tasks = state.value.filter { it.stage == Stage.PAUSED && (id == null || it.id == id) }
+        if (tasks.isEmpty()) return Submission.DUPLICATE
+        if (id == null) pauseIncoming = false
+        updateBatch({ it.stage == Stage.PAUSED && (id == null || it.id == id) }) {
+            it.copy(stage = Stage.WAIT, error = "")
+        }
+        wake.trySend(Unit)
+        return launch(tasks, null)
+    }
+
+    private fun launch(added: List<Transfer>, feed: Catalog?): Submission {
         try {
             app.startForegroundService(Intent(app,TransferService::class.java))
         } catch (_:Exception) {
@@ -126,7 +180,7 @@ class TransferQueue(private val app: Application) {
             val ids = added.mapTo(hashSetOf()) { it.id }
             val message = "Не удалось начать загрузку. Откройте приложение и повторите."
             updateBatch({ it.id in ids && it.stage == Stage.WAIT }) {
-                it.copy(stage = Stage.FAILED, error = message)
+                it.copy(stage = if (added.firstOrNull()?.stage == Stage.PAUSED) Stage.PAUSED else Stage.FAILED, error = message)
             }
             warning.value = message
             return Submission.FAILED
@@ -137,6 +191,7 @@ class TransferQueue(private val app: Application) {
     fun stopFeeds() {
         feeds.forEach { it.stop() }
         feeds.clear()
+        pauseIncoming = false
         scanning.value=0
         wake.trySend(Unit)
     }
@@ -152,20 +207,25 @@ class TransferQueue(private val app: Application) {
     fun interrupt() {
         stopFeeds()
         updateBatch({ it.stage == Stage.WAIT || it.stage == Stage.FETCHING }) {
-            it.copy(stage = Stage.FAILED, error = "Android остановил фоновую загрузку. Повторите позже.")
+            it.copy(stage = Stage.PAUSED)
         }
     }
 
     fun stopAll() {
         stopFeeds()
-        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.CANCELED) }
+        state.value.filter { it.stage == Stage.WAIT && it.partialBytes > 0 }.forEach { discard(it.id) }
+        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.CANCELED, partialBytes = 0) }
         state.value.filter { it.stage == Stage.FETCHING }.forEach { cancelDownload?.invoke(it.id) }
         wake.trySend(Unit)
     }
     fun cancel(t: Transfer) {
         val current=state.value.find { it.id==t.id } ?: return
         when (current.stage) {
-            Stage.WAIT -> change(current.copy(stage=Stage.CANCELED))
+            Stage.WAIT, Stage.PAUSED, Stage.FAILED -> {
+                discard(current.id)
+                change(current.copy(stage = Stage.CANCELED, partialBytes = 0, error = ""))
+                wake.trySend(Unit)
+            }
             Stage.FETCHING -> cancelDownload?.invoke(current.id)
             else -> Unit
         }

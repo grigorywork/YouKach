@@ -27,10 +27,12 @@ private val mime = mapOf(
     "mkv" to "video/x-matroska", "mov" to "video/quicktime"
 )
 
-internal fun checkCapacity(context: Context, dir: File, bytes: Long) {
+internal fun checkCapacity(context: Context, dir: File, bytes: Long, existing: Long = 0L) {
     if (bytes <= 0) return
     val space = dir.usableSpace
-    if (bytes <= space / 2) return
+    // Allow room for the rest of the transfer and a complete copy during publication.
+    val remaining = bytes - existing.coerceIn(0L, bytes)
+    if (bytes <= space - remaining) return
     // Ask about reclaimable space only on the low-space path. No speculative allocation.
     val manager = context.getSystemService(StorageManager::class.java)
     val allocatable = try {
@@ -40,7 +42,7 @@ internal fun checkCapacity(context: Context, dir: File, bytes: Long) {
     } catch (_: SecurityException) {
         space
     }
-    if (bytes > maxOf(space, allocatable) / 2) {
+    if (bytes > maxOf(space, allocatable) - remaining) {
         throw UserProblem("Недостаточно памяти для видео и временного файла.")
     }
 }

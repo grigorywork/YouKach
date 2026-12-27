@@ -179,7 +179,7 @@ internal fun Home(
                 }
                 if (showLibrary) {
                     if (active.isNotEmpty()) item(key = "active") {
-                        ActiveVideos(m.queue, active)
+                        ActiveVideos(m.queue, active, start)
                     }
                     recentSection(recent, frames, m.showAllRecent) { m.showAllRecent = !m.showAllRecent }
                 }

@@ -25,6 +25,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     private var lookup: Stop? = null
     private var pending: Future<*>? = null
     private var follow: Destination? = null
+    private var pauseIncoming = false
     private var cursor = 0
     var source = ""; private set
     var heading = ""; private set
@@ -56,6 +57,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         lookup = null
         pending = null
         follow = null
+        pauseIncoming = false
         changed()
     }
 
@@ -94,6 +96,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
                     lookup = null
                     pending = null
                     follow = null
+                    pauseIncoming = false
                     video = info
                     problem = failure
                     changed()
@@ -103,7 +106,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     }
 
     private fun addCatalog(dest: Destination): Int {
-        val n = library.enqueueAll(dest.folder, dest.quality, cursor)
+        val n = library.enqueueAll(dest.folder, dest.quality, cursor, pauseIncoming)
         cursor = library.endOfCatalog()
         if (n > 0) pump()
         return n
@@ -131,9 +134,35 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         changed()
     }
 
+    private fun partial(t: Transfer): Long = runCatching {
+        val dir = workFolder(t)
+        if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) Resume.bytes(dir.toFile()) else 0L
+    }.getOrDefault(0)
+
+    fun pause(id: String) {
+        val t = library.lookup(id)?.task ?: return
+        if (!t.active) return
+        running[id]?.cancel()
+        library.pause(id, partial(t), progress[id]?.total ?: 0L)
+        changed()
+    }
+    fun pauseAll() {
+        pauseIncoming = follow != null
+        library.pauseWaiting()
+        running.keys.toList().forEach { pause(it) }
+        changed()
+    }
+    fun resume(id: String? = null) {
+        if (id == null) pauseIncoming = false
+        library.resume(id)
+        pump()
+    }
     fun cancel(id: String) {
+        val t = library.lookup(id)?.task ?: return
+        if (!t.reserved) return
         running[id]?.cancel()
         library.cancel(id)
+        if (id !in running) clearParts(t)
         changed()
     }
     fun cancelAll() {
@@ -158,7 +187,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
 
     fun pump() {
         while (!closed.get() && running.size < limit) {
-            val t = library.claim() ?: return
+            val t = library.claim(running.keys) ?: break
             val stop = Stop()
             running[t.id] = stop
             workers.submit {
@@ -167,7 +196,10 @@ internal class Queue(val library: Library, private val tools: Tools, private val
                     running.remove(t.id)
                     progress.remove(t.id)
                     try {
-                        if (library.lookup(t.id)?.task?.stage == Stage.FETCHING) {
+                        val stage = library.lookup(t.id)?.task?.stage
+                        if (stage == Stage.PAUSED) library.pause(t.id, partial(t), 0L)
+                        if (stage == Stage.CANCELED) clearParts(t)
+                        if (stage == Stage.FETCHING) {
                             val ready = result.getOrThrow()
                             val path = publish(t, ready)
                             library.complete(t, path, ready.title)

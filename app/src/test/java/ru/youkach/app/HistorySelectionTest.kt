@@ -19,7 +19,7 @@ class HistorySelectionTest {
         val ids = historyIds(tasks)
         assertEquals(setOf("FINISHED","FAILED","CANCELED"),ids)
         val (kept, removed) = removeFromHistory(tasks,tasks.map { it.id }.toSet())
-        assertTrue(kept.all { it.active })
+        assertEquals(setOf("FETCHING","SAVING","WAIT","PAUSED"), kept.map { it.id }.toSet())
         assertEquals(ids, removed.map { it.id }.toSet())
     }
 

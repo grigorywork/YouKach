@@ -163,7 +163,11 @@ open class MainActivity: ComponentActivity() {
 
     private fun enqueue(retry: Transfer?) {
         if (retry == null) return submit()
-        if (model.queue.items.value.none { it.id == retry.id && !it.active }) return
+        if (retry.stage == Stage.PAUSED) {
+            reportSubmission(model.queue.resume(retry.id))
+            return
+        }
+        if (model.queue.items.value.none { it.id == retry.id && !it.reserved }) return
         val task = retry.copy(stage = Stage.WAIT, error = "", folder = model.folders.current.tree)
         reportSubmission(model.queue.start(listOf(task)))
     }

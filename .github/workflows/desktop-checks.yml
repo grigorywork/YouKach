@@ -29,6 +29,10 @@ jobs:
         run: ./desktop/windows/smoke.ps1
       - name: Run queue, media and UI checks
         run: python desktop/test.py --rows 100000
+      - name: Pause, restart and renew expired media addresses
+        run: python desktop/resume.py
+      - name: Resume a 7680x4320 file above 4 GiB
+        run: python desktop/resume_large.py
       - name: Four hours of Windows checks
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[audit-windows]')
         run: python -u qa/post_ports.py windows

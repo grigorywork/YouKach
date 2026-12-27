@@ -21,7 +21,7 @@ class CatalogQueueTest {
                 candidate().copy(stage = Stage.entries.random(rng), selector = if (rng.nextBoolean()) "22" else "auto")
             }
             val incoming = List(rng.nextInt(130)) { candidate() }
-            val active = previous.filter { it.active }.toMutableList()
+            val active = previous.filter { it.active || it.stage == Stage.PAUSED }.toMutableList()
             val expected = incoming.filter { next ->
                 active.none { it.id == next.id || it.url == next.url } && active.add(next)
             }

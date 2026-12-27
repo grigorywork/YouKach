@@ -317,7 +317,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         } else {
             if (data.source.isNotEmpty()) nodes += inspection(data)
             if (shelf.waiting.isNotEmpty()) {
-                nodes += row(label("Скачиваются","section"),space(),button("Все загрузки",Sign.NEXT,"link") { navigate(View.DOWNLOADS) })
+                nodes += row(label(if (shelf.active > 0) "Скачиваются" else "На паузе","section"),space(),button("Все загрузки",Sign.NEXT,"link") { navigate(View.DOWNLOADS) })
                 nodes += shelf.waiting.map { card(it,false) }
             }
             if (shelf.recent.isNotEmpty()) {
@@ -428,7 +428,13 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val page = data.shelf.history
         val content = mutableListOf<Node>()
         val header = row(label("Загрузки","heading"),label(page.count.toString(),"count"),space(),gap=10.0)
-        if (data.shelf.active > 0) header.children.add(button("Отменить все",Sign.STOP,"danger") {
+        if (data.shelf.paused > 0) header.children.add(tool("Продолжить все",Sign.PLAY) {
+            queue.action { resume() }
+        })
+        if (data.shelf.active > 0) header.children.add(tool("Приостановить все",Sign.PAUSE) {
+            queue.action { pauseAll() }
+        })
+        if (data.shelf.active > 0) header.children.add(tool("Отменить все",Sign.STOP) {
             confirm("Отменить все загрузки?", "Готовые файлы останутся на устройстве.", "Отменить загрузки") {
                 queue.action { cancelAll() }
             }
@@ -463,7 +469,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val t = item.task
         val finished = t.stage == Stage.FINISHED
         val nodes = row(gap=14.0).styled("card")
-        if (full && !t.active) {
+        if (full && !t.reserved) {
             nodes.children.add(CheckBox().apply {
                 isSelected = t.id in selected
                 accessibleText="Выбрать " + t.title
@@ -513,7 +519,12 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                     meters[t.id] = meter
                     meter()
                 }
-                nodes.children.add(tool("Отменить",Sign.STOP) { queue.action { cancel(t.id) } })
+                nodes.children.add(tool("Пауза",Sign.PAUSE) { queue.action { pause(t.id) } })
+                nodes.children.add(discardButton(t))
+            }
+            t.stage == Stage.PAUSED -> {
+                nodes.children.add(tool("Продолжить",Sign.PLAY) { queue.action { resume(t.id) } })
+                nodes.children.add(discardButton(t))
             }
             finished -> {
                 nodes.children.addAll(tool("Открыть видео",Sign.PLAY) { openFile(item) },
@@ -521,8 +532,14 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             }
             else -> nodes.children.add(tool("Повторить",Sign.REPEAT) { queue.action { retry(t.id) } })
         }
-        if (full && !t.active) nodes.children.add(tool("Удалить",Sign.CLEAR) { remove(setOf(t.id)) })
+        if (full && !t.reserved) nodes.children.add(tool("Удалить",Sign.CLEAR) { remove(setOf(t.id)) })
         return nodes
+    }
+
+    private fun discardButton(t: Transfer) = tool("Отменить",Sign.STOP) {
+        confirm("Отменить загрузку?", "Скачанная часть будет удалена.", "Отменить загрузку") {
+            queue.action { cancel(t.id) }
+        }
     }
 
     private fun openFile(item: Item, copy: Boolean = false) {

@@ -9,13 +9,13 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
-import java.io.File
 
 class TransferService : Service() {
     private val queue get() = (application as YouKach).queue
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var loop: Job? = null
     private val workers=mutableMapOf<String,Job>()
+    private val discarding = mutableSetOf<String>()
     private val manager get() = getSystemService(NotificationManager::class.java)
     private var lastUpdate = 0L
     private val redacted by lazy {
@@ -26,22 +26,33 @@ class TransferService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate()
-        queue.cancelDownload = { id -> workers[id]?.cancel() }
+        queue.cancelDownload = { id -> workers[id]?.let { discarding.add(id); it.cancel() } }
+        queue.pauseDownload = { id -> workers[id]?.cancel() }
         manager.createNotificationChannel(NotificationChannel(CHANNEL,"Загрузки",NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) {
+        if (intent?.action == RESUME) {
+            val id = intent.getStringExtra("id")
+            scope.launch {
+                queue.loaded.await()
+                if (id == null || queue.resume(id) != Submission.ADDED) {
+                    if (loop?.isActive != true) stopSelfResult(startId)
+                } else manager.cancel(2)
+            }
+            return START_NOT_STICKY
+        }
+        if (intent?.action == STOP || intent?.action == PAUSE) {
             val id=intent.getStringExtra("id")
             val t=queue.items.value.find { it.id==id }
-            if (t?.stage==Stage.FETCHING) workers[id]?.cancel()
+            if (t?.stage==Stage.FETCHING) { if (intent.action == PAUSE) queue.pause(t) else queue.cancel(t) }
             if (loop==null) stopSelf()
             return START_NOT_STICKY
         }
         if (loop?.isActive==true) return START_NOT_STICKY
         startForeground(1,notice(null))
         loop=scope.launch {
-            withContext(Dispatchers.IO) { File(cacheDir,"transfers").deleteRecursively() }
+            queue.loaded.await()
             while (isActive) {
                 while(workers.size<2) {
                     val next = nextPending(queue.items.value, workers.keys) ?: break
@@ -49,7 +60,11 @@ class TransferService : Service() {
                     queue.change(active)
                     val work = launch(start = CoroutineStart.LAZY) { process(active) }
                     workers[next.id]=work
-                    work.invokeOnCompletion { workers.remove(next.id);queue.wake.trySend(Unit) }
+                    work.invokeOnCompletion {
+                        workers.remove(next.id)
+                        discarding.remove(next.id)
+                        queue.wake.trySend(Unit)
+                    }
                     work.start()
                 }
                 if(workers.isEmpty() && queue.scanning.value==0) break
@@ -62,12 +77,12 @@ class TransferService : Service() {
     }
 
     private suspend fun process(task: Transfer) {
-        // The working path is independent of every field read from history.
-        val dir = File(File(cacheDir, "transfers"), java.util.UUID.randomUUID().toString())
+        val dir = partialFolder(application, task.id)
+        var discard = false
         updateNotice(task)
         var receiving = true
         try {
-            withContext(Dispatchers.IO) { check(dir.mkdirs() || dir.isDirectory) }
+            queue.prepare(task.id)
             val owner = currentCoroutineContext().job
             val file = (application as YouKach).download(task, dir) { value ->
                 scope.launch {
@@ -88,23 +103,35 @@ class TransferService : Service() {
             // Once publication starts, commit its URI even if Android requests shutdown.
             withContext(NonCancellable) {
                 val (uri, bytes) = withContext(Dispatchers.IO) { saveVideo(this@TransferService, file, saving) }
-                val done = saving.copy(stage=Stage.FINISHED, uri=uri.toString(), bytes=bytes)
+                val done = saving.copy(stage=Stage.FINISHED, uri=uri.toString(), bytes=bytes, partialBytes=0)
+                discard = true
                 queue.change(done)
                 updateNotice(done)
             }
-        } catch (e: CancellationException) {
-            if (queue.items.value.any { it.id == task.id && it.stage == Stage.FETCHING }) {
-                queue.change(task.copy(stage = Stage.CANCELED))
-            }
-            throw e
         } catch (e: Exception) {
-            val failed=task.copy(stage=Stage.FAILED,error=userError(e))
-            queue.change(failed)
-            updateNotice(failed)
+            receiving = false
+            val cancelled = task.id in discarding
+            val interrupted = e is CancellationException || !currentCoroutineContext().isActive
+            discard = cancelled
+            val count = if (cancelled) 0L else withContext(NonCancellable + Dispatchers.IO) { Resume.bytes(dir) }
+            val total = queue.progress.value[task.id]?.total?.takeIf { it > 0 } ?: task.bytes
+            val state = when {
+                cancelled -> Stage.CANCELED
+                interrupted -> Stage.PAUSED
+                else -> Stage.FAILED
+            }
+            val latest = queue.items.value.find { it.id == task.id }
+            if (latest?.stage == Stage.FETCHING || latest?.stage == Stage.SAVING) {
+                val stopped = task.copy(stage = state, bytes = total, partialBytes = count,
+                    error = if (state == Stage.FAILED) userError(e) else "")
+                queue.change(stopped)
+                if (!cancelled) updateNotice(stopped)
+            }
+            if (e is CancellationException) throw e
         } finally {
             receiving = false
             queue.report(task.id, null)
-            withContext(NonCancellable+Dispatchers.IO) { dir.deleteRecursively() }
+            if (discard) withContext(NonCancellable+Dispatchers.IO) { dir.deleteRecursively() }
         }
     }
 
@@ -130,7 +157,11 @@ class TransferService : Service() {
         if (t?.stage==Stage.FETCHING) {
             val percent = progress?.percent ?: -1
             b.setProgress(100, percent.coerceAtLeast(0), percent < 0)
+                .addAction(0,"Пауза",PendingIntent.getService(this,t.id.hashCode(),cancelIntent(this,t.id).setAction(PAUSE),flag))
                 .addAction(0,"Отменить",PendingIntent.getService(this,t.id.hashCode(),cancelIntent(this,t.id),flag))
+        }
+        if (t?.stage == Stage.PAUSED) {
+            b.addAction(0,"Продолжить",PendingIntent.getService(this,t.id.hashCode(),cancelIntent(this,t.id).setAction(RESUME),flag))
         }
         return b.build()
     }
@@ -142,12 +173,15 @@ class TransferService : Service() {
     }
     override fun onDestroy() {
         queue.cancelDownload = null
+        queue.pauseDownload = null
         scope.cancel()
         super.onDestroy()
     }
 
     companion object {
         const val CHANNEL="video"
+        private const val PAUSE="ru.youkach.app.PAUSE"
+        private const val RESUME="ru.youkach.app.RESUME"
         const val STOP="ru.youkach.app.CANCEL"
         fun cancelIntent(c: Context,id: String) = Intent(c,TransferService::class.java).setAction(STOP).putExtra("id",id)
     }

@@ -3,14 +3,16 @@ package ru.youkach.app
 import org.json.JSONObject
 import java.util.UUID
 
-enum class Stage { WAIT, FETCHING, SAVING, FINISHED, FAILED, CANCELED }
+enum class Stage { WAIT, FETCHING, SAVING, FINISHED, FAILED, CANCELED, PAUSED }
 
 data class Transfer @JvmOverloads constructor(
     val url: String, val title: String, val selector: String, val quality: Int, val ext: String, val bytes: Long,
     val id: String = UUID.randomUUID().toString(), val stage: Stage = Stage.WAIT,
-    val uri: String = "", val error: String = "", val folder: String = ""
+    val uri: String = "", val error: String = "", val folder: String = "",
+    val partialBytes: Long = 0L
 ) {
     val active get() = stage==Stage.WAIT || stage==Stage.FETCHING || stage==Stage.SAVING
+    val reserved get() = active || stage == Stage.PAUSED
     val status get() = when(stage) {
         Stage.WAIT -> "В очереди"
         Stage.FETCHING -> "Получаем видео…"
@@ -18,15 +20,22 @@ data class Transfer @JvmOverloads constructor(
         Stage.FINISHED -> if (folder.isBlank()) "Сохранено в «Загрузки»" else "Сохранено в выбранной папке"
         Stage.FAILED -> error
         Stage.CANCELED -> "Отменено"
+        Stage.PAUSED -> when {
+            partialBytes <= 0 -> "На паузе"
+            bytes >= partialBytes -> "На паузе · ${byteLabel(partialBytes)} из ${byteLabel(bytes)}"
+            else -> "На паузе · ${byteLabel(partialBytes)}"
+        }
     }
     fun json() = JSONObject().put("url",url).put("title",title).put("selector",selector).put("quality",quality)
         .put("ext",ext).put("bytes",bytes).put("id",id).put("stage",stage.name).put("uri",uri).put("error",error).put("folder",folder)
+        .put("partialBytes",partialBytes)
 
     companion object {
         fun restore(o: JSONObject): Transfer {
             val t = Transfer(o.getString("url"),o.getString("title"),o.getString("selector"),o.getInt("quality"),
                 o.getString("ext"),o.getLong("bytes"),o.getString("id"), Stage.valueOf(o.getString("stage")),
-                uri=o.optString("uri"),error=o.optString("error"),folder=o.optString("folder"))
+                uri=o.optString("uri"),error=o.optString("error"),folder=o.optString("folder"),
+                partialBytes=o.optLong("partialBytes",0L).coerceAtLeast(0))
             return if (t.active) t.copy(stage=Stage.FAILED,error="Загрузка прервана. Можно повторить.") else t
         }
     }
@@ -38,7 +47,7 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
     if (tasks.isEmpty()) return emptyList()
     if (tasks.size == 1) {
         val next = tasks.first()
-        val repeated = existing.any { it.active && (it.id == next.id ||
+        val repeated = existing.any { it.reserved && (it.id == next.id ||
             it.url == next.url && (it.selector == "auto" || next.selector == "auto" || it.selector == next.selector)) }
         return if (repeated) emptyList() else tasks
     }
@@ -61,12 +70,12 @@ private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>): L
             possible[job.id.hashCode() and mask] = true
             possible[job.url.hashCode() and mask] = true
         }
-        for (job in existing) if (job.active) {
+        for (job in existing) if (job.reserved) {
             if (possible[job.id.hashCode() and mask]) availableIds.remove(job.id)
             if (possible[job.url.hashCode() and mask]) availableUrls.remove(job.url)
         }
     } else {
-        for (job in existing) if (job.active) {
+        for (job in existing) if (job.reserved) {
             availableIds.remove(job.id)
             availableUrls.remove(job.url)
         }
@@ -92,9 +101,9 @@ private fun explicitAdditions(existing: List<Transfer>, tasks: List<Transfer>): 
     if (tasks.size < existing.size / 4) {
         val batchIds = tasks.mapTo(HashSet()) { it.id }
         val batchUrls = tasks.mapTo(HashSet()) { it.url }
-        existing.forEach { if (it.active && (it.url in batchUrls || it.id in batchIds)) record(it) }
+        existing.forEach { if (it.reserved && (it.url in batchUrls || it.id in batchIds)) record(it) }
     } else {
-        existing.forEach { if (it.active) record(it) }
+        existing.forEach { if (it.reserved) record(it) }
     }
     return tasks.filter { task ->
         val repeated = task.id in ids || task.url in automatic ||
@@ -110,9 +119,10 @@ internal fun nextPending(items: List<Transfer>, running: Set<String>): Transfer?
 internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
     if (tasks.size < 2) return tasks
     // Database order is newest first. Only the waiting section runs oldest first.
-    if (tasks.none { it.active }) return tasks
+    if (tasks.none { it.reserved }) return tasks
     val ordered = arrayOfNulls<Transfer>(tasks.size)
     val running = ArrayList<Transfer>(2)
+    var paused: MutableList<Transfer>? = null
     var waitEnd = 0
     var historyStart = tasks.size
     // Walk the source once, growing the two sections towards each other.
@@ -120,10 +130,15 @@ internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
         val task = tasks[i]
         when (task.stage) {
             Stage.WAIT -> ordered[waitEnd++] = task
+            Stage.PAUSED -> {
+                if (paused == null) paused = ArrayList()
+                paused.add(task)
+            }
             Stage.FETCHING, Stage.SAVING -> running.add(task)
             else -> ordered[--historyStart] = task
         }
     }
+    paused?.forEach { ordered[waitEnd++] = it }
     if (running.isNotEmpty()) {
         ordered.copyInto(ordered, destinationOffset = running.size, endIndex = waitEnd)
         for (i in running.indices) ordered[i] = running[running.lastIndex - i]
@@ -132,12 +147,12 @@ internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
 }
 
 internal fun historyIds(tasks: List<Transfer>): Set<String> = buildSet {
-    for (task in tasks) if (!task.active) add(task.id)
+    for (task in tasks) if (!task.reserved) add(task.id)
 }
 
 /** The first list stays in the queue. The second contains database records only. */
 internal fun removeFromHistory(tasks: List<Transfer>, ids: Set<String>) =
-    tasks.partition { it.active || it.id !in ids }
+    tasks.partition { it.reserved || it.id !in ids }
 
 internal const val RECENT_LIMIT = 3
 
@@ -157,16 +172,20 @@ internal fun recentVideos(jobs: List<Transfer>, all: Boolean = false): List<Tran
 internal class QueueOverview(jobs: List<Transfer>) {
     val count: Int
     val running: List<Transfer>
+    val paused: List<Transfer>
 
     init {
         var active = 0
         val rows = ArrayList<Transfer>()
+        val held = ArrayList<Transfer>(2)
         for (job in jobs) {
+            if (job.stage == Stage.PAUSED && held.size < 2) held.add(job)
             if (!job.active) continue
             active++
             if (job.stage != Stage.WAIT) rows.add(job)
         }
         count = active
         running = rows
+        paused = held
     }
 }
