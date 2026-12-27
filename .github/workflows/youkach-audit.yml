@@ -120,14 +120,34 @@ jobs:
           for item in ET.parse('app/build/reports/lint-results-debug.xml').findall('issue'):
               print('LintFinding',item.get('id'),item.get('message')[:200])
           PY
-      - name: Android release checks
-        if: contains(github.event.head_commit.message, '[release-check]')
-        run: |
-          bash gradlew --max-workers=2 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-          PYTHONPATH=qa python3 -c "from record_checks import collect; print(collect('release'))"
       - name: Emulator and local media
         if: hashFiles('qa/emulator_checks.sh') != ''
         env:
           MOTION_AUDIT: ${{ contains(github.event.head_commit.message, '[motion-audit]') }}
           FULL_CHECK: ${{ contains(github.event.head_commit.message, '[full-check]') || contains(github.event.head_commit.message, '[android-check]') }}
         run: bash qa/emulator_checks.sh
+  release-verification:
+    if: contains(github.event.head_commit.message, '[release-check]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check release variant and inspect unsigned package without signing credentials
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          bash gradlew --max-workers=2 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          PYTHONPATH=qa python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from record_checks import collect
+          from verify_release import inspect_payload, ARCHES
+          from verify_update import manifest_report
+          from launcher import launcher_report
+          print(collect('release'))
+          apk=Path('app/build/outputs/apk/release/app-release-unsigned.apk')
+          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',14),
+                manifest=manifest_report(apk,14),launcher=launcher_report(apk))))
+          PY

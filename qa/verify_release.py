@@ -8,7 +8,7 @@ import sys
 import zipfile
 from timed_audit import ROOT
 
-DEBUG_ONLY = ('TestApp', 'EngineProbe', 'QueueProbe', 'CatalogProbe', 'HistoryProbe', 'InputProbe', 'FolderProbe', 'PlayerProbe', 'LibraryProbe', 'QuickShareProbe', 'LauncherProbe', 'MotionProbe')
+DEBUG_ONLY = ('TestApp', 'EngineProbe', 'QueueProbe', 'CatalogProbe', 'HistoryProbe', 'InputProbe', 'FolderProbe', 'PlayerProbe', 'LibraryProbe', 'QuickShareProbe', 'LauncherProbe', 'MotionProbe', 'ResumeProbe')
 ARCHES = {'arm64-v8a', 'armeabi-v7a', 'x86_64'}
 PREVIOUS_SIGNER = '1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc'
 LIBS = ('python','python.zip','ffmpeg','ffprobe','ffmpeg.zip','qjs')
@@ -20,6 +20,12 @@ def inspect(apk, expected, version, code):
         assert f'Verified using v{v} scheme (APK Signature Scheme v{v}): true' in signer_report
     fingerprint = re.search('certificate SHA-256 digest: ([a-f0-9]+)',signer_report).group(1)
     assert fingerprint == PREVIOUS_SIGNER, 'Signing identity changed'
+    return dict(inspect_payload(apk, expected, version, code), signer=fingerprint)
+
+
+def inspect_payload(apk, expected, version, code):
+    """Check packaging in unprivileged CI. Only inspect() authenticates a signed release."""
+    def command(*args): return sp.check_output(args, text=True)
     command('zipalign','-c','4',str(apk))
     desc=command('aapt','dump','badging',str(apk))
     for prop in ("name='ru.youkach.app'", f"versionCode='{code}'", f"versionName='{version}'",
@@ -47,7 +53,7 @@ def inspect(apk, expected, version, code):
     with apk.open('rb') as binary:
         digest=sha256()
         for block in iter(lambda: binary.read(1<<20),b''):digest.update(block)
-    return dict(bytes=apk.stat().st_size,sha256=digest.hexdigest(),signer=fingerprint,
+    return dict(bytes=apk.stat().st_size,sha256=digest.hexdigest(),
                 arch=sorted(abis),engine='2026.12.12',versionCode=code,debuggable=False)
 
 def verify(folder):
