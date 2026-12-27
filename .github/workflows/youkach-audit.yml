@@ -43,6 +43,25 @@ jobs:
         run: ./desktop/windows/smoke.ps1
       - name: Two hours of queue, media, resume and UI checks
         run: python -u qa/two_hour.py ${{ matrix.target }}
+  metadata:
+    if: contains(github.event.head_commit.message, '[metadata-check]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public fixture metadata without accounts or media
+        run: |
+          PYTHONPATH=qa python3 -u - <<'PY'
+          import json
+          import platform_checks
+          import remaining_links
+          for label,check in [('samples',lambda:platform_checks.check(True)),('extra',remaining_links.run)]:
+              result=check()
+              assert result['downloaded_media'] is False
+              print("YKMetadata "+label+" "+json.dumps(result,ensure_ascii=False,separators=(',',':')))
+          PY
   android:
     if: "!contains(github.event.head_commit.message, '[desktop-check]')"
     runs-on: ubuntu-24.04
@@ -58,6 +77,11 @@ jobs:
           echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
           bash gradlew --max-workers=2 -PemulatorOnly :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
           PYTHONPATH=qa python3 -c "from record_checks import collect; print(collect('debug'))"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          for item in ET.parse('app/build/reports/lint-results-debug.xml').findall('issue'):
+              print('LintFinding',item.get('id'),item.get('message')[:200])
+          PY
       - name: Android release checks
         if: contains(github.event.head_commit.message, '[release-check]')
         run: |
