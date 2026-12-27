@@ -88,6 +88,15 @@ class ResumeProbe : Instrumentation() {
             result.putString("phase",tag)
             result.putInt("hours",hours)
             if (pause) {
+                // Only reset a previous interrupted run of this debug fixture.
+                queue.items.value.find { it.id == id }?.let { prior ->
+                    check(prior.url == task.url && prior.title == task.title && !prior.active && prior.uri.isEmpty())
+                    withContext(Dispatchers.Main) {
+                        if (prior.stage == Stage.PAUSED) queue.cancel(prior)
+                        queue.removeHistory(setOf(id),false)
+                    }
+                    queue.awaitWrites()
+                }
                 check(queue.items.value.none { it.id==id })
                 withContext(Dispatchers.Main) { check(queue.start(listOf(task)) == Submission.ADDED) }
                 while (Resume.bytes(dir) < 512*1024) {
@@ -95,8 +104,12 @@ class ResumeProbe : Instrumentation() {
                     delay(200)
                 }
                 withContext(Dispatchers.Main) { if (hours==48) queue.pause(task) else queue.pauseAll() }
-                val record = queue.items.first { list -> list.any { it.id==id && it.stage==Stage.PAUSED } }.single { it.id==id }
-                while (database.load().none { it.id==id && it.stage==Stage.PAUSED }) delay(150)
+                val record = withTimeout(60_000) {
+                    queue.items.first { list -> list.any { it.id==id && it.stage==Stage.PAUSED } }.single { it.id==id }
+                }
+                withTimeout(60_000) {
+                    while (database.load().none { it.id==id && it.stage==Stage.PAUSED }) delay(150)
+                }
                 val part = File(dir,"clip.mp4.part")
                 check(part.length()==record.partialBytes && part.length() in 1 until movie.size.toLong())
                 check(movie.copyOf(part.length().toInt()).contentEquals(part.readBytes()))

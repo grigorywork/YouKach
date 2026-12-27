@@ -113,19 +113,24 @@ class TransferService : Service() {
             val cancelled = task.id in discarding
             val interrupted = e is CancellationException || !currentCoroutineContext().isActive
             discard = cancelled
-            val count = if (cancelled) 0L else withContext(NonCancellable + Dispatchers.IO) { Resume.bytes(dir) }
-            val total = queue.progress.value[task.id]?.total?.takeIf { it > 0 } ?: task.bytes
-            val state = when {
-                cancelled -> Stage.CANCELED
-                interrupted -> Stage.PAUSED
-                else -> Stage.FAILED
-            }
-            val latest = queue.items.value.find { it.id == task.id }
-            if (latest?.stage == Stage.FETCHING || latest?.stage == Stage.SAVING) {
-                val stopped = task.copy(stage = state, bytes = total, partialBytes = count,
-                    error = if (state == Stage.FAILED) userError(e) else "")
-                queue.change(stopped)
-                if (!cancelled) updateNotice(stopped)
+            // Keep the entire commit alive, including the return from IO to Main.
+            // Switching back into a cancelled worker would drop the result of the size check.
+            withContext(NonCancellable) {
+                val count = if (cancelled) 0L else withContext(Dispatchers.IO) { Resume.bytes(dir) }
+                val total = queue.progress.value[task.id]?.total?.takeIf { it > 0 } ?: task.bytes
+                val state = when {
+                    cancelled -> Stage.CANCELED
+                    interrupted -> Stage.PAUSED
+                    else -> Stage.FAILED
+                }
+                val latest = queue.items.value.find { it.id == task.id }
+                if (latest?.stage == Stage.FETCHING || latest?.stage == Stage.SAVING) {
+                    val stopped = task.copy(stage = state, bytes = total, partialBytes = count,
+                        error = if (state == Stage.FAILED) userError(e) else "")
+                    queue.change(stopped)
+                    queue.awaitWrites()
+                    if (!cancelled) updateNotice(stopped)
+                }
             }
             if (e is CancellationException) throw e
         } finally {

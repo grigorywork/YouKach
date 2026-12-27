@@ -25,7 +25,8 @@ open class YouKach : Application() {
 
 class TransferQueue(private val app: Application) {
     private val db=TransferDatabase(app)
-    private val storage=CoroutineScope(SupervisorJob()+Dispatchers.IO.limitedParallelism(1))
+    private val io = Dispatchers.IO.limitedParallelism(1)
+    private val storage = CoroutineScope(SupervisorJob() + io)
     private val state=MutableStateFlow<List<Transfer>>(emptyList())
     val items = state.asStateFlow()
 
@@ -43,7 +44,9 @@ class TransferQueue(private val app: Application) {
     internal val loaded = CompletableDeferred<Unit>()
     private var pauseIncoming = false
 
-    internal suspend fun prepare(id: String): File = withContext(storage.coroutineContext.minusKey(Job)) {
+    internal suspend fun awaitWrites() = withContext(io) { Unit }
+
+    internal suspend fun prepare(id: String): File = withContext(io) {
         partialFolder(app, id).also { check(it.mkdirs() || it.isDirectory) }
     }
 
