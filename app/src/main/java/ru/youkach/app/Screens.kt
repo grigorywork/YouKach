@@ -228,7 +228,7 @@ internal fun Home(
                     if(selected.silent)Text("Без звука · аудиодорожка недоступна",fontSize=13.sp,color=colors.error)
                     if (selected.isAudio) Note("Только звук") else {
                         HorizontalDivider()
-                        Line("Качество"){Picker(selected.label,video.options.map {it.label}){m.option=video.options[it]}}
+                        Line("Качество"){Picker(selected.label,video.options.map {it.label}){m.chooseVideoOption(video.options[it])}}
                     }
                 }
             }

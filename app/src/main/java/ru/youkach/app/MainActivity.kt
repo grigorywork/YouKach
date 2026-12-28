@@ -31,32 +31,43 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     var accent by mutableIntStateOf(pref.getInt("accent",2).coerceIn(0, 2))
     var glass by mutableStateOf(pref.getBoolean("glass",true))
     var limit by mutableIntStateOf(pref.getInt("limit",0).takeIf { it in limits } ?: 0)
-    var audioMode by mutableStateOf(pref.getBoolean("audioMode", false))
+        private set
+    var preferAudio by mutableStateOf(pref.getBoolean("audioMode", false))
         private set
     var mp3 by mutableStateOf(pref.getBoolean("mp3", false))
         private set
+    // A sound-only link can force audio for this item without changing the next download.
+    val audioMode get() = preferAudio || video?.options?.isEmpty() == true
     val downloadLimit get() = if (!audioMode) limit else if (mp3) AUDIO_MP3_LIMIT else AUDIO_LIMIT
     val audioLabel get() = if (mp3) "Аудио MP3" else "Аудио M4A"
-    fun setAudioFormat(asMp3: Boolean) {
-        mp3 = asMp3
-        pref.edit { putBoolean("mp3", mp3) }
-        if (!audioMode) chooseAudio(true) else {
-            permissionRequest.inputChanged()
-            option = video?.takeIf { it.audio != null }?.preferred(downloadLimit)
-        }
-    }
     var official by mutableStateOf<String?>(null)
         private set
-    private var videoChoice: Option? = null
+    private var videoChoice by mutableStateOf<Option?>(null)
+
+    fun chooseVideoOption(selected: Option) {
+        videoChoice = selected
+        permissionRequest.inputChanged()
+    }
+
+    fun setFormat(value: Int) {
+        preferAudio = isAudioLimit(value)
+        if (preferAudio) mp3 = value == AUDIO_MP3_LIMIT
+        else {
+            limit = value
+            videoChoice = null
+        }
+        permissionRequest.inputChanged()
+        pref.edit {
+            putBoolean("audioMode", preferAudio)
+            putBoolean("mp3", mp3)
+            putInt("limit", limit)
+        }
+    }
 
     fun chooseAudio(value: Boolean) {
-        if (value == audioMode) return
-        val current = video
-        if (!value && current != null && current.options.isEmpty()) return
-        if (value) videoChoice = option?.takeUnless { it.isAudio }
-        audioMode = value
+        if (value == audioMode || video?.options?.isEmpty() == true) return
+        preferAudio = value
         pref.edit { putBoolean("audioMode", value) }
-        option = if (value) current?.takeIf { it.audio != null }?.preferred(downloadLimit) else videoChoice ?: current?.preferred(limit)
         permissionRequest.inputChanged()
     }
 
@@ -78,7 +89,15 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     val hasPlaylistChoice get() = parsed?.let { it.playlist != null && !Links.collection(it.canonical) } == true
     var showAllRecent by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null)
-    var option by mutableStateOf<Option?>(null)
+    val option by derivedStateOf {
+        video?.let { clip ->
+            when {
+                !audioMode -> videoChoice ?: clip.preferred(limit)
+                clip.audio == null -> null
+                else -> clip.preferred(downloadLimit)
+            }
+        }
+    }
     var catalog by mutableStateOf<Catalog?>(null)
     var loading by mutableStateOf(false)
     var problem by mutableStateOf<String?>(null)
@@ -93,7 +112,6 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
             putInt("theme", theme)
             putInt("accent", accent)
             putBoolean("glass", glass)
-            putInt("limit", limit)
         }
     }
     fun edit(value: String) {
@@ -114,7 +132,6 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         loading = false
         video = null
         problem = null
-        option = null
         videoChoice = null
         official = if (link == null || link.canonical.startsWith("https://music.yandex.ru/"))
             yandexMusicLink(value) else null
@@ -141,10 +158,7 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         loading=true
         request=viewModelScope.launch {
             try {
-                val v=Engine.inspect(getApplication(),link)
-                video = v
-                if (v.options.isEmpty()) audioMode = true
-                option = if (audioMode && v.audio == null) null else v.preferred(downloadLimit)
+                video = Engine.inspect(getApplication(), link)
             } catch(e:CancellationException){throw e}
             catch(e:Exception){problem=userError(e)}
             finally { if(isActive) loading=false }

@@ -2,6 +2,8 @@ package ru.youkach.app
 
 import android.content.Context
 import android.net.Uri
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -43,6 +45,26 @@ internal fun Transfer.matchesSavedType(type: String?): Boolean = when {
     else -> type?.startsWith("video/") == true
 }
 
+// Android 11's ExternalStorageProvider can report audio/mpeg for an M4A document.
+// Resolve that specific conflict using both the real filename and an audio-only AAC track.
+internal fun Transfer.matchesSavedDocument(context: Context, uri: Uri): Boolean {
+    val resolver = context.contentResolver
+    val type = resolver.getType(uri)
+    if (matchesSavedType(type)) return true
+    if (type != MP3_MIME || ext != "m4a" || uri.authority !in setOf(
+            "com.android.externalstorage.documents", context.packageName + ".files", MediaStore.AUTHORITY))
+        return false
+    val namedM4a = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        it.count == 1 && it.moveToFirst() && it.getString(0)?.endsWith(".m4a", ignoreCase = true) == true
+    } ?: false
+    if (!namedM4a) return false
+    val media = MediaExtractor()
+    return try {
+        media.setDataSource(context, uri, null)
+        media.trackCount == 1 && media.getTrackFormat(0).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC
+    } finally { media.release() }
+}
+
 /** Called only after a separate device deletion confirmation, on the IO dispatcher. */
 internal fun deleteSavedVideo(context: Context, task: Transfer): Boolean {
     val uri = savedDocument(context.packageName, task) ?: return false
@@ -53,7 +75,7 @@ internal fun deleteSavedVideo(context: Context, task: Transfer): Boolean {
         if (!DocumentsContract.isDocumentUri(context, uri)) return false
     }
     // Never delete a directory, a collection, or a replaced document of another size.
-    if (!task.matchesSavedType(resolver.getType(uri))) return false
+    if (!task.matchesSavedDocument(context, uri)) return false
     val media = uri.authority == MediaStore.AUTHORITY
     if (media && (Build.VERSION.SDK_INT < 29 || !ownsMedia(context, uri, task))) return false
     val matches = resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {

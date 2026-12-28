@@ -108,6 +108,16 @@ def failure(data):
         return 'unsupported'
     if 'not available' in message or 'unavailable' in message:
         return 'unavailable'
+    if 'cursor data' in message:
+        return 'missing_channel_cursor'
+    if 'unable to extract page id' in message:
+        return 'missing_channel_id'
+    if 'unable to download json' in message or 'failed to parse json' in message:
+        return 'collection_json_error'
+    if 'keyerror:' in message:
+        return 'metadata_field_missing'
+    if 'indexerror:' in message:
+        return 'empty_metadata_array'
     if 'unable to extract' in message:
         return 'extraction_error'
     return 'metadata_error'

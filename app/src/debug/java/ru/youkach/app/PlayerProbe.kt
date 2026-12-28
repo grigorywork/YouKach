@@ -3,6 +3,7 @@ package ru.youkach.app
 import android.app.Instrumentation
 import android.content.Intent
 import android.provider.DocumentsContract
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -19,61 +20,69 @@ class PlayerProbe : Instrumentation() {
     override fun onStart() {
         val app = targetContext.applicationContext as YouKach
         val folder = app.folders.current
-        val file = File.createTempFile("player-check", ".mp4", app.cacheDir)
         try {
-            check(folder.name == "YouKachQA" && folder.tree.isNotEmpty())
-            file.writeBytes(app.assets.open("check.mp4").use { it.readBytes() })
-            for (tree in listOf("", folder.tree)) {
-                val task = Transfer(Links.WATCH+"abcdefghijk", "Тест плеера " + UUID.randomUUID(),
-                    "18", 180, "mp4", file.length(), stage = Stage.FINISHED, folder = tree)
-                result.putString("phase", "save")
-                val uri = saveVideo(app, file, task).first
-                val saved = task.copy(uri = uri.toString())
-                var removed = false
+            check(folder.name == "YouKachQA" && Build.HARDWARE in setOf("ranchu", "goldfish"))
+            for (ext in listOf("mp4", "m4a", "mp3")) {
+                val file = File.createTempFile("player-check", ".$ext", app.cacheDir)
                 try {
-                    result.putString("phase", "permissions")
-                    check(savedDocument(app.packageName, saved) == uri)
-                    check(savedDocument(app.packageName, saved.copy(stage=Stage.WAIT)) == null)
-                    check(savedDocument(app.packageName, saved.copy(uri="content://elsewhere/file/1")) == null)
-                    check(savedDocument(app.packageName, saved.copy(uri=tree)) == null)
-                    check(savedDocument(app.packageName, saved.copy(uri="https://example.test/clip.mp4")) == null)
-                    val launch = playbackIntent(app, uri, saved)
-                    check(launch.component?.className == PlayerActivity::class.java.name && launch.flags == 0)
-                    check(launch.data == null && launch.clipData == null && launch.getStringExtra(PlayerActivity.EXTRA_DOCUMENT) == uri.toString())
-                    for (share in listOf(false, true)) {
-                        val intent = readIntent(uri, "video/mp4", share)
-                        check(intent.flags == Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        check(intent.clipData?.itemCount == 1 && intent.clipData?.getItemAt(0)?.uri == uri)
-                    }
-                    val label = if (tree.isEmpty()) "mediaStore" else "folder"
-                    result.putString("phase", label)
-                    exercise(launch, false)
-                    result.putString(label, "PASS")
-                    result.putString("phase", "delete-" + label)
-                    check(!deleteSavedVideo(app, saved.copy(bytes = saved.bytes + 1)))
-                    removed = deleteSavedVideo(app, saved)
-                    check(removed)
-                    result.putString(label + "Delete", "PASS")
+                    app.assets.open("check.$ext").use { input -> file.outputStream().use { input.copyTo(it) } }
+                    for (tree in listOf("", folder.tree).distinct()) verify(app, file, tree)
                 } finally {
-                    if (!removed) {
-                        if (tree.isEmpty()) app.contentResolver.delete(uri, null, null)
-                        else DocumentsContract.deleteDocument(app.contentResolver, uri)
-                    }
-                }
-                if (tree.isEmpty()) {
-                    result.putString("phase", "removed")
-                    exercise(playbackIntent(app, uri, saved), true)
-                    result.putString("removed", "PASS")
+                    file.delete()
                 }
             }
             result.putString("check","PASS")
         } catch (e: Exception) {
             result.putString("check", "FAILED " + e.javaClass.simpleName)
             result.putString("line", e.stackTrace.firstOrNull { it.fileName == "PlayerProbe.kt" }.toString())
-        } finally {
-            file.delete()
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    private fun verify(app: YouKach, file: File, tree: String) {
+        val ext = file.extension
+        val task = Transfer(Links.WATCH+"abcdefghijk", "Тест плеера " + UUID.randomUUID(),
+            "18", 180, ext, file.length(), stage = Stage.FINISHED, folder = tree)
+        val suffix = if (task.isAudio) ext else ""
+        result.putString("phase", "save")
+        val uri = saveVideo(app, file, task).first
+        val saved = task.copy(uri = uri.toString())
+        var removed = false
+        try {
+            result.putString("phase", "permissions")
+            check(savedDocument(app.packageName, saved) == uri)
+            check(savedDocument(app.packageName, saved.copy(stage=Stage.WAIT)) == null)
+            check(savedDocument(app.packageName, saved.copy(uri="content://elsewhere/file/1")) == null)
+            check(savedDocument(app.packageName, saved.copy(uri=tree)) == null)
+            check(savedDocument(app.packageName, saved.copy(uri="https://example.test/clip.mp4")) == null)
+            val launch = playbackIntent(app, uri, saved)
+            check(launch.component?.className == PlayerActivity::class.java.name && launch.flags == 0)
+            check(launch.data == null && launch.clipData == null && launch.getStringExtra(PlayerActivity.EXTRA_DOCUMENT) == uri.toString())
+            for (share in listOf(false, true)) {
+                val intent = readIntent(uri, task.mediaMime, share)
+                check(intent.flags == Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                check(intent.clipData?.itemCount == 1 && intent.clipData?.getItemAt(0)?.uri == uri)
+            }
+            val label = (if (tree.isEmpty()) "mediaStore" else "folder") + suffix
+            result.putString("phase", label)
+            exercise(launch, false)
+            result.putString(label, "PASS")
+            result.putString("phase", "delete-" + label)
+            check(!deleteSavedVideo(app, saved.copy(bytes = saved.bytes + 1)))
+            removed = deleteSavedVideo(app, saved)
+            check(removed)
+            result.putString(label + "Delete", "PASS")
+        } finally {
+            if (!removed) {
+                if (tree.isEmpty()) app.contentResolver.delete(uri, null, null)
+                else DocumentsContract.deleteDocument(app.contentResolver, uri)
+            }
+        }
+        if (tree.isEmpty() && !task.isAudio) {
+            result.putString("phase", "removed")
+            exercise(playbackIntent(app, uri, saved), true)
+            result.putString("removed", "PASS")
+        }
     }
 
     private fun exercise(intent: Intent, missing: Boolean) {
@@ -85,7 +94,11 @@ class PlayerProbe : Instrumentation() {
                 var error = false
                 runOnMainSync {
                     error = screen.problem != null
-                    val rendered = screen.player?.videoDecoderCounters?.renderedOutputBufferCount ?: 0
+                    val counters = if (intent.type?.startsWith("audio/") == true) {
+                        check(screen.player?.videoDecoderCounters == null)
+                        screen.player?.audioDecoderCounters
+                    } else screen.player?.videoDecoderCounters
+                    val rendered = counters?.renderedOutputBufferCount ?: 0
                     if (!missing) {
                         val phase = result.getString("phase")
                         result.putInt("${phase}Frames", rendered)

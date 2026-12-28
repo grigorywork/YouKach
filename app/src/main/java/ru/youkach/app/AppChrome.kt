@@ -192,7 +192,7 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }) {
-            if (m.audioMode) {
+            if (m.preferAudio) {
                 LabelIcon(R.drawable.ic_track, 18)
                 Text(m.audioLabel)
             } else Text(labels[limits.indexOf(m.limit)])
@@ -202,19 +202,17 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             for (asMp3 in listOf(true, false)) {
                 DropdownMenuItem(text = { Text(if (asMp3) "Аудио MP3" else "Аудио M4A") },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_track), null) },
-                    trailingIcon = { if (m.audioMode && asMp3 == m.mp3) Icon(Icons.Default.Check, "Выбрано") },
-                    onClick = { m.setAudioFormat(asMp3); expanded = false })
+                    trailingIcon = { if (m.preferAudio && asMp3 == m.mp3) Icon(Icons.Default.Check, "Выбрано") },
+                    onClick = { m.setFormat(if (asMp3) AUDIO_MP3_LIMIT else AUDIO_LIMIT); expanded = false })
             }
             HorizontalDivider()
             labels.forEachIndexed { index, title ->
                 DropdownMenuItem(text = { Text(title) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_video), null) },
-                    trailingIcon = { if (!m.audioMode && limits[index] == m.limit) Icon(Icons.Default.Check, "Выбрано") },
+                    trailingIcon = { if (!m.preferAudio && limits[index] == m.limit) Icon(Icons.Default.Check, "Выбрано") },
                     onClick = {
                         expanded = false
-                        m.limit = limits[index]
-                        m.chooseAudio(false)
-                        m.rememberSettings()
+                        m.setFormat(limits[index])
                     })
             }
         }

@@ -22,12 +22,16 @@ class LibraryProbe : Instrumentation() {
 
     override fun onStart() {
         val prefs = targetContext.getSharedPreferences("options", android.content.Context.MODE_PRIVATE)
-        val oldView = prefs.getString("downloadView", null)
+        val old = prefs.all.filterKeys { it in setOf("downloadView", "audioMode", "mp3", "limit") }
         try {
             TransferDatabase(targetContext).use { db ->
                 val app = targetContext.applicationContext as YouKach
                 check(app.folders.current.name == "YouKachQA" && db.load().isEmpty())
-                prefs.edit { putString("downloadView", DownloadView.CARDS.name) }
+                prefs.edit {
+                    putString("downloadView", DownloadView.CARDS.name)
+                    putBoolean("audioMode", false)
+                    putInt("limit", 0)
+                }
                 val file = File.createTempFile("test", ".mp4", app.cacheDir)
                 try {
                     file.writeBytes(app.assets.open("check.mp4").use { it.readBytes() })
@@ -62,7 +66,14 @@ class LibraryProbe : Instrumentation() {
             result.putString("check", "FAILED " + e.javaClass.simpleName)
             result.putString("line", e.stackTrace.firstOrNull { it.fileName == "LibraryProbe.kt" }.toString())
         } finally {
-            prefs.edit(commit = true) { putString("downloadView", oldView) }
+            prefs.edit(commit = true) {
+                for (key in listOf("downloadView", "audioMode", "mp3", "limit")) remove(key)
+                for ((key, value) in old) when (value) {
+                    is String -> putString(key, value)
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                }
+            }
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
     }
@@ -128,6 +139,44 @@ class LibraryProbe : Instrumentation() {
         }
     }
 
+    private fun pickFormat(home: MainActivity) {
+        fun choose(from: String, to: String) {
+            tap(checkNotNull(findText(from, exact = true)))
+            until("picker") { findText(to, exact = true) != null }
+            if (from == "Лучшее") capture("audio-choice")
+            tap(checkNotNull(findText(to, exact = true)))
+            until("selected") { home.hasWindowFocus() && findText(to, exact = true) != null && findText(from, exact = true) == null }
+        }
+        choose("Лучшее", "Аудио MP3")
+        capture("audio-home")
+        choose("Аудио MP3", "Аудио M4A")
+        choose("Аудио M4A", "Лучшее")
+        runOnMainSync {
+            val model = androidx.lifecycle.ViewModelProvider(home)[ScreenModel::class.java]
+            val high = Option("hi", 1080, "mp4", 3, false)
+            val low = Option("lo", 480, "mp4", 1, false)
+            val example = Video(Links.WATCH + "abcdefghijk", "Тест", null, 2, listOf(high,low), audioOption())
+            check(model.downloadLimit == 0)
+            model.video = example.copy(options = emptyList())
+            check(model.audioMode && model.option?.isAudio == true && !model.preferAudio)
+            model.video = example
+            check(!model.audioMode && model.option == high)
+            model.chooseVideoOption(low)
+            model.setFormat(AUDIO_MP3_LIMIT)
+            check(model.option?.ext == "mp3")
+            model.chooseAudio(false)
+            check(model.option == low)
+            model.setFormat(AUDIO_LIMIT)
+            check(model.option?.ext == "m4a")
+            model.video = example.copy(audio = null)
+            check(model.option == null)
+            model.setFormat(0)
+            check(model.option == high)
+            model.video = null
+        }
+        result.putString("picker", "PASS")
+    }
+
     private fun exercise(queue: TransferQueue, checkKept: () -> Unit) {
         val home = startActivitySync(Intent(targetContext,MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -143,6 +192,7 @@ class LibraryProbe : Instrumentation() {
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             until("returnHome") { findText("Все", exact = true) != null && findText("Кадр из видео") != null }
             capture("recent")
+            pickFormat(home as MainActivity)
             val recent = openPlayer("Тестовый ролик")
             until("recentPlayer") { recent.hasWindowFocus() }
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
