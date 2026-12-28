@@ -1,0 +1,133 @@
+{
+  "signed": false,
+  "run": "https://github.com/grigorywork/YouKach/actions/runs/52182168829/job/161361961811",
+  "payload": {
+    "bytes": 152748476,
+    "sha256": "8f90986933af3fca808c8303bbfd98bbb43ac1677cb47f49852bec75ca596c37",
+    "arch": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 14,
+    "debuggable": false
+  },
+  "manifest": {
+    "permissions": [
+      "FOREGROUND_SERVICE",
+      "FOREGROUND_SERVICE_DATA_SYNC",
+      "INTERNET",
+      "POST_NOTIFICATIONS",
+      "WRITE_EXTERNAL_STORAGE"
+    ],
+    "writeThroughApi": 28,
+    "public": [
+      "ru.youkach.app.MainActivity",
+      "ru.youkach.app.QuickShareActivity",
+      "ru.youkach.app.ShareActivity"
+    ],
+    "systemProtected": [
+      "androidx.profileinstaller.ProfileInstallReceiver"
+    ],
+    "private": [
+      "androidx.core.content.FileProvider",
+      "androidx.startup.InitializationProvider",
+      "ru.youkach.app.PlayerActivity",
+      "ru.youkach.app.TransferService"
+    ],
+    "backup": false,
+    "cleartext": false
+  },
+  "launcher": {
+    "variants": [
+      "anydpi"
+    ],
+    "scale": 1.0038,
+    "themed": true
+  },
+  "tests": {
+    "debug": {
+      "utc": "2026-12-27T22:40:19+00:00",
+      "variant": "debug",
+      "tests": 164,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "lintErrors": 0,
+      "lintWarnings": 8,
+      "suites": {
+        "BatchRegressionTest": 4,
+        "CatalogQueueTest": 4,
+        "CatalogStreamTest": 4,
+        "DownloadPermissionTest": 3,
+        "DownloadRequestsTest": 9,
+        "HistorySelectionTest": 6,
+        "LayoutPolicyTest": 4,
+        "LinkParsingTest": 4,
+        "LinkQualityTest": 6,
+        "ListTest": 5,
+        "MediaTest": 16,
+        "MotionTest": 5,
+        "PendingFileTest": 3,
+        "PlaylistParserTest": 4,
+        "PreviewLabelsTest": 4,
+        "ProgressTest": 7,
+        "PublicCollectionsTest": 6,
+        "QueueTest": 8,
+        "QuickShareTest": 8,
+        "RecentVideosTest": 7,
+        "ResumeTest": 4,
+        "SafetyTest": 5,
+        "SharingAndFolderTest": 8,
+        "SiteLinksTest": 3,
+        "SocialCollectionsTest": 5,
+        "StorageTest": 6,
+        "StreamingMediaTest": 6,
+        "VideoCollectionsTest": 4,
+        "VkPlaylistTest": 6
+      }
+    },
+    "release": {
+      "utc": "2026-12-27T22:40:00+00:00",
+      "variant": "release",
+      "tests": 164,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "lintErrors": 0,
+      "lintWarnings": 8,
+      "suites": {
+        "BatchRegressionTest": 4,
+        "CatalogQueueTest": 4,
+        "CatalogStreamTest": 4,
+        "DownloadPermissionTest": 3,
+        "DownloadRequestsTest": 9,
+        "HistorySelectionTest": 6,
+        "LayoutPolicyTest": 4,
+        "LinkParsingTest": 4,
+        "LinkQualityTest": 6,
+        "ListTest": 5,
+        "MediaTest": 16,
+        "MotionTest": 5,
+        "PendingFileTest": 3,
+        "PlaylistParserTest": 4,
+        "PreviewLabelsTest": 4,
+        "ProgressTest": 7,
+        "PublicCollectionsTest": 6,
+        "QueueTest": 8,
+        "QuickShareTest": 8,
+        "RecentVideosTest": 7,
+        "ResumeTest": 4,
+        "SafetyTest": 5,
+        "SharingAndFolderTest": 8,
+        "SiteLinksTest": 3,
+        "SocialCollectionsTest": 5,
+        "StorageTest": 6,
+        "StreamingMediaTest": 6,
+        "VideoCollectionsTest": 4,
+        "VkPlaylistTest": 6
+      }
+    }
+  }
+}

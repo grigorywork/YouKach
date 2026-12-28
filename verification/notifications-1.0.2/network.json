@@ -1,0 +1,1121 @@
+{
+  "note": "Public fixture metadata only. No account or media downloads. Different tools and samples must not be added together.",
+  "bundled_cli": {
+    "run": "https://github.com/grigorywork/YouKach/actions/runs/52166561836/job/161311538266",
+    "samples": {
+      "utc": "2026-12-27T20:25:52+00:00",
+      "live": true,
+      "downloaded_media": false,
+      "collection_sample_limit": 2,
+      "metadata_attempts": 31,
+      "status_counts": {
+        "metadata": 8,
+        "metadata_error": 5,
+        "flat_entries": 7,
+        "extraction_error": 3,
+        "no_bundled_test_case": 11,
+        "http_404": 2,
+        "unsupported": 2,
+        "empty": 2,
+        "unavailable": 1,
+        "http_429": 1
+      },
+      "platforms": {
+        "RUTUBE": {
+          "video": {
+            "handler": "Rutube",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 4
+          },
+          "video_RutubeEmbed": {
+            "handler": "RutubeEmbed",
+            "marked_working": true,
+            "status": "metadata_error"
+          },
+          "channel": {
+            "handler": "RutubeChannel",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          },
+          "playlist": {
+            "handler": "RutubePlaylist",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          },
+          "shorts": {
+            "handler": "RutubeChannel",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          }
+        },
+        "VK Видео": {
+          "video": {
+            "handler": "VK",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 8
+          },
+          "channel": {
+            "handler": "VKUserVideos",
+            "marked_working": true,
+            "status": "extraction_error"
+          },
+          "playlist": {
+            "handler": "VKUserVideos",
+            "marked_working": true,
+            "status": "metadata_error"
+          }
+        },
+        "Mail.ru": {
+          "video": {
+            "handler": "MailRu",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 2
+          },
+          "channel": {
+            "status": "no_bundled_test_case"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "Одноклассники": {
+          "video": {
+            "handler": "Odnoklassniki",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 2
+          },
+          "channel": {
+            "status": "no_bundled_test_case"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "Яндекс Видео": {
+          "video": {
+            "handler": "YandexVideoPreview",
+            "marked_working": true,
+            "status": "extraction_error"
+          },
+          "video_YandexVideo": {
+            "handler": "YandexVideo",
+            "marked_working": true,
+            "status": "metadata_error"
+          },
+          "video_preview": {
+            "handler": "YandexVideoPreview",
+            "marked_working": true,
+            "status": "extraction_error"
+          },
+          "video_stream": {
+            "handler": "YandexVideo",
+            "marked_working": true,
+            "status": "metadata_error"
+          },
+          "channel": {
+            "status": "no_bundled_test_case"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "Яндекс Диск": {
+          "video": {
+            "handler": "YandexDisk",
+            "marked_working": true,
+            "status": "http_404"
+          },
+          "video_disk360": {
+            "handler": "YandexDisk",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 11
+          },
+          "video_public": {
+            "handler": "YandexDisk",
+            "marked_working": true,
+            "status": "http_404"
+          },
+          "channel": {
+            "status": "no_bundled_test_case"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "Дзен": {
+          "video": {
+            "handler": "ZenYandex",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 15
+          },
+          "channel": {
+            "handler": "ZenYandexChannel",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "TikTok": {
+          "video": {
+            "handler": "TikTok",
+            "marked_working": true,
+            "status": "metadata_error"
+          },
+          "video_TikTokVM": {
+            "handler": "TikTokVM",
+            "marked_working": true,
+            "status": "unsupported"
+          },
+          "video_share": {
+            "handler": "TikTok",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 7
+          },
+          "video_redirect": {
+            "handler": "TikTokVM",
+            "marked_working": true,
+            "status": "unsupported"
+          },
+          "collection_encoded": {
+            "handler": "TikTokCollection",
+            "marked_working": true,
+            "status": "empty"
+          },
+          "channel": {
+            "handler": "TikTokUser",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          },
+          "collection": {
+            "handler": "TikTokCollection",
+            "marked_working": true,
+            "status": "empty"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        },
+        "YouTube": {
+          "video": {
+            "handler": "Youtube",
+            "marked_working": true,
+            "status": "unavailable"
+          },
+          "channel": {
+            "handler": "YoutubeTab",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 2
+          },
+          "playlist": {
+            "handler": "YoutubeTab",
+            "marked_working": true,
+            "status": "flat_entries",
+            "rows": 1
+          }
+        },
+        "Instagram": {
+          "video": {
+            "handler": "Instagram",
+            "marked_working": true,
+            "status": "metadata",
+            "video_formats": 8
+          },
+          "channel": {
+            "handler": "InstagramUser",
+            "marked_working": false,
+            "status": "http_429"
+          },
+          "playlist": {
+            "status": "no_bundled_test_case"
+          }
+        }
+      }
+    },
+    "extra": {
+      "downloaded_media": false,
+      "attempts": 13,
+      "statuses": {
+        "metadata": 7,
+        "metadata_error": 2,
+        "extraction_error": 2,
+        "http_404": 1,
+        "unsupported": 1
+      },
+      "rows": [
+        {
+          "fixture_line": 2,
+          "platform": "RUTUBE",
+          "handler": "Rutube",
+          "status": "metadata",
+          "video_formats": 8
+        },
+        {
+          "fixture_line": 5,
+          "platform": "VK Видео",
+          "handler": "VK",
+          "status": "metadata_error"
+        },
+        {
+          "fixture_line": 6,
+          "platform": "VK Видео",
+          "handler": "VK",
+          "status": "metadata",
+          "video_formats": 20
+        },
+        {
+          "fixture_line": 7,
+          "platform": "VK Видео",
+          "handler": "VK",
+          "status": "metadata",
+          "video_formats": 30
+        },
+        {
+          "fixture_line": 8,
+          "platform": "VK Видео",
+          "handler": "VK",
+          "status": "extraction_error"
+        },
+        {
+          "fixture_line": 10,
+          "platform": "Mail.ru",
+          "handler": "MailRu",
+          "status": "metadata",
+          "video_formats": 2
+        },
+        {
+          "fixture_line": 11,
+          "platform": "Mail.ru",
+          "handler": "MailRu",
+          "status": "metadata_error"
+        },
+        {
+          "fixture_line": 12,
+          "platform": "Mail.ru",
+          "handler": "MailRu",
+          "status": "http_404"
+        },
+        {
+          "fixture_line": 14,
+          "platform": "Одноклассники",
+          "handler": "Odnoklassniki",
+          "status": "metadata",
+          "video_formats": 12
+        },
+        {
+          "fixture_line": 15,
+          "platform": "Одноклассники",
+          "handler": "Odnoklassniki",
+          "status": "extraction_error"
+        },
+        {
+          "fixture_line": 24,
+          "platform": "Дзен",
+          "handler": "ZenYandex",
+          "status": "metadata",
+          "video_formats": 18
+        },
+        {
+          "fixture_line": 25,
+          "platform": "Дзен",
+          "handler": "ZenYandex",
+          "status": "metadata",
+          "video_formats": 18
+        },
+        {
+          "fixture_line": 29,
+          "platform": "TikTok",
+          "handler": "TikTokVM",
+          "status": "unsupported"
+        }
+      ]
+    }
+  },
+  "trust": {
+    "windows": {
+      "run": "https://github.com/grigorywork/YouKach/actions/runs/52170394076/job/161323935920",
+      "data": [
+        {
+          "site": "RUTUBE",
+          "media": false,
+          "results": {
+            "system": "metadata",
+            "bundled": "metadata"
+          }
+        },
+        {
+          "site": "VK Видео",
+          "media": false,
+          "results": {
+            "system": "metadata",
+            "bundled": "metadata"
+          }
+        },
+        {
+          "site": "Mail.ru",
+          "media": false,
+          "results": {
+            "system": "metadata",
+            "bundled": "metadata"
+          }
+        }
+      ]
+    },
+    "linux": {
+      "run": "https://github.com/grigorywork/YouKach/actions/runs/52170394076/job/161323936188",
+      "data": [
+        {
+          "site": "RUTUBE",
+          "media": false,
+          "results": {
+            "system": "issuer_missing",
+            "bundled": "metadata",
+            "explicit_system_bundle": "metadata"
+          }
+        },
+        {
+          "site": "VK Видео",
+          "media": false,
+          "results": {
+            "system": "issuer_missing",
+            "bundled": "metadata",
+            "explicit_system_bundle": "metadata"
+          }
+        },
+        {
+          "site": "Mail.ru",
+          "media": false,
+          "results": {
+            "system": "issuer_missing",
+            "bundled": "metadata",
+            "explicit_system_bundle": "metadata"
+          }
+        }
+      ]
+    }
+  },
+  "linux": [
+    {
+      "run": "https://github.com/grigorywork/YouKach/actions/runs/52168037701/job/161316297605",
+      "phase": "before",
+      "checks": [
+        {
+          "case": "RUTUBE/video",
+          "status": "certificate"
+        },
+        {
+          "case": "RUTUBE/video_RutubeEmbed",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "RUTUBE/channel",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "RUTUBE/playlist",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "RUTUBE/shorts",
+          "status": "certificate"
+        },
+        {
+          "case": "VK Видео/video",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/channel",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/playlist",
+          "status": "certificate"
+        },
+        {
+          "case": "Mail.ru/video",
+          "status": "certificate"
+        },
+        {
+          "case": "Одноклассники/video",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Видео/video",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Видео/video_YandexVideo",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Видео/video_preview",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Видео/video_stream",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Диск/video",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Диск/video_disk360",
+          "status": "certificate"
+        },
+        {
+          "case": "Яндекс Диск/video_public",
+          "status": "certificate"
+        },
+        {
+          "case": "Дзен/video",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "Дзен/channel",
+          "status": "certificate"
+        },
+        {
+          "case": "TikTok/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "TikTok/video_TikTokVM",
+          "status": "certificate"
+        },
+        {
+          "formats": 1,
+          "case": "TikTok/video_share",
+          "status": "metadata"
+        },
+        {
+          "case": "TikTok/video_redirect",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection_encoded",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/channel",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection",
+          "status": "certificate"
+        },
+        {
+          "case": "YouTube/video",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "YouTube/channel",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 0,
+          "case": "YouTube/playlist",
+          "status": "certificate"
+        },
+        {
+          "formats": 4,
+          "case": "Instagram/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 0,
+          "case": "Instagram/channel",
+          "status": "certificate"
+        },
+        {
+          "case": "RUTUBE/fixture-2",
+          "status": "certificate"
+        },
+        {
+          "case": "VK Видео/fixture-5",
+          "status": "certificate"
+        },
+        {
+          "case": "VK Видео/fixture-6",
+          "status": "certificate"
+        },
+        {
+          "case": "VK Видео/fixture-7",
+          "status": "certificate"
+        },
+        {
+          "case": "VK Видео/fixture-8",
+          "status": "certificate"
+        },
+        {
+          "case": "Mail.ru/fixture-10",
+          "status": "certificate"
+        },
+        {
+          "case": "Mail.ru/fixture-11",
+          "status": "certificate"
+        },
+        {
+          "case": "Mail.ru/fixture-12",
+          "status": "http_404"
+        },
+        {
+          "case": "Одноклассники/fixture-14",
+          "status": "certificate"
+        },
+        {
+          "case": "Одноклассники/fixture-15",
+          "status": "certificate"
+        },
+        {
+          "case": "Дзен/fixture-24",
+          "status": "certificate"
+        },
+        {
+          "case": "Дзен/fixture-25",
+          "status": "certificate"
+        },
+        {
+          "case": "TikTok/fixture-29",
+          "status": "certificate"
+        },
+        {
+          "rows_checked": 2,
+          "case": "ok_album",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "ok_group",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_album",
+          "status": "sample"
+        }
+      ],
+      "os": "Linux",
+      "counts": {
+        "certificate": 40,
+        "metadata": 2,
+        "http_404": 1,
+        "sample": 4,
+        "network_or_extractor": 1
+      },
+      "media": false
+    },
+    {
+      "run": "https://github.com/grigorywork/YouKach/actions/runs/52178841863/job/161351189680",
+      "phase": "trust",
+      "checks": [
+        {
+          "formats": 1,
+          "case": "RUTUBE/video",
+          "status": "metadata"
+        },
+        {
+          "case": "RUTUBE/video_RutubeEmbed",
+          "status": "unavailable"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/channel",
+          "status": "metadata_error"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/playlist",
+          "status": "metadata_error"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/shorts",
+          "status": "metadata_error"
+        },
+        {
+          "formats": 2,
+          "case": "VK Видео/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/channel",
+          "status": "network_or_extractor"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/playlist",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 2,
+          "case": "Mail.ru/video",
+          "status": "metadata"
+        },
+        {
+          "formats": 1,
+          "case": "Одноклассники/video",
+          "status": "metadata"
+        },
+        {
+          "case": "Яндекс Видео/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_YandexVideo",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_preview",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_stream",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Диск/video",
+          "status": "http_404"
+        },
+        {
+          "formats": 5,
+          "case": "Яндекс Диск/video_disk360",
+          "status": "metadata"
+        },
+        {
+          "case": "Яндекс Диск/video_public",
+          "status": "http_404"
+        },
+        {
+          "formats": 5,
+          "case": "Дзен/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 2,
+          "case": "Дзен/channel",
+          "status": "metadata_error"
+        },
+        {
+          "case": "TikTok/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "TikTok/video_TikTokVM",
+          "status": "unsupported"
+        },
+        {
+          "formats": 1,
+          "case": "TikTok/video_share",
+          "status": "metadata"
+        },
+        {
+          "case": "TikTok/video_redirect",
+          "status": "unsupported"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection_encoded",
+          "status": "empty"
+        },
+        {
+          "rows_checked": 2,
+          "case": "TikTok/channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection",
+          "status": "empty"
+        },
+        {
+          "case": "YouTube/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "rows_checked": 2,
+          "case": "YouTube/channel",
+          "status": "metadata_error"
+        },
+        {
+          "rows_checked": 1,
+          "case": "YouTube/playlist",
+          "status": "metadata"
+        },
+        {
+          "formats": 4,
+          "case": "Instagram/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 0,
+          "case": "Instagram/channel",
+          "status": "http_429"
+        },
+        {
+          "formats": 2,
+          "case": "RUTUBE/fixture-2",
+          "status": "metadata"
+        },
+        {
+          "case": "VK Видео/fixture-5",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 5,
+          "case": "VK Видео/fixture-6",
+          "status": "metadata"
+        },
+        {
+          "formats": 6,
+          "case": "VK Видео/fixture-7",
+          "status": "metadata"
+        },
+        {
+          "case": "VK Видео/fixture-8",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 2,
+          "case": "Mail.ru/fixture-10",
+          "status": "metadata"
+        },
+        {
+          "case": "Mail.ru/fixture-11",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Mail.ru/fixture-12",
+          "status": "http_404"
+        },
+        {
+          "formats": 4,
+          "case": "Одноклассники/fixture-14",
+          "status": "metadata"
+        },
+        {
+          "case": "Одноклассники/fixture-15",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 6,
+          "case": "Дзен/fixture-24",
+          "status": "metadata"
+        },
+        {
+          "formats": 6,
+          "case": "Дзен/fixture-25",
+          "status": "metadata"
+        },
+        {
+          "case": "TikTok/fixture-29",
+          "status": "unsupported"
+        },
+        {
+          "rows_checked": 2,
+          "case": "ok_album",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "ok_group",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_album",
+          "status": "sample"
+        }
+      ],
+      "os": "Linux",
+      "counts": {
+        "http_429": 1,
+        "metadata": 16,
+        "metadata_error": 5,
+        "unsupported": 3,
+        "http_404": 3,
+        "unavailable": 1,
+        "sample": 5,
+        "network_or_extractor": 12,
+        "empty": 2
+      },
+      "media": false
+    },
+    {
+      "run": "https://github.com/grigorywork/YouKach/actions/runs/52179592960/job/161353607449",
+      "phase": "after",
+      "checks": [
+        {
+          "formats": 1,
+          "case": "RUTUBE/video",
+          "status": "metadata"
+        },
+        {
+          "case": "RUTUBE/video_RutubeEmbed",
+          "status": "unavailable"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/playlist",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "RUTUBE/shorts",
+          "status": "sample"
+        },
+        {
+          "formats": 2,
+          "case": "VK Видео/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/channel",
+          "status": "network_or_extractor"
+        },
+        {
+          "rows_checked": 0,
+          "case": "VK Видео/playlist",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 2,
+          "case": "Mail.ru/video",
+          "status": "metadata"
+        },
+        {
+          "formats": 1,
+          "case": "Одноклассники/video",
+          "status": "metadata"
+        },
+        {
+          "case": "Яндекс Видео/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_YandexVideo",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_preview",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Видео/video_stream",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Яндекс Диск/video",
+          "status": "http_404"
+        },
+        {
+          "formats": 5,
+          "case": "Яндекс Диск/video_disk360",
+          "status": "metadata"
+        },
+        {
+          "case": "Яндекс Диск/video_public",
+          "status": "http_404"
+        },
+        {
+          "formats": 5,
+          "case": "Дзен/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 2,
+          "case": "Дзен/channel",
+          "status": "sample"
+        },
+        {
+          "case": "TikTok/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "TikTok/video_TikTokVM",
+          "status": "unsupported"
+        },
+        {
+          "formats": 1,
+          "case": "TikTok/video_share",
+          "status": "metadata"
+        },
+        {
+          "case": "TikTok/video_redirect",
+          "status": "unsupported"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection_encoded",
+          "status": "empty"
+        },
+        {
+          "rows_checked": 2,
+          "case": "TikTok/channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 0,
+          "case": "TikTok/collection",
+          "status": "empty"
+        },
+        {
+          "case": "YouTube/video",
+          "status": "network_or_extractor"
+        },
+        {
+          "rows_checked": 2,
+          "case": "YouTube/channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 1,
+          "case": "YouTube/playlist",
+          "status": "metadata"
+        },
+        {
+          "formats": 4,
+          "case": "Instagram/video",
+          "status": "metadata"
+        },
+        {
+          "rows_checked": 0,
+          "case": "Instagram/channel",
+          "status": "http_429"
+        },
+        {
+          "formats": 2,
+          "case": "RUTUBE/fixture-2",
+          "status": "metadata"
+        },
+        {
+          "case": "VK Видео/fixture-5",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 5,
+          "case": "VK Видео/fixture-6",
+          "status": "metadata"
+        },
+        {
+          "formats": 6,
+          "case": "VK Видео/fixture-7",
+          "status": "metadata"
+        },
+        {
+          "case": "VK Видео/fixture-8",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 2,
+          "case": "Mail.ru/fixture-10",
+          "status": "metadata"
+        },
+        {
+          "case": "Mail.ru/fixture-11",
+          "status": "network_or_extractor"
+        },
+        {
+          "case": "Mail.ru/fixture-12",
+          "status": "http_404"
+        },
+        {
+          "formats": 4,
+          "case": "Одноклассники/fixture-14",
+          "status": "metadata"
+        },
+        {
+          "case": "Одноклассники/fixture-15",
+          "status": "network_or_extractor"
+        },
+        {
+          "formats": 6,
+          "case": "Дзен/fixture-24",
+          "status": "metadata"
+        },
+        {
+          "formats": 6,
+          "case": "Дзен/fixture-25",
+          "status": "metadata"
+        },
+        {
+          "case": "TikTok/fixture-29",
+          "status": "unsupported"
+        },
+        {
+          "rows_checked": 2,
+          "case": "ok_album",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 0,
+          "case": "ok_group",
+          "status": "unavailable"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_channel",
+          "status": "sample"
+        },
+        {
+          "rows_checked": 2,
+          "case": "mail_album",
+          "status": "sample"
+        }
+      ],
+      "os": "Linux",
+      "counts": {
+        "http_429": 1,
+        "metadata": 16,
+        "unsupported": 3,
+        "http_404": 3,
+        "unavailable": 2,
+        "sample": 9,
+        "network_or_extractor": 12,
+        "empty": 2
+      },
+      "media": false
+    }
+  ]
+}
