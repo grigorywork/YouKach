@@ -1,0 +1,216 @@
+{
+  "job": "https://github.com/grigorywork/YouKach/actions/runs/52208823168/job/161447582033",
+  "system": "android",
+  "started": "2026-12-28T02:30:03+00:00",
+  "ended": "2026-12-28T06:35:00+00:00",
+  "target_ms": 14400000,
+  "successful_ms": 14477205,
+  "passes": 743,
+  "counts": {
+    "QuickShareProbe": 93,
+    "QueueProbe": 93,
+    "android8k": 93,
+    "resume": 93,
+    "catalog1m": 93,
+    "queue1m": 93,
+    "files10k": 93,
+    "MotionProbe": 92
+  },
+  "times_ms": {
+    "QuickShareProbe": 919144,
+    "QueueProbe": 318954,
+    "android8k": 379994,
+    "resume": 1575645,
+    "catalog1m": 540469,
+    "queue1m": 1818535,
+    "files10k": 7650647,
+    "MotionProbe": 1273817
+  },
+  "failures": [
+    {
+      "system": "android",
+      "utc": "2026-12-28T02:37:06+00:00",
+      "event": "fail",
+      "index": 15,
+      "active_ms": 313530,
+      "case": "MotionProbe",
+      "kind": "RuntimeError"
+    },
+    {
+      "system": "android",
+      "utc": "2026-12-28T03:04:57+00:00",
+      "event": "fail",
+      "index": 95,
+      "active_ms": 1874926,
+      "case": "MotionProbe",
+      "kind": "RuntimeError"
+    }
+  ],
+  "preflight": [
+    {
+      "canceled": "2",
+      "check": "PASS",
+      "parallelBytes": "PASS",
+      "pauseNotices": "PASS",
+      "peak": "2",
+      "phase": "done",
+      "quickResume": "PASS",
+      "retry_attempts": "2",
+      "saved": "2",
+      "unique_names": "2",
+      "unique_uris": "2",
+      "vkTasks": "PASS"
+    },
+    {
+      "byteLabel": "24,6 МБ из 120 МБ · 20%",
+      "cardActions": "play=[592,801][724,933] share=[735,801][867,933]",
+      "check": "PASS",
+      "downloadButton": "PASS",
+      "engineIdle": "PASS",
+      "equalActions": "PASS",
+      "fileDeletion": "PASS",
+      "firstFrame": "PASS",
+      "historyDeletion": "PASS",
+      "inlineLibrary": "PASS",
+      "keptVideo": "PASS",
+      "listActions": "play=[545,650][677,782] share=[688,650][820,782]",
+      "liveSpeed": "PASS",
+      "multiSelect": "PASS",
+      "phase": "deletedRow",
+      "recentNavigation": "PASS",
+      "slim": "PASS",
+      "slimActions": "play=[44,500][176,632] share=[904,500][1036,632]",
+      "switch": "PASS"
+    }
+  ],
+  "samples": {
+    "QuickShareProbe": {
+      "asked": "true",
+      "check": "PASS",
+      "choosers": "1",
+      "downloads": "1",
+      "enabled": "true",
+      "importance": "2",
+      "notice": "true",
+      "noticeActions": "0",
+      "permissionPrompts": "0",
+      "phase": "chooser",
+      "posted": "3/quick_share_start/24,1/video/106",
+      "privateOneShot": "PASS",
+      "progressImportance": "2",
+      "readOnlyFile": "PASS",
+      "scenario": "foreground",
+      "startAlerts": "1",
+      "startNotices": "2"
+    },
+    "QueueProbe": {
+      "canceled": "2",
+      "check": "PASS",
+      "parallelBytes": "PASS",
+      "pauseNotices": "PASS",
+      "peak": "2",
+      "phase": "done",
+      "quickResume": "PASS",
+      "retry_attempts": "2",
+      "saved": "2",
+      "unique_names": "2",
+      "unique_uris": "2",
+      "vkTasks": "PASS"
+    },
+    "android8k": {
+      "check": "PASS",
+      "engine": "2026.12.12",
+      "fetch_ms": "1948",
+      "progress_samples": "5",
+      "published_bytes": "4115109",
+      "received_bytes": "4115299",
+      "resolution": "7680x4320",
+      "tracks": "video/avc, audio/mp4a-latm"
+    },
+    "resume": {
+      "system": "android",
+      "cases": [
+        {
+          "age_hours": 48,
+          "paused_bytes": 2096128,
+          "actual_offset": 2096128,
+          "bytes": 4237863,
+          "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "paused_bytes": 2096128,
+          "actual_offset": 2096128,
+          "bytes": 4237863,
+          "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+          "verified": true
+        }
+      ]
+    },
+    "catalog1m": {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "batches": 1975,
+        "order_verified": true,
+        "elapsed_ms": 2750,
+        "heap_limit_bytes": 805306368,
+        "unique": 1000000,
+        "rows": 1200000,
+        "max_batch": 512,
+        "first_batch_ms": 73
+      }
+    },
+    "queue1m": {
+      "slowest_queue_page_ms": 28,
+      "duplicates": 125000,
+      "discarded": 46875,
+      "pages": 1954,
+      "order_verified": true,
+      "elapsed_ms": 18880,
+      "heap_limit_bytes": 805306368,
+      "unique": 828125,
+      "batch": 512,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "rows": 1000000
+    },
+    "files10k": {
+      "network": "loopback",
+      "source": "synthetic silent MP4 with distinct IDs",
+      "rows": 11000,
+      "unique": 10000,
+      "stopped_after": 3700,
+      "requests": 10000,
+      "ordered": true,
+      "download_archive_reused": true,
+      "repeated_requests": 0,
+      "hashes_verified": 10000,
+      "decoded_samples": 4,
+      "total_bytes": 435670000,
+      "partial_files": 0,
+      "transfer_seconds": 80.819
+    },
+    "MotionProbe": {
+      "check": "PASS",
+      "draft": "PASS",
+      "draws": "70",
+      "enabled": "true",
+      "phase": "homeAgain",
+      "restoredRow": "4",
+      "reversals": "12"
+    }
+  }
+}

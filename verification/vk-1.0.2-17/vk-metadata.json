@@ -1,0 +1,10 @@
+{
+  "checks": [{
+    "rows_checked": 0,
+    "case": "VK/playlist",
+    "status": "unavailable"
+  }],
+  "os": "Linux",
+  "counts": {"unavailable": 1},
+  "media": false
+}

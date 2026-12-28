@@ -1,0 +1,174 @@
+{
+  "before": {
+    "median_ms": 31969,
+    "samples": [
+      {
+        "slowest_queue_page_ms": 190,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 31969,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 331874304,
+        "replayed_urls": 256
+      },
+      {
+        "slowest_queue_page_ms": 148,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 32439,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 339214336,
+        "replayed_urls": 256
+      },
+      {
+        "slowest_queue_page_ms": 211,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 28545,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 343408640,
+        "replayed_urls": 256
+      }
+    ]
+  },
+  "after": {
+    "median_ms": 23385,
+    "samples": [
+      {
+        "slowest_queue_page_ms": 54,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 23385,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 366004304,
+        "replayed_urls": 256
+      },
+      {
+        "slowest_queue_page_ms": 207,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 25165,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 328204288,
+        "replayed_urls": 256
+      },
+      {
+        "slowest_queue_page_ms": 165,
+        "duplicates": 125000,
+        "discarded": 46875,
+        "order_verified": true,
+        "format": "mp3",
+        "batch": 512,
+        "source": "playlist",
+        "first_title": "Тест 0",
+        "rows": 1000000,
+        "pages": 1954,
+        "elapsed_ms": 22198,
+        "heap_limit_bytes": 805306368,
+        "unique": 828125,
+        "progress": {
+          "merging": true,
+          "bytes": 9800000000,
+          "monotonic": true,
+          "samples": 9108,
+          "quality": 4320
+        },
+        "repeat_insertions": 0,
+        "last_title": "Тест 999998",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 383254528,
+        "replayed_urls": 256
+      }
+    ]
+  }
+}

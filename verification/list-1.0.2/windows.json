@@ -1,0 +1,220 @@
+{
+  "job": "https://github.com/grigorywork/YouKach/actions/runs/52209367297/job/161449373197",
+  "system": "windows",
+  "started": "2026-12-28T02:26:47+00:00",
+  "ended": "2026-12-28T06:26:59+00:00",
+  "target_ms": 14400000,
+  "successful_ms": 14411407,
+  "passes": 327,
+  "counts": {
+    "ui-10000": 54,
+    "resume": 55,
+    "resume8k": 1,
+    "ui-1000000": 1,
+    "8k-large": 1,
+    "ui-25000": 54,
+    "ui-50000": 54,
+    "ui-100000": 54,
+    "8k-small": 53
+  },
+  "times_ms": {
+    "ui-10000": 1410412,
+    "resume": 1007423,
+    "resume8k": 54485,
+    "ui-1000000": 2124453,
+    "8k-large": 73203,
+    "ui-25000": 1652732,
+    "ui-50000": 2441376,
+    "ui-100000": 5366235,
+    "8k-small": 281088
+  },
+  "failures": [],
+  "preflight": [],
+  "samples": {
+    "ui-10000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 2137,
+        "rows": 10000,
+        "order": true
+      },
+      "download": true,
+      "system": "Windows Server 2022",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "resume": {
+      "system": "windows",
+      "cases": [
+        {
+          "age_hours": 48,
+          "server_range": true,
+          "paused_bytes": 4193280,
+          "requested_offset": 4193280,
+          "actual_offset": 4193280,
+          "changed_source_rejected": null,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "server_range": false,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 0,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        }
+      ]
+    },
+    "resume8k": {
+      "system": "windows",
+      "age_hours": 72,
+      "paused_bytes": 4328520704,
+      "actual_offset": 4328520704,
+      "bytes": 4474780731,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "resolution": "7680x4320",
+      "verified": true
+    },
+    "ui-1000000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 2097932,
+        "rows": 1000000,
+        "order": true
+      },
+      "download": true,
+      "system": "Windows Server 2022",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "8k-large": {
+      "system": "windows",
+      "bytes": 4474780731,
+      "interrupted_at": 4312793241,
+      "resume_offset": 4311743488,
+      "hash_verified": true,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 2976,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 4474780731,
+        "samples": 31,
+        "speed_received": true
+      },
+      "seconds": 65.53
+    },
+    "ui-25000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 7539,
+        "rows": 25000,
+        "order": true
+      },
+      "download": true,
+      "system": "Windows Server 2022",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "ui-50000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 22204,
+        "rows": 50000,
+        "order": true
+      },
+      "download": true,
+      "system": "Windows Server 2022",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "ui-100000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 83220,
+        "rows": 100000,
+        "order": true
+      },
+      "download": true,
+      "system": "Windows Server 2022",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "8k-small": {
+      "system": "windows",
+      "bytes": 108261596,
+      "interrupted_at": 54130815,
+      "resume_offset": 50330624,
+      "hash_verified": true,
+      "sha256": "73361416b6b95d1211123236ff722ffe79c9e683cba4da493340d3dcf42d9f8c",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 72,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 108261596,
+        "samples": 3,
+        "speed_received": true
+      },
+      "seconds": 3.94
+    }
+  }
+}

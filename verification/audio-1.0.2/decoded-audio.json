@@ -1,0 +1,48 @@
+{
+  "fedora": {
+    "job": "https://github.com/grigorywork/YouKach/actions/runs/52263916749/job/161624241646",
+    "conclusion": "success",
+    "decoded_audio": {
+      "files": 21,
+      "packet_matches": 4,
+      "tone_hz": 700,
+      "block_ms": 100,
+      "min_ms": 2000,
+      "max_ms": 2000
+    },
+    "fedora": [
+      "Fedora release 44 (Forty Four)",
+      "PASS rpm",
+      "PASS offline_tools",
+      "PASS gui_navigation_exit",
+      "PASS sqlite",
+      "YKFedora profile-downloads-preserved PASS",
+      "YKFedora install-launch-verify-uninstall PASS"
+    ]
+  },
+  "ubuntu": {
+    "job": "https://github.com/grigorywork/YouKach/actions/runs/52263916749/job/161624241994",
+    "conclusion": "success",
+    "decoded_audio": {
+      "files": 21,
+      "packet_matches": 4,
+      "tone_hz": 700,
+      "block_ms": 100,
+      "min_ms": 2000,
+      "max_ms": 2000
+    }
+  },
+  "windows": {
+    "job": "https://github.com/grigorywork/YouKach/actions/runs/52263916749/job/161624242231",
+    "conclusion": "success",
+    "decoded_audio": {
+      "files": 21,
+      "packet_matches": 4,
+      "tone_hz": 700,
+      "block_ms": 100,
+      "min_ms": 2000,
+      "max_ms": 2000
+    },
+    "launcher": true
+  }
+}

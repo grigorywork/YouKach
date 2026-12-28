@@ -1,0 +1,60 @@
+{
+  "before": {
+    "median_ms": 6920,
+    "samples": [
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 6920,
+        "rows": 150000,
+        "order": true
+      },
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 6416,
+        "rows": 150000,
+        "order": true
+      },
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 7104,
+        "rows": 150000,
+        "order": true
+      }
+    ]
+  },
+  "after": {
+    "median_ms": 4961,
+    "samples": [
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 4930,
+        "rows": 150000,
+        "order": true
+      },
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 4961,
+        "rows": 150000,
+        "order": true
+      },
+      {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 5593,
+        "rows": 150000,
+        "order": true
+      }
+    ]
+  }
+}

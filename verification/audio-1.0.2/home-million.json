@@ -1,0 +1,28 @@
+{
+  "slowest_queue_page_ms": 96,
+  "duplicates": 125000,
+  "discarded": 46875,
+  "order_verified": true,
+  "format": "mp3",
+  "batch": 512,
+  "source": "playlist",
+  "first_title": "Тест 0",
+  "rows": 1000000,
+  "pages": 1954,
+  "elapsed_ms": 20745,
+  "heap_limit_bytes": 805306368,
+  "unique": 828125,
+  "overview_us": 21179,
+  "progress": {
+    "merging": true,
+    "bytes": 9800000000,
+    "monotonic": true,
+    "samples": 9108,
+    "quality": 4320
+  },
+  "repeat_insertions": 0,
+  "last_title": "Тест 999998",
+  "formats_per_url": 3,
+  "sampled_heap_bytes": 322437120,
+  "replayed_urls": 256
+}

@@ -1,0 +1,16 @@
+YouKach-1.0.2-r15-arm64.apk 1a42e0ac0782ea5ddc4d13387dec301a9adeb70d11d6c77688d3bd9355a06bfe HTTP, range, checksum OK
+YouKach-1.0.2-r15.apk 22b6bc451e615eb4ebb2c076d17b81183d2d6ebff4d48b55832abeb9f3239e98 HTTP, range, checksum OK
+YouKach-1.0.2-r15-arm64.zip 8b6a462ddd43a68d0aac888e53c9fa679a10f57a457d69aa68c1e514fcf5c60a HTTP, range, checksum OK
+YouKach-1.0.2-r15.zip 9a8108774a03fa1f297c16899aae72caef85ab4755f562d1bbb1c6ded8a86d98 HTTP, range, checksum OK
+section > a.cta YouKach-1.0.2-r15-arm64.apk verified
+section > a.zip YouKach-1.0.2-r15-arm64.zip verified
+button[data-file$="-arm64.apk"] YouKach-1.0.2-r15-arm64.apk verified
+details a.cta YouKach-1.0.2-r15.apk verified
+details a.zip YouKach-1.0.2-r15.zip verified
+button[data-file="YouKach-1.0.2-r15.apk"] YouKach-1.0.2-r15.apk verified
+youkach-1.0.2-17.x86_64.rpm ranges and chunks verified
+YouKach-1.0.2-r15-linux-x64.tar.gz ranges and chunks verified
+YouKach-1.0.2-r15-windows-x64.zip ranges and chunks verified
+browser verified YouKach-1.0.2-r15-windows-x64.zip
+browser verified youkach-1.0.2-17.x86_64.rpm
+browser verified YouKach-1.0.2-r15-linux-x64.tar.gz

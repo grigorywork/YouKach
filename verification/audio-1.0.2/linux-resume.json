@@ -1,0 +1,29 @@
+{
+  "system": "linux",
+  "cases": [
+    {
+      "media": "m4a",
+      "age_hours": 72,
+      "server_range": true,
+      "paused_bytes": 8387584,
+      "requested_offset": 8387584,
+      "actual_offset": 8387584,
+      "changed_source_rejected": true,
+      "bytes": 16795339,
+      "sha256": "bf13054da84b290eecadf9fec22be5c0b08c4073a8b405565933b93aacca9f28",
+      "verified": true
+    },
+    {
+      "media": "mp3",
+      "age_hours": 72,
+      "server_range": true,
+      "paused_bytes": 8387584,
+      "requested_offset": 8387584,
+      "actual_offset": 8387584,
+      "changed_source_rejected": true,
+      "bytes": 82591,
+      "sha256": "aac771789b0ca4823639e9dbeca25352181081b71eec6295dac2179c7a16f2fb",
+      "verified": true
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "job": "https://github.com/grigorywork/YouKach/actions/runs/52208823168/job/161447582017",
+  "system": "linux",
+  "started": "2026-12-28T02:21:55+00:00",
+  "ended": "2026-12-28T05:41:29+00:00",
+  "target_ms": 14400000,
+  "successful_ms": 11970696,
+  "passes": 849,
+  "counts": {
+    "ui-10000": 141,
+    "resume": 142,
+    "resume8k": 1,
+    "ui-1000000": 1,
+    "8k-large": 1,
+    "ui-25000": 141,
+    "ui-50000": 141,
+    "ui-100000": 141,
+    "8k-small": 140
+  },
+  "times_ms": {
+    "ui-10000": 2181412,
+    "resume": 1693339,
+    "resume8k": 35356,
+    "ui-1000000": 82677,
+    "8k-large": 77746,
+    "ui-25000": 2221806,
+    "ui-50000": 2332054,
+    "ui-100000": 2600250,
+    "8k-small": 746056
+  },
+  "failures": [
+    {
+      "system": "linux",
+      "utc": "2026-12-28T05:41:28+00:00",
+      "event": "fail",
+      "index": 849,
+      "active_ms": 11970696,
+      "case": "8k-small",
+      "kind": "RuntimeError"
+    },
+    {
+      "system": "linux",
+      "utc": "2026-12-28T05:41:29+00:00",
+      "event": "fail",
+      "index": 849,
+      "active_ms": 11970696,
+      "case": "8k-small",
+      "kind": "RuntimeError"
+    }
+  ],
+  "preflight": [],
+  "samples": {
+    "ui-10000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 394,
+        "rows": 10000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "resume": {
+      "system": "linux",
+      "cases": [
+        {
+          "age_hours": 48,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": null,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "server_range": false,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 0,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        }
+      ]
+    },
+    "resume8k": {
+      "system": "linux",
+      "age_hours": 72,
+      "paused_bytes": 4305453056,
+      "actual_offset": 4305453056,
+      "bytes": 4474780731,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "resolution": "7680x4320",
+      "verified": true
+    },
+    "ui-1000000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 68044,
+        "rows": 1000000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "8k-large": {
+      "system": "linux",
+      "bytes": 4474780731,
+      "interrupted_at": 4312793241,
+      "resume_offset": 4311743488,
+      "hash_verified": true,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 2976,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 4474780731,
+        "samples": 70,
+        "speed_received": true
+      },
+      "seconds": 72.96
+    },
+    "ui-25000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 752,
+        "rows": 25000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "ui-50000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 1500,
+        "rows": 50000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "ui-100000": {
+      "trust": true,
+      "preview": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 3481,
+        "rows": 100000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32,
+      "list_ui": true
+    },
+    "8k-small": {
+      "system": "linux",
+      "bytes": 108261596,
+      "interrupted_at": 54130815,
+      "resume_offset": 50330624,
+      "hash_verified": true,
+      "sha256": "73361416b6b95d1211123236ff722ffe79c9e683cba4da493340d3dcf42d9f8c",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 72,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 108261596,
+        "samples": 4,
+        "speed_received": true
+      },
+      "seconds": 3.59
+    }
+  },
+  "error": "Not enough temporary space for 8K",
+  "complete": false
+}

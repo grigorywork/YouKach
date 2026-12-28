@@ -1,0 +1,304 @@
+{
+  "job": "https://github.com/grigorywork/YouKach/actions/runs/52217543095/job/161475571304",
+  "system": "linux",
+  "started": "2026-12-28T03:33:08+00:00",
+  "ended": "2026-12-28T06:33:19+00:00",
+  "target_ms": 10800000,
+  "successful_ms": 10811034,
+  "passes": 531,
+  "counts": {
+    "audio": 67,
+    "resume-audio": 66,
+    "ui-10000": 66,
+    "resume": 67,
+    "resume8k": 1,
+    "ui-1000000": 1,
+    "8k-large": 1,
+    "ui-25000": 66,
+    "ui-50000": 66,
+    "ui-100000": 65,
+    "8k-small": 65
+  },
+  "times_ms": {
+    "audio": 3045489,
+    "resume-audio": 757824,
+    "ui-10000": 1245471,
+    "resume": 1044765,
+    "resume8k": 24720,
+    "ui-1000000": 97541,
+    "8k-large": 86333,
+    "ui-25000": 1275753,
+    "ui-50000": 1338840,
+    "ui-100000": 1484881,
+    "8k-small": 409417
+  },
+  "failures": [],
+  "preflight": [],
+  "samples": {
+    "audio": {
+      "trust": true,
+      "preview": true,
+      "interrupted_mp3": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "mixed_queue": true,
+      "list_ui": true,
+      "mp3_copy": true,
+      "music_handoff": true,
+      "mp3": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 263,
+        "rows": 500,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "opus_conversion": true,
+      "ui": true,
+      "cleanup": true,
+      "aac_copy": true,
+      "pause_ui": true,
+      "audio_ui": true,
+      "silent_rejected": true,
+      "links": 32,
+      "audio_playlist": true,
+      "m4a": true,
+      "copy_audio": true
+    },
+    "resume-audio": {
+      "system": "linux",
+      "cases": [
+        {
+          "media": "m4a",
+          "age_hours": 72,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": true,
+          "bytes": 16795339,
+          "sha256": "bf13054da84b290eecadf9fec22be5c0b08c4073a8b405565933b93aacca9f28",
+          "verified": true
+        },
+        {
+          "media": "mp3",
+          "age_hours": 72,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": true,
+          "bytes": 82591,
+          "sha256": "aac771789b0ca4823639e9dbeca25352181081b71eec6295dac2179c7a16f2fb",
+          "verified": true
+        }
+      ]
+    },
+    "ui-10000": {
+      "trust": true,
+      "preview": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "list_ui": true,
+      "music_handoff": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 551,
+        "rows": 10000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32
+    },
+    "resume": {
+      "system": "linux",
+      "cases": [
+        {
+          "media": "mp4",
+          "age_hours": 48,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": null,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "media": "mp4",
+          "age_hours": 72,
+          "server_range": true,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 8387584,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        },
+        {
+          "media": "mp4",
+          "age_hours": 72,
+          "server_range": false,
+          "paused_bytes": 8387584,
+          "requested_offset": 8387584,
+          "actual_offset": 0,
+          "changed_source_rejected": true,
+          "bytes": 16820775,
+          "sha256": "f1c5b4ee54fd2a848e162e272e97051565747d8098571a6c8a19409bed01aac2",
+          "verified": true
+        }
+      ]
+    },
+    "resume8k": {
+      "system": "linux",
+      "age_hours": 72,
+      "paused_bytes": 4301258752,
+      "actual_offset": 4301258752,
+      "bytes": 4474780731,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "resolution": "7680x4320",
+      "verified": true
+    },
+    "ui-1000000": {
+      "trust": true,
+      "preview": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "list_ui": true,
+      "music_handoff": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 79282,
+        "rows": 1000000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32
+    },
+    "8k-large": {
+      "system": "linux",
+      "bytes": 4474780731,
+      "interrupted_at": 4312793241,
+      "resume_offset": 4311743488,
+      "hash_verified": true,
+      "sha256": "c208e5716a40e351afe730c21ec0e2dea1f7b8f8b3cef9707efe23366d86c367",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 2976,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 4474780731,
+        "samples": 39,
+        "speed_received": true
+      },
+      "seconds": 79.88
+    },
+    "ui-25000": {
+      "trust": true,
+      "preview": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "list_ui": true,
+      "music_handoff": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 1032,
+        "rows": 25000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32
+    },
+    "ui-50000": {
+      "trust": true,
+      "preview": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "list_ui": true,
+      "music_handoff": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 2003,
+        "rows": 50000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32
+    },
+    "ui-100000": {
+      "trust": true,
+      "preview": true,
+      "media_filters": true,
+      "filters_ui": true,
+      "list_ui": true,
+      "music_handoff": true,
+      "database": {
+        "duplicates": 0,
+        "recovered": true,
+        "cancel_cleanup": true,
+        "elapsed_ms": 4578,
+        "rows": 100000,
+        "order": true
+      },
+      "download": true,
+      "system": "Linux",
+      "ui": true,
+      "cleanup": true,
+      "pause_ui": true,
+      "links": 32
+    },
+    "8k-small": {
+      "system": "linux",
+      "bytes": 108261596,
+      "interrupted_at": 54130815,
+      "resume_offset": 50330624,
+      "hash_verified": true,
+      "sha256": "73361416b6b95d1211123236ff722ffe79c9e683cba4da493340d3dcf42d9f8c",
+      "video": {
+        "width": 7680,
+        "height": 4320
+      },
+      "frames": 72,
+      "progress": {
+        "preview": true,
+        "monotonic": true,
+        "max_bytes": 108261596,
+        "samples": 4,
+        "speed_received": true
+      },
+      "seconds": 4.53
+    }
+  }
+}
