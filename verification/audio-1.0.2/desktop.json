@@ -1,0 +1,21 @@
+{
+  "youkach-1.0.2-16.x86_64.rpm": {
+    "sha256": "1ea75fe4480da35d06a422b5e6115a6531eec49054f16ea53ec0c2ed76890a2d",
+    "jar": "48e2282d51fd8513d4b459395ff3d26f0c615330bee46e3ef0bcaf680bf2cf09",
+    "bytes": 320634430,
+    "files": 435,
+    "payload_matches_linux": true
+  },
+  "YouKach-1.0.2-r14-linux-x64.tar.gz": {
+    "sha256": "2267fb5321939096796ceff49528807acc998e8fe4f4a422a661cc67dd81a933",
+    "jar": "48e2282d51fd8513d4b459395ff3d26f0c615330bee46e3ef0bcaf680bf2cf09",
+    "bytes": 355565438,
+    "files": 426
+  },
+  "YouKach-1.0.2-r14-windows-x64.zip": {
+    "sha256": "a7f8a3b5562af2c3c38c0ecbae277d8f578460da659351c7cf37e7ac980c2bb7",
+    "jar": "48e2282d51fd8513d4b459395ff3d26f0c615330bee46e3ef0bcaf680bf2cf09",
+    "bytes": 319762430,
+    "files": 444
+  }
+}
