@@ -61,6 +61,8 @@ def verify_audio(dest):
     def packet_hash(path):
         return audio_output(path, '-c:a', 'copy', '-f', 'hash', '-hash', 'sha256')
 
+    decoded_ms = []
+    packet_matches = 0
     for ext, codec, count in [('m4a','aac',3), ('mp3','mp3',6)]:
         files = [*dest.glob('audio/*.'+ext), *dest.glob('YouKach/Аудио/*.'+ext), *dest.glob('restart/Аудио/*.'+ext)]
         if len(files) != count + 2 + (0 if args.no_ui else 4):
@@ -70,7 +72,10 @@ def verify_audio(dest):
             details = sp.check_output([probe, '-v', 'error', '-show_entries',
                 'stream=codec_type,codec_name,duration,bit_rate,channels,sample_rate', '-of', 'json', str(path)], timeout=15)
             track, = json.loads(details)['streams']
-            if track['codec_type'] != 'audio' or track['codec_name'] != codec or float(track['duration']) < 1:
+            if track['codec_type'] != 'audio' or track['codec_name'] != codec:
+                raise AssertionError(track)
+            # These inputs are two-second tones. Allow encoder delay and padding.
+            if abs(float(track['duration']) - 2) > 0.1:
                 raise AssertionError(track)
             if track['channels'] != (1 if fixture==9 else 2):
                 raise AssertionError(track)
@@ -81,9 +86,21 @@ def verify_audio(dest):
             if (codec=='mp3' and fixture in (7,8)) or (codec=='aac' and fixture==1):
                 if packet_hash(path) != packet_hash(dest/('tone.'+ext)):
                     raise AssertionError('Compressed audio changed during remux')
-            pcm = audio_output(path, '-ac', '1', '-ar', '8000', '-f', 's16le')
-            if not 1000 < max(array('h', pcm)) < 10000:
-                raise AssertionError('Unexpected test tone level')
+                packet_matches += 1
+            pcm = array('h', audio_output(path, '-ac', '1', '-ar', '8000', '-f', 's16le'))
+            if abs(len(pcm) - 16000) > 800:
+                raise AssertionError(f'Unexpected decoded sample count {len(pcm)}')
+            decoded_ms.append(len(pcm) / 8)
+            for start in range(0, len(pcm) - 799, 800):
+                block = pcm[start:start+800]
+                if not 1000 < max(map(abs, block)) < 10000:
+                    raise AssertionError(f'Unexpected tone level at {start//8} ms')
+            # The central second contains 700 cycles even when the codec pads the edges.
+            crossings = sum(a <= 0 < b for a,b in zip(pcm[4000:12000], pcm[4001:12001]))
+            if abs(crossings - 700) > 1:
+                raise AssertionError(f'Unexpected tone frequency {crossings} Hz')
+    return dict(files=len(decoded_ms), packet_matches=packet_matches, tone_hz=700,
+                block_ms=100, min_ms=min(decoded_ms), max_ms=max(decoded_ms))
 
 
 class Video(BaseHTTPRequestHandler):
@@ -154,8 +171,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),V
             info.unlink()
         sp.run([str(java),'-Xmx256m','-Dfile.encoding=UTF-8','-Djava.io.tmpdir='+tmp,'-cp',os.pathsep.join(cp),
                 'ru.youkach.app.AudioRetryKt',tmp], cwd=app,timeout=120,check=True)
-        verify_audio(dest)
+        measurements = verify_audio(dest)
         checks = json.loads((result/'checks.json').read_text(encoding='utf-8'))
-        checks.update(offline_audio_retry=4, offline_lookups=0, audio_tamper_rejected=True)
+        checks.update(offline_audio_retry=4, offline_lookups=0, audio_tamper_rejected=True,
+                      decoded_audio=measurements)
         (result/'checks.json').write_text(json.dumps(checks,indent=2)+'\n',encoding='utf-8')
     print((result/'checks.json').read_text(encoding='utf-8'))

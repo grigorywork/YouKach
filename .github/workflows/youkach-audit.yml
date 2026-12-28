@@ -15,6 +15,7 @@ on:
       - 'qa/fedora_checks.sh'
       - 'qa/fedora_smoke.py'
       - 'desktop/test/**'
+      - 'desktop/test.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +24,7 @@ env:
   AUDIT_HOURS: ${{ contains(github.event.head_commit.message, '[four-hours]') && '4' || contains(github.event.head_commit.message, '[three-hours]') && '3' || '2' }}
 jobs:
   desktop:
-    if: contains(github.event.head_commit.message, '[full-check]')
+    if: contains(github.event.head_commit.message, '[full-check]') || contains(github.event.head_commit.message, '[audio-check]')
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +48,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./desktop/windows/smoke.ps1
+      - name: Verify decoded audio and offline recovery
+        if: contains(github.event.head_commit.message, '[audio-check]')
+        shell: bash
+        run: |
+          python desktop/test.py --audio --rows 500 ${{ runner.os == 'Linux' && '--headless' || '' }}
+          python desktop/resume.py --audio
       - name: Time queue, media, resume and UI checks
+        if: contains(github.event.head_commit.message, '[full-check]')
         shell: bash
         run: |
           if [[ "$SHARED_FIVE" == true ]]; then

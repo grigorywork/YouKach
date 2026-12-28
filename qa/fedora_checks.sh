@@ -31,6 +31,21 @@ else
     runuser -u ykcheck -- python3 desktop/resume.py --audio
 fi
 rpm -V youkach
+# Seed the disposable user's real default paths before removing the package.
+profile=/home/ykcheck/.local/share/YouKach
+downloads=/home/ykcheck/Downloads/YouKach
+runuser -u ykcheck -- mkdir -p "$profile" "$downloads"
+runuser -u ykcheck -- python3 - "$profile/library.db" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    db.execute("INSERT INTO settings VALUES('folder', '/home/ykcheck/Downloads/YouKach')")
+PY
+runuser -u ykcheck -- cp app/src/debug/assets/check.mp4 "$downloads/check.mp4"
+checksums=$(sha256sum "$profile/library.db" "$downloads/check.mp4")
 rpm -e youkach
 test ! -L /usr/bin/youkach && test ! -e /opt/youkach && test ! -e /usr/share/applications/youkach.desktop
+test ! -e /usr/share/pixmaps/youkach.png
+runuser -u ykcheck -- sha256sum --check - <<< "$checksums"
+echo "YKFedora profile-downloads-preserved PASS"
 echo "YKFedora install-launch-verify-uninstall PASS"
