@@ -1,0 +1,735 @@
+{
+  "temp_free_mib": null,
+  "distributions": {
+    "audio": {
+      "case_ms": {
+        "count": 41,
+        "min": 7032,
+        "median": 8664,
+        "p95": 8973,
+        "max": 9554
+      },
+      "fetch_ms": {
+        "count": 41,
+        "min": 1098,
+        "median": 1153,
+        "p95": 1217,
+        "max": 1498
+      }
+    },
+    "AudioQueueProbe": {
+      "case_ms": {
+        "count": 41,
+        "min": 2585,
+        "median": 2957,
+        "p95": 3321,
+        "max": 3538
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 2185,
+        "median": 2517,
+        "p95": 2836,
+        "max": 3007
+      }
+    },
+    "QuickShareProbe": {
+      "case_ms": {
+        "count": 41,
+        "min": 7072,
+        "median": 7918,
+        "p95": 8346,
+        "max": 9138
+      }
+    },
+    "QueueProbe": {
+      "case_ms": {
+        "count": 41,
+        "min": 2031,
+        "median": 3660,
+        "p95": 4686,
+        "max": 5380
+      }
+    },
+    "android8k": {
+      "case_ms": {
+        "count": 41,
+        "min": 3056,
+        "median": 3330,
+        "p95": 3600,
+        "max": 3751
+      },
+      "fetch_ms": {
+        "count": 41,
+        "min": 1163,
+        "median": 1230,
+        "p95": 1281,
+        "max": 1292
+      }
+    },
+    "resume": {
+      "case_ms": {
+        "count": 41,
+        "min": 13899,
+        "median": 14704,
+        "p95": 15666,
+        "max": 15732
+      }
+    },
+    "catalog1m": {
+      "case_ms": {
+        "count": 41,
+        "min": 4516,
+        "median": 4856,
+        "p95": 7366,
+        "max": 13816
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 2092,
+        "median": 2200,
+        "p95": 2368,
+        "max": 4358
+      },
+      "first_batch_ms": {
+        "count": 41,
+        "min": 49,
+        "median": 55,
+        "p95": 59,
+        "max": 2186
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 353816600,
+        "median": 383700992,
+        "p95": 399953944,
+        "max": 405721088
+      }
+    },
+    "queue1m": {
+      "case_ms": {
+        "count": 41,
+        "min": 15511,
+        "median": 16284,
+        "p95": 17335,
+        "max": 19086
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 14556,
+        "median": 15235,
+        "p95": 15857,
+        "max": 17702
+      },
+      "overview_us": {
+        "count": 41,
+        "min": 17393,
+        "median": 18708,
+        "p95": 19880,
+        "max": 20267
+      },
+      "slowest_queue_page_ms": {
+        "count": 41,
+        "min": 14,
+        "median": 22,
+        "p95": 33,
+        "max": 37
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 305582208,
+        "median": 331796480,
+        "p95": 334418128,
+        "max": 338087960
+      }
+    },
+    "channel-m4a": {
+      "case_ms": {
+        "count": 41,
+        "min": 4227,
+        "median": 4465,
+        "p95": 4668,
+        "max": 5337
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 2014,
+        "median": 2201,
+        "p95": 2396,
+        "max": 2421
+      },
+      "first_batch_ms": {
+        "count": 41,
+        "min": 48,
+        "median": 55,
+        "p95": 64,
+        "max": 66
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 359059456,
+        "median": 385273880,
+        "p95": 401002496,
+        "max": 408342552
+      }
+    },
+    "playlist-m4a": {
+      "case_ms": {
+        "count": 41,
+        "min": 14938,
+        "median": 16159,
+        "p95": 16576,
+        "max": 17479
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 13981,
+        "median": 15152,
+        "p95": 15586,
+        "max": 16239
+      },
+      "overview_us": {
+        "count": 41,
+        "min": 16694,
+        "median": 18450,
+        "p95": 19787,
+        "max": 20840
+      },
+      "slowest_queue_page_ms": {
+        "count": 41,
+        "min": 13,
+        "median": 21,
+        "p95": 29,
+        "max": 36
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 306106368,
+        "median": 332320768,
+        "p95": 337039360,
+        "max": 365350912
+      }
+    },
+    "channel-mp3": {
+      "case_ms": {
+        "count": 41,
+        "min": 4229,
+        "median": 4483,
+        "p95": 4854,
+        "max": 6205
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 2043,
+        "median": 2218,
+        "p95": 2335,
+        "max": 2566
+      },
+      "first_batch_ms": {
+        "count": 41,
+        "min": 48,
+        "median": 53,
+        "p95": 61,
+        "max": 63
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 358010880,
+        "median": 383700992,
+        "p95": 395759680,
+        "max": 402051096
+      }
+    },
+    "playlist-mp3": {
+      "case_ms": {
+        "count": 41,
+        "min": 15716,
+        "median": 16844,
+        "p95": 17493,
+        "max": 17553
+      },
+      "elapsed_ms": {
+        "count": 41,
+        "min": 14762,
+        "median": 15764,
+        "p95": 16339,
+        "max": 16548
+      },
+      "overview_us": {
+        "count": 41,
+        "min": 16903,
+        "median": 18318,
+        "p95": 19301,
+        "max": 20006
+      },
+      "slowest_queue_page_ms": {
+        "count": 41,
+        "min": 13,
+        "median": 22,
+        "p95": 27,
+        "max": 29
+      },
+      "sampled_heap_bytes": {
+        "count": 41,
+        "min": 304009240,
+        "median": 330223616,
+        "p95": 349622328,
+        "max": 366931984
+      }
+    },
+    "files10k": {
+      "case_ms": {
+        "count": 41,
+        "min": 57629,
+        "median": 59407,
+        "p95": 64885,
+        "max": 66717
+      }
+    },
+    "MotionProbe": {
+      "case_ms": {
+        "count": 40,
+        "min": 11069,
+        "median": 12210,
+        "p95": 13940,
+        "max": 16396
+      }
+    }
+  },
+  "job": "https://github.com/grigorywork/YouKach/actions/runs/52313481993/job/161789674853",
+  "system": "android",
+  "started": "2026-12-28T14:27:53+00:00",
+  "ended": "2026-12-28T16:28:53+00:00",
+  "target_ms": 7200000,
+  "successful_ms": 7260371,
+  "passes": 573,
+  "counts": {
+    "audio": 41,
+    "AudioQueueProbe": 41,
+    "QuickShareProbe": 41,
+    "QueueProbe": 41,
+    "android8k": 41,
+    "resume": 41,
+    "catalog1m": 41,
+    "queue1m": 41,
+    "channel-m4a": 41,
+    "playlist-m4a": 41,
+    "channel-mp3": 41,
+    "playlist-mp3": 41,
+    "files10k": 41,
+    "MotionProbe": 40
+  },
+  "times_ms": {
+    "audio": 354107,
+    "AudioQueueProbe": 121939,
+    "QuickShareProbe": 322324,
+    "QueueProbe": 150630,
+    "android8k": 136952,
+    "resume": 603727,
+    "catalog1m": 214123,
+    "queue1m": 671771,
+    "channel-m4a": 184243,
+    "playlist-m4a": 660672,
+    "channel-mp3": 187220,
+    "playlist-mp3": 688704,
+    "files10k": 2467902,
+    "MotionProbe": 496057
+  },
+  "failures": [],
+  "preflight": [
+    {
+      "canceled": "2",
+      "check": "PASS",
+      "parallelBytes": "PASS",
+      "pauseNotices": "PASS",
+      "peak": "2",
+      "phase": "done",
+      "quickResume": "PASS",
+      "retry_attempts": "2",
+      "saved": "2",
+      "unique_names": "2",
+      "unique_uris": "2",
+      "vkTasks": "PASS"
+    },
+    {
+      "byteLabel": "24,6 МБ из 120 МБ · 20%",
+      "cardActions": "play=[592,1440][724,1572] share=[735,1440][867,1572]",
+      "cardWidth": "479",
+      "check": "PASS",
+      "compactWidth": "437",
+      "downloadButton": "PASS",
+      "engineIdle": "PASS",
+      "equalActions": "PASS",
+      "fileDeletion": "PASS",
+      "filters": "PASS",
+      "firstFrame": "PASS",
+      "historyDeletion": "PASS",
+      "inlineLibrary": "PASS",
+      "keptVideo": "PASS",
+      "listActions": "play=[545,765][677,897] share=[688,765][820,897]",
+      "liveSpeed": "PASS",
+      "multiSelect": "PASS",
+      "phase": "deletedRow",
+      "picker": "PASS",
+      "recentNavigation": "PASS",
+      "restoredActions": "play=[592,916][724,1048] share=[735,916][867,1048]",
+      "restoredWidth": "479",
+      "slim": "PASS",
+      "slimActions": "play=[44,615][176,747] share=[904,615][1036,747]",
+      "switch": "PASS"
+    },
+    {
+      "aac": "audio/mp4a-latm 44100 Hz mono 2023219us 18764B",
+      "check": "PASS",
+      "encoding": "MP3",
+      "engine": "2026.12.12",
+      "fetch_ms": "1211",
+      "firstFrame": "m4a -23219us",
+      "mp3": "audio/mpeg 44100 Hz mono 2063673us 83635B",
+      "mp3Copy": "PASS",
+      "mux": "audio/mp4a-latm 44100 Hz mono 2023219us 18764B",
+      "phase": "videoMp3",
+      "progress_samples": "5",
+      "published_bytes": "62410",
+      "received_bytes": "62315",
+      "retrySource": "PASS",
+      "tracks": "video/avc, audio/mp4a-latm",
+      "videoMp3": "audio/mpeg 44100 Hz mono 2063673us 83635B"
+    },
+    {
+      "bytes": "973574",
+      "channel": "7",
+      "check": "PASS",
+      "cleanup": "PASS",
+      "elapsed_ms": "2543",
+      "grants": "PASS",
+      "mediaStore": "PASS",
+      "paused": "14",
+      "peak": "2",
+      "phase": "done",
+      "playlist": "6",
+      "resume": "PASS",
+      "saf": "SKIPPED no local grant",
+      "saved": "28",
+      "single": "1",
+      "sqlite": "PASS",
+      "unique_uris": "28",
+      "videos": "14"
+    },
+    {
+      "check": "PASS",
+      "documentBoundary": "PASS",
+      "mediaStore": "PASS",
+      "mediaStoreDelete": "PASS",
+      "mediaStoreFrames": "11",
+      "mediaStoreState": "3",
+      "mediaStorem4a": "PASS",
+      "mediaStorem4aDelete": "PASS",
+      "mediaStorem4aFrames": "17",
+      "mediaStorem4aState": "3",
+      "mediaStoremp3": "PASS",
+      "mediaStoremp3Delete": "PASS",
+      "mediaStoremp3Frames": "20",
+      "mediaStoremp3State": "3",
+      "phase": "delete-mediaStoremp3",
+      "removed": "PASS"
+    }
+  ],
+  "samples": {
+    "audio": {
+      "aac": "audio/mp4a-latm 44100 Hz mono 2023219us 18764B",
+      "check": "PASS",
+      "encoding": "MP3",
+      "engine": "2026.12.12",
+      "fetch_ms": "1171",
+      "firstFrame": "m4a -23219us",
+      "mp3": "audio/mpeg 44100 Hz mono 2063673us 83635B",
+      "mp3Copy": "PASS",
+      "mux": "audio/mp4a-latm 44100 Hz mono 2023219us 18764B",
+      "phase": "videoMp3",
+      "progress_samples": "5",
+      "published_bytes": "62410",
+      "received_bytes": "62315",
+      "retrySource": "PASS",
+      "tracks": "video/avc, audio/mp4a-latm",
+      "videoMp3": "audio/mpeg 44100 Hz mono 2063673us 83635B"
+    },
+    "AudioQueueProbe": {
+      "bytes": "973574",
+      "channel": "7",
+      "check": "PASS",
+      "cleanup": "PASS",
+      "elapsed_ms": "2932",
+      "grants": "PASS",
+      "mediaStore": "PASS",
+      "paused": "14",
+      "peak": "2",
+      "phase": "done",
+      "playlist": "6",
+      "resume": "PASS",
+      "saf": "SKIPPED no local grant",
+      "saved": "28",
+      "single": "1",
+      "sqlite": "PASS",
+      "unique_uris": "28",
+      "videos": "14"
+    },
+    "QuickShareProbe": {
+      "asked": "true",
+      "check": "PASS",
+      "choosers": "1",
+      "downloads": "1",
+      "enabled": "true",
+      "importance": "2",
+      "notice": "true",
+      "noticeActions": "0",
+      "permissionPrompts": "0",
+      "phase": "chooser",
+      "posted": "1/video/106,3/quick_share_start/24",
+      "privateOneShot": "PASS",
+      "progressImportance": "2",
+      "readOnlyFile": "PASS",
+      "scenario": "foreground",
+      "startAlerts": "1",
+      "startNotices": "2"
+    },
+    "QueueProbe": {
+      "canceled": "2",
+      "check": "PASS",
+      "parallelBytes": "PASS",
+      "pauseNotices": "PASS",
+      "peak": "2",
+      "phase": "done",
+      "quickResume": "PASS",
+      "retry_attempts": "2",
+      "saved": "2",
+      "unique_names": "2",
+      "unique_uris": "2",
+      "vkTasks": "PASS"
+    },
+    "android8k": {
+      "check": "PASS",
+      "engine": "2026.12.12",
+      "fetch_ms": "1292",
+      "progress_samples": "5",
+      "published_bytes": "4115109",
+      "received_bytes": "4115299",
+      "resolution": "7680x4320",
+      "tracks": "video/avc, audio/mp4a-latm"
+    },
+    "resume": {
+      "system": "android",
+      "cases": [
+        {
+          "age_hours": 48,
+          "paused_bytes": 2096128,
+          "actual_offset": 2096128,
+          "bytes": 4237863,
+          "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+          "verified": true
+        },
+        {
+          "age_hours": 72,
+          "paused_bytes": 2096128,
+          "actual_offset": 2096128,
+          "bytes": 4237863,
+          "sha256": "d6b0bce26af4a1ba3b462f6889444b357546b13f1599bbb1ebe0cbe4f7c971da",
+          "verified": true
+        }
+      ]
+    },
+    "catalog1m": {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 200000,
+        "order_verified": true,
+        "format": "video",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 1200000,
+        "max_batch": 512,
+        "batches": 1975,
+        "elapsed_ms": 2333,
+        "heap_limit_bytes": 805306368,
+        "unique": 1000000,
+        "last_title": "999999",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 382128128,
+        "first_batch_ms": 53
+      },
+      "format": "video"
+    },
+    "queue1m": {
+      "slowest_queue_page_ms": 28,
+      "duplicates": 125000,
+      "discarded": 46875,
+      "order_verified": true,
+      "format": "video",
+      "batch": 512,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 1000000,
+      "pages": 1954,
+      "elapsed_ms": 15260,
+      "heap_limit_bytes": 805306368,
+      "unique": 828125,
+      "overview_us": 19165,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 999998",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 333893672,
+      "replayed_urls": 256
+    },
+    "channel-m4a": {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 200000,
+        "order_verified": true,
+        "format": "m4a",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 1200000,
+        "max_batch": 512,
+        "batches": 1975,
+        "elapsed_ms": 2128,
+        "heap_limit_bytes": 805306368,
+        "unique": 1000000,
+        "last_title": "999999",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 386322432,
+        "first_batch_ms": 54
+      },
+      "format": "m4a"
+    },
+    "playlist-m4a": {
+      "slowest_queue_page_ms": 15,
+      "duplicates": 125000,
+      "discarded": 46875,
+      "order_verified": true,
+      "format": "m4a",
+      "batch": 512,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 1000000,
+      "pages": 1954,
+      "elapsed_ms": 15022,
+      "heap_limit_bytes": 805306368,
+      "unique": 828125,
+      "overview_us": 19081,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 999998",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 331272720,
+      "replayed_urls": 256
+    },
+    "channel-mp3": {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 200000,
+        "order_verified": true,
+        "format": "mp3",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 1200000,
+        "max_batch": 512,
+        "batches": 1975,
+        "elapsed_ms": 2192,
+        "heap_limit_bytes": 805306368,
+        "unique": 1000000,
+        "last_title": "999999",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 374263808,
+        "first_batch_ms": 54
+      },
+      "format": "mp3"
+    },
+    "playlist-mp3": {
+      "slowest_queue_page_ms": 21,
+      "duplicates": 125000,
+      "discarded": 46875,
+      "order_verified": true,
+      "format": "mp3",
+      "batch": 512,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 1000000,
+      "pages": 1954,
+      "elapsed_ms": 15974,
+      "heap_limit_bytes": 805306368,
+      "unique": 828125,
+      "overview_us": 19207,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 999998",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 329699328,
+      "replayed_urls": 256
+    },
+    "files10k": {
+      "network": "loopback",
+      "source": "synthetic silent MP4 with distinct IDs",
+      "rows": 11000,
+      "unique": 10000,
+      "stopped_after": 3700,
+      "requests": 10000,
+      "ordered": true,
+      "download_archive_reused": true,
+      "repeated_requests": 0,
+      "hashes_verified": 10000,
+      "decoded_samples": 4,
+      "total_bytes": 435670000,
+      "partial_files": 0,
+      "transfer_seconds": 59.293
+    },
+    "MotionProbe": {
+      "anchor": "(4, 932)",
+      "check": "PASS",
+      "draft": "PASS",
+      "draws": "69",
+      "enabled": "true",
+      "phase": "homeAgain",
+      "restored": "(4, 932)",
+      "restoredRow": "4",
+      "reversals": "12",
+      "rows": "2112"
+    }
+  }
+}

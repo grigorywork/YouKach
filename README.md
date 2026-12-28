@@ -14,6 +14,8 @@ YouKach сохраняет видео и аудио по ссылке на Andro
 
 Ветка выпуска — `release/1.0`. У Android остался идентификатор `ru.youkach.app`, внутренний номер обновления — 18. Название на ярлыке — YouKach. Исходники и готовые установщики распространяются отдельно. [Инструкция для компьютера](desktop/README.md) · [Установка и обновление Fedora](desktop/README.md#fedora-x86_64).
 
+[Отчёт о проверке версии 1.0](verification/release-1.0/README.md) · [SHA-256 установщиков](verification/release-1.0/SHA256SUMS) · [Главный экран](verification/release-1.0/android-home.png) · [Настройки](verification/release-1.0/android-settings.png)
+
 ## Android
 
 В «Качестве» можно выбрать видео, MP3 или M4A. В «Загрузках» доступны три вида списка, пауза, продолжение и просмотр.

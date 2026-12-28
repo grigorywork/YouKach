@@ -1,0 +1,604 @@
+{
+  "engine_check": [
+    {
+      "case": "merged",
+      "streams": [
+        "video",
+        "audio"
+      ],
+      "bytes": 62410,
+      "seconds": 1.726,
+      "speedSamples": 8
+    },
+    {
+      "case": "mp3",
+      "streams": [
+        "video",
+        "audio"
+      ],
+      "bytes": 60533,
+      "seconds": 1.617,
+      "speedSamples": 8
+    },
+    {
+      "case": "silent",
+      "streams": [
+        "video"
+      ],
+      "bytes": 43551,
+      "seconds": 1.0,
+      "speedSamples": 5
+    },
+    {
+      "case": "missing",
+      "rejected": true,
+      "seconds": 1.42
+    },
+    {
+      "case": "truncated",
+      "rejected": true,
+      "seconds": 1.102
+    }
+  ],
+  "quality": [
+    {
+      "portrait": false,
+      "separateAudio": true,
+      "selected": "720+a",
+      "correct": true
+    },
+    {
+      "portrait": false,
+      "separateAudio": false,
+      "selected": "720",
+      "correct": true
+    },
+    {
+      "portrait": true,
+      "separateAudio": true,
+      "selected": "720+a",
+      "correct": true
+    },
+    {
+      "portrait": true,
+      "separateAudio": false,
+      "selected": "720",
+      "correct": true
+    }
+  ],
+  "vk_playlist": {
+    "handler": "vk:uservideos",
+    "network": false,
+    "offsets": [
+      0,
+      2
+    ],
+    "rows": 4,
+    "unique": 3,
+    "video_handler": "vk"
+  },
+  "catalog": {
+    "tabs": [
+      "Видео",
+      "Shorts",
+      "Эфиры"
+    ],
+    "rows": 5,
+    "unique": 4
+  },
+  "video_sites": {
+    "utc": "2026-12-28T12:42:16.037533+00:00",
+    "dispatch": {
+      "Rutube": 2,
+      "RutubeEmbed": 1,
+      "VK": 5,
+      "MailRu": 4,
+      "Odnoklassniki": 3,
+      "YandexVideoPreview": 2,
+      "YandexVideo": 2,
+      "YandexDisk": 3,
+      "ZenYandex": 3,
+      "TikTok": 2,
+      "TikTokVM": 3,
+      "Youtube": 1,
+      "Instagram": 1
+    }
+  },
+  "stress": [
+    {
+      "slowest_queue_page_ms": 10,
+      "duplicates": 513,
+      "discarded": 192,
+      "order_verified": true,
+      "format": "video",
+      "batch": 1,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 4099,
+      "pages": 4099,
+      "elapsed_ms": 494,
+      "heap_limit_bytes": 536870912,
+      "unique": 3394,
+      "overview_us": 2989,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 4098",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 14731344,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 67,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "video",
+      "batch": 257,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 390,
+      "elapsed_ms": 1441,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 8316,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 68061416,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 26,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "video",
+      "batch": 4096,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 25,
+      "elapsed_ms": 997,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 8865,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 68600512,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 1,
+      "duplicates": 513,
+      "discarded": 192,
+      "order_verified": true,
+      "format": "m4a",
+      "batch": 1,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 4099,
+      "pages": 4099,
+      "elapsed_ms": 346,
+      "heap_limit_bytes": 536870912,
+      "unique": 3394,
+      "overview_us": 964,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 4098",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 14731344,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 36,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "m4a",
+      "batch": 257,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 390,
+      "elapsed_ms": 1694,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 15188,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 69114536,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 82,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "m4a",
+      "batch": 4096,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 25,
+      "elapsed_ms": 1114,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 8961,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 65490544,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 23,
+      "duplicates": 513,
+      "discarded": 192,
+      "order_verified": true,
+      "format": "mp3",
+      "batch": 1,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 4099,
+      "pages": 4099,
+      "elapsed_ms": 426,
+      "heap_limit_bytes": 536870912,
+      "unique": 3394,
+      "overview_us": 8284,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 4098",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 14731344,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 5,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "mp3",
+      "batch": 257,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 390,
+      "elapsed_ms": 1370,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 9335,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 72927312,
+      "replayed_urls": 256
+    },
+    {
+      "slowest_queue_page_ms": 18,
+      "duplicates": 12501,
+      "discarded": 4687,
+      "order_verified": true,
+      "format": "mp3",
+      "batch": 4096,
+      "source": "playlist",
+      "first_title": "Тест 0",
+      "rows": 100003,
+      "pages": 25,
+      "elapsed_ms": 982,
+      "heap_limit_bytes": 536870912,
+      "unique": 82815,
+      "overview_us": 9047,
+      "progress": {
+        "merging": true,
+        "bytes": 9800000000,
+        "monotonic": true,
+        "samples": 9108,
+        "quality": 4320
+      },
+      "repeat_insertions": 0,
+      "last_title": "Тест 100002",
+      "formats_per_url": 3,
+      "sampled_heap_bytes": 73815448,
+      "replayed_urls": 256
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 820,
+        "order_verified": true,
+        "format": "video",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 4919,
+        "max_batch": 415,
+        "batches": 30,
+        "elapsed_ms": 171,
+        "heap_limit_bytes": 536870912,
+        "unique": 4099,
+        "last_title": "4098",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 10537040,
+        "first_batch_ms": 78
+      },
+      "format": "video"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "video",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 732,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 66784912,
+        "first_batch_ms": 94
+      },
+      "format": "video"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "video",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 774,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 64156280,
+        "first_batch_ms": 83
+      },
+      "format": "video"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 820,
+        "order_verified": true,
+        "format": "m4a",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 4919,
+        "max_batch": 415,
+        "batches": 30,
+        "elapsed_ms": 194,
+        "heap_limit_bytes": 536870912,
+        "unique": 4099,
+        "last_title": "4098",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 10492696,
+        "first_batch_ms": 92
+      },
+      "format": "m4a"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "m4a",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 965,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 66395992,
+        "first_batch_ms": 97
+      },
+      "format": "m4a"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "m4a",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 1182,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 67426240,
+        "first_batch_ms": 88
+      },
+      "format": "m4a"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 820,
+        "order_verified": true,
+        "format": "mp3",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 4919,
+        "max_batch": 415,
+        "batches": 30,
+        "elapsed_ms": 199,
+        "heap_limit_bytes": 536870912,
+        "unique": 4099,
+        "last_title": "4098",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 10569808,
+        "first_batch_ms": 77
+      },
+      "format": "mp3"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "mp3",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 792,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 69881968,
+        "first_batch_ms": 86
+      },
+      "format": "mp3"
+    },
+    {
+      "sparse_copy": {
+        "retry_bytes": 5368709223,
+        "rollbacks": 1,
+        "synthetic_disk_full_at": 4295098368,
+        "partial_published": false,
+        "publications": 1
+      },
+      "catalog": {
+        "duplicates": 20001,
+        "order_verified": true,
+        "format": "mp3",
+        "source": "channel",
+        "first_title": "0",
+        "rows": 120004,
+        "max_batch": 512,
+        "batches": 218,
+        "elapsed_ms": 2080,
+        "heap_limit_bytes": 536870912,
+        "unique": 100003,
+        "last_title": "100002",
+        "formats_per_url": 3,
+        "sampled_heap_bytes": 57836488,
+        "first_batch_ms": 199
+      },
+      "format": "mp3"
+    }
+  ]
+}
