@@ -90,6 +90,21 @@ internal object VideoSites {
         val host = value.lowercase(Locale.ROOT)
         return covers.any { host == it || host.endsWith(".$it") }
     }
+
+    const val MAX_COVER_BYTES = 4 * 1024 * 1024
+
+    fun coverUrl(link: String): java.net.URL? {
+        if (link.length > Links.INPUT_LIMIT) return null
+        val uri = runCatching { URI(link) }.getOrNull() ?: return null
+        if (uri.scheme != "https" || uri.rawFragment != null || !coverHost(uri.webHost() ?: return null)) return null
+        return uri.toURL()
+    }
+
+    fun acceptsCover(length: Long, contentType: String?): Boolean {
+        if (length != -1L && length !in 1L..MAX_COVER_BYTES.toLong()) return false
+        val mime = contentType?.substringBefore(';')?.trim()
+        return mime.isNullOrEmpty() || mime.startsWith("image/", ignoreCase = true)
+    }
 }
 
 fun platformName(url: String): String {

@@ -50,6 +50,7 @@ def execute(system,name):
             if name=='QueueProbe':
                 assert data['pauseNotices']==data['quickResume']=='PASS'
             if name=='PlayerProbe':
+                assert data['documentBoundary']=='PASS'
                 for ext in ('','mp3','m4a'):
                     assert data['mediaStore'+ext]==data['mediaStore'+ext+'Delete']=='PASS'
                     assert int(data['mediaStore'+ext+'Frames'])>0
@@ -92,7 +93,7 @@ def execute(system,name):
         return data
     data=desktop(name,system)
     if name.startswith('ui-'):
-        assert data['pause_ui'] and data['preview'] and data['database']['order']
+        assert data['pause_ui'] and data['preview'] and data['database']['order'] and data['private_storage']
         assert data['database']['cancel_cleanup'] and data['trust'] and data['list_ui']
     return data
 

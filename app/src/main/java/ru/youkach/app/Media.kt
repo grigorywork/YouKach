@@ -66,8 +66,14 @@ internal fun displayTitle(value: String): String {
     }
     if (limit > 0 && value[limit - 1].isHighSurrogate()) limit--
     val line = value.substring(0, limit)
-    return if (line.any(::hiddenControl)) line.filterNot(::hiddenControl) else line
+    val visible = if (line.any(::hiddenControl)) line.filterNot(::hiddenControl) else line
+    // A description can become a notification or a public filename. Keep the text before any web link.
+    if ("://" !in visible) return visible
+    val link = webLink.find(visible) ?: return visible
+    return visible.substring(0, link.range.first).trimEnd()
 }
+
+private val webLink = Regex("""https?://""", RegexOption.IGNORE_CASE)
 
 private fun hiddenControl(c: Char): Boolean = c.isISOControl() || invisible(c)
 internal fun invisible(c: Char): Boolean = c in '\u202A'..'\u202E' ||
@@ -99,18 +105,26 @@ fun cleanName(title: String): String {
     return result.toString().ifBlank { "YouKach" }
 }
 
+// Numeric video IDs and filenames can contain the same digits as a status code.
+private val statusLine = Regex(
+    """(?im)(?:^|\b(?:http(?:/[0-9](?:\.[0-9])?)?(?: error)?\s+|failed:\s*|status(?: code)?[: ]\s*))([45][0-9]{2})(?=$|[\s:),])"""
+)
+internal fun httpStatus(message: String): Int? = statusLine.find(message)?.groupValues?.get(1)?.toInt()
+
 fun userError(ex: Exception): String {
     if (ex is UserProblem) return ex.message.orEmpty()
     val msg = generateSequence<Throwable>(ex) { it.cause }.take(6)
-        .joinToString(" ") { it.message.orEmpty() }.lowercase()
+        .joinToString("\n") { it.message.orEmpty() }.lowercase()
+    val status = httpStatus(msg)
     return when {
         "no space" in msg || "enospc" in msg -> "Недостаточно места. Освободите память и повторите."
-        "rate-limit" in msg || "429" in msg -> "Слишком много запросов. Попробуйте позже."
-        "login" in msg || "log in" in msg || "sign in" in msg || "private" in msg || "cookies" in msg -> "Доступ ограничен или требуется вход в аккаунт."
+        status == 429 || "rate-limit" in msg || "too many requests" in msg -> "Слишком много запросов. Попробуйте позже."
+        status == 401 || "unauthorized" in msg || "login" in msg || "log in" in msg || "sign in" in msg ||
+            "private" in msg || "cookies" in msg -> "Доступ ограничен или требуется вход в аккаунт."
         "no audio" in msg || "no suitable audio" in msg -> "У этой записи нет доступной звуковой дорожки."
         "unsupported url" in msg || "no video" in msg -> "В этой публикации нет доступного видео."
-        "403" in msg || "forbidden" in msg -> "Площадка отклонила запрос. Проверьте доступ к ролику или попробуйте позже."
-        "unavailable" in msg || "not available" in msg || "404" in msg -> "Видео или выбранное качество недоступно. Проверьте ссылку заново."
+        status == 403 || "forbidden" in msg -> "Площадка отклонила запрос. Проверьте доступ к ролику или попробуйте позже."
+        "unavailable" in msg || "not available" in msg || status == 404 -> "Видео или выбранное качество недоступно. Проверьте ссылку заново."
         "timeout" in msg || "timed out" in msg || "network" in msg || "resolve" in msg || "urlopen" in msg || "connection" in msg -> "Нет соединения с площадкой. Проверьте интернет и повторите."
         "ffmpeg" in msg -> "Не удалось объединить дорожки. Попробуйте другое качество."
         else -> "Не удалось обработать видео. Проверьте ссылку и повторите."

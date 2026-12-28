@@ -3,12 +3,15 @@ package ru.youkach.app
 /** No sender-supplied extras, file paths or captions survive this boundary. */
 internal sealed interface QuickShare {
     data class Confirm(val url: String) : QuickShare
-    data class Prepare(val url: String, val automatic: Boolean) : QuickShare
+    data class Prepare(val url: String, val automatic: Boolean, val waitForCancel: Boolean = automatic) : QuickShare {
+        fun needsConfirmation(autoEnabled: Boolean) = automatic && !autoEnabled
+    }
     // Each prompt owns exactly one request, including when a sender replaces a link with the same URL.
-    class Permission(private val url: String, val notifications: Boolean) : QuickShare {
+    class Permission(private val request: Prepare, val notifications: Boolean) : QuickShare {
         fun result(current: QuickShare, allowed: Boolean): QuickShare = when {
             current !== this -> current
-            notifications || allowed -> Prepare(url, false)
+            // The grace period has elapsed. Consent still needs rechecking on return to the foreground.
+            notifications || allowed -> request.copy(waitForCancel = false)
             else -> Problem("Нет доступа к папке загрузок. Выберите папку в настройках YouKach.")
         }
     }

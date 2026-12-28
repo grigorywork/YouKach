@@ -59,6 +59,17 @@ class MediaTest {
         assertTrue(userError(Exception("login")).contains("вход"))
         assertFalse(userError(Exception("403 https://example.com?token=123")).contains("token"))
     }
+    @Test fun statusCodesAreNotInferredFromVideoIdsOrFileNames() {
+        for (detail in listOf("video-123403_429", "id=140404111", "VIDEO-10403_2", "429.mp4", "4037")) {
+            assertNull(httpStatus(detail))
+            assertTrue(userError(Exception("network timeout $detail")).contains("соединения"))
+        }
+        assertTrue(userError(Exception("HTTP Error 401")).contains("вход"))
+        assertTrue(userError(Exception("HTTP/1.1 403")).contains("отклонила"))
+        assertTrue(userError(Exception("HTTP 404")).contains("недоступно"))
+        assertTrue(userError(Exception("failed: 429")).contains("запросов"))
+        assertTrue(userError(Exception("network", Exception("429 Too Many Requests"))).contains("запросов"))
+    }
     @Test fun restored() {
         val t=Transfer(url,"Test","22",720,"mp4",100)
         assertEquals(Stage.FAILED,Transfer.restore(t.json()).stage)

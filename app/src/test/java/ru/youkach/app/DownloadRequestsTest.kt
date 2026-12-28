@@ -81,9 +81,18 @@ class DownloadRequestsTest {
         for (invalid in listOf("https://example.org", "see $video", "$video&list=PLabcdefghij")) {
             assertThrows(IllegalArgumentException::class.java) { DownloadRequests.inspect(invalid) }
         }
-        val command = DownloadRequests.inspect(video).buildCommand()
-        assertTrue("--ignore-config" in command)
-        assertFalse(command.any { it.contains("cookies") || it.contains("password") })
+    }
+
+    @Test fun disableExternalConfigurationAndPluginsForEveryOperation() {
+        val requests = listOf(DownloadRequests.inspect(video), DownloadRequests.list(playlist),
+            DownloadRequests.download(task, folder.root, null),
+            DownloadRequests.download(task, folder.root, folder.newFile("metadata.json")))
+        for (request in requests) {
+            val command = request.buildCommand()
+            assertTrue(command.containsAll(listOf("--ignore-config", "--no-plugin-dirs",
+                "--no-cache-dir", "--no-remote-components")))
+            assertFalse(command.any { it.contains("cookies") || it.contains("password") || it == "--enable-file-urls" })
+        }
     }
 
     @Test fun cachedRequestDoesNotRetrieveVideoTwice() {

@@ -31,7 +31,6 @@ internal object PublicCollections {
     private const val VK_LOGIN = "ВК ограничил доступ к плейлисту. Проверьте, открывается ли он без входа."
     private const val VK_DENIED = "Запрос списка ВК отклонён. Проверьте доступ к плейлисту или повторите позже."
     private const val VK_LIMIT = "ВК ограничил число запросов. Повторите позже."
-    private val httpFailure = Regex("""\b(?:http(?: error)?\s+|failed:\s*)(401|403|429)\b""")
     private val ok = Regex("""(?:video/[cg][1-9][0-9]{0,19}|(?:group|profile)/[1-9][0-9]{0,19}/video)""")
     private val mail = Regex("""(?:mail|inbox|list|bk|corp|v|community)/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}/video(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,149})?""")
     private val dzen = Regex("""(?:playlist|collection)/(?:[a-z0-9-]{1,140}-)?[a-f0-9]{24}""")
@@ -268,11 +267,11 @@ internal object PublicCollections {
                 currentCoroutineContext().ensureActive()
                 check()
                 val message = e.message.orEmpty().lowercase()
-                val code = httpFailure.find(message)?.groupValues?.get(1)
+                val code = httpStatus(message)
                 when {
-                    code == "429" || "rate-limit" in message || "too many requests" in message -> throw UserProblem(VK_LIMIT)
-                    code == "403" || "forbidden" in message -> throw UserProblem(VK_DENIED)
-                    code == "401" || "unauthorized" in message || "private" in message || "log in" in message ||
+                    code == 429 || "rate-limit" in message || "too many requests" in message -> throw UserProblem(VK_LIMIT)
+                    code == 403 || "forbidden" in message -> throw UserProblem(VK_DENIED)
+                    code == 401 || "unauthorized" in message || "private" in message || "log in" in message ||
                         "login" in message || "cookies" in message -> throw UserProblem(VK_LOGIN)
                 }
             }

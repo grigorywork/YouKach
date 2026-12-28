@@ -23,10 +23,13 @@ private const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_G
 
 internal data class Folder(val tree: String = "", val name: String = DEFAULT_FOLDER)
 
+// Never use a provider's presentation label as a path or a permission identifier.
+internal fun folderLabel(raw: String) = displayTitle(raw.take(100)).trim().ifBlank { "Выбранная папка" }
+
 internal class DownloadFolders(private val context: Context) {
     private val prefs = context.getSharedPreferences("download_location", Context.MODE_PRIVATE)
     var current by mutableStateOf(Folder(
-        prefs.getString("tree", null).orEmpty(), prefs.getString("name", null) ?: DEFAULT_FOLDER
+        prefs.getString("tree", null).orEmpty(), prefs.getString("name", null)?.let(::folderLabel) ?: DEFAULT_FOLDER
     ))
         private set
     var selecting by mutableStateOf(false)
@@ -49,13 +52,12 @@ internal class DownloadFolders(private val context: Context) {
         try {
             val folder = withContext(Dispatchers.IO) {
                 val resolver = context.contentResolver
-                require(uri.scheme == "content" && DocumentsContract.isTreeUri(uri))
                 val root = documentRoot(uri)
                 val columns = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
                 val name = resolver.query(root, columns, null, null, null)?.use { cursor ->
-                    check(cursor.moveToFirst() && cursor.getString(1) == Document.MIME_TYPE_DIR)
+                    check(cursor.count == 1 && cursor.moveToFirst() && cursor.getString(1) == Document.MIME_TYPE_DIR)
                     check(cursor.getInt(2) and Document.FLAG_DIR_SUPPORTS_CREATE != 0)
-                    cursor.getString(0)?.take(100)?.takeIf(String::isNotBlank)
+                    cursor.getString(0)?.let(::folderLabel)
                 } ?: error("No directory")
                 resolver.takePersistableUriPermission(uri, GRANT)
                 Folder(uri.toString(), name)
@@ -71,8 +73,23 @@ internal class DownloadFolders(private val context: Context) {
     }
 }
 
-private fun documentRoot(tree: Uri): Uri =
-    DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+private fun validTree(tree: Uri): Boolean =
+    tree.scheme == "content" && !tree.authority.isNullOrBlank() &&
+        tree.userInfo == null && tree.port == -1 && tree.query == null && tree.fragment == null &&
+        tree.pathSegments.size == 2 && DocumentsContract.isTreeUri(tree) && !tree.lastPathSegment.isNullOrBlank()
+
+private fun documentRoot(tree: Uri): Uri {
+    if (!validTree(tree)) throw UserProblem(FOLDER_UNAVAILABLE)
+    return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+}
+
+// SAF IDs are opaque and can contain encoded slashes. Rebuild the URI from the
+// selected grant, never from the provider's proposed authority or path.
+internal fun isTreeDocument(tree: Uri, document: Uri, parent: Uri? = null): Boolean {
+    val id = document.lastPathSegment
+    if (!validTree(tree) || id.isNullOrBlank() || id == tree.lastPathSegment || id == parent?.lastPathSegment) return false
+    return document == DocumentsContract.buildDocumentUriUsingTree(tree, id)
+}
 
 internal fun checkFolder(context: Context, tree: String) {
     if (tree.isEmpty()) return
@@ -88,7 +105,7 @@ private val createDocumentLock = Any()
 
 // Directory IDs are opaque and may contain slashes. Query children using the original tree
 // grant, never append a path component to a document ID or request another grant.
-private fun audioDirectory(resolver: ContentResolver, root: Uri): Uri {
+private fun audioDirectory(resolver: ContentResolver, tree: Uri, root: Uri): Uri {
     val parent = DocumentsContract.getDocumentId(root)
     val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, parent)
     val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
@@ -111,16 +128,19 @@ private fun audioDirectory(resolver: ContentResolver, root: Uri): Uri {
     val created = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, AUDIO_DIRECTORY)
         ?: throw UserProblem(AUDIO_UNAVAILABLE)
     // Providers may silently rename on a name collision. Do not write to a different folder.
-    val id = DocumentsContract.getDocumentId(created)
-    if (id.isNullOrBlank() || id == parent || created != DocumentsContract.buildDocumentUriUsingTree(root, id)) {
-        throw UserProblem(AUDIO_UNAVAILABLE)
-    }
+    if (!isTreeDocument(tree, created)) throw UserProblem(AUDIO_UNAVAILABLE)
     val exact = resolver.query(created, columns, null, null, null)?.use {
-        it.moveToFirst() && it.getString(1) == AUDIO_DIRECTORY && it.getString(2) == Document.MIME_TYPE_DIR
+        it.count == 1 && it.moveToFirst() && it.getString(1) == AUDIO_DIRECTORY && it.getString(2) == Document.MIME_TYPE_DIR
     }
     if (exact != true) throw UserProblem(AUDIO_UNAVAILABLE)
     return created
 }
+
+// SAF providers can report an unknown size, and some use generic MIME types
+// until the writer closes. A known non-empty file cannot be a fresh destination.
+internal fun isNewDocument(id: String, reportedId: String?, type: String?, size: Long?): Boolean =
+    id.isNotBlank() && id == reportedId && !type.isNullOrBlank() && type != Document.MIME_TYPE_DIR &&
+        (size == null || size == -1L || size == 0L)
 
 internal fun saveInTree(
     context: Context, tree: String, source: File, length: Long, name: String, mime: String
@@ -128,12 +148,25 @@ internal fun saveInTree(
     val resolver = context.contentResolver
     try {
         checkFolder(context, tree)
-        val root = documentRoot(tree.toUri())
+        val grant = tree.toUri()
+        val root = documentRoot(grant)
         // Ask the provider for a fresh document. Never open an existing child by display name.
         val destination = synchronized(createDocumentLock) {
-            val parent = if (isAudioMime(mime)) audioDirectory(resolver, root) else root
-            DocumentsContract.createDocument(resolver, parent, mime, name)
-        } ?: throw UserProblem(FOLDER_UNAVAILABLE)
+            val parent = if (isAudioMime(mime)) audioDirectory(resolver, grant, root) else root
+            val created = DocumentsContract.createDocument(resolver, parent, mime, name)
+                ?: throw UserProblem(FOLDER_UNAVAILABLE)
+            if (!isTreeDocument(grant, created, parent)) throw UserProblem(FOLDER_UNAVAILABLE)
+            created
+        }
+        // Validate before enabling rollback. A bad response must never make
+        // either openOutputStream or deleteDocument target a folder or existing data.
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val emptyFile = resolver.query(destination, columns, null, null, null)?.use {
+            it.count == 1 && it.moveToFirst() &&
+                isNewDocument(DocumentsContract.getDocumentId(destination), it.getString(0), it.getString(1),
+                    if (it.isNull(2)) null else it.getLong(2))
+        }
+        if (emptyFile != true) throw UserProblem(FOLDER_UNAVAILABLE)
         return writePending(source, length,
             open = { checkNotNull(resolver.openOutputStream(destination, "w")) },
             rollback = { DocumentsContract.deleteDocument(resolver, destination) }

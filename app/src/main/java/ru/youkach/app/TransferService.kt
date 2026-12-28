@@ -149,7 +149,7 @@ class TransferService : Service() {
             receiving = false
             queue.report(task.id, null)
             releaseForeground(task.id)
-            if (discard) withContext(NonCancellable+Dispatchers.IO) { dir.deleteRecursively() }
+            if (discard) withContext(NonCancellable+Dispatchers.IO) { discardTransfer(dir) }
         }
     }
 

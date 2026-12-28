@@ -42,7 +42,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     val inspecting get() = lookup != null
     val subscribed get() = follow != null
     val progress = ConcurrentHashMap<String, DownloadProgress>()
-    val cache: Path = Files.createDirectories(library.home.resolve("covers"))
+    val covers = CoverCache(library.home)
 
     fun action(block: Queue.() -> Unit) {
         if (closed.get()) return
@@ -146,7 +146,6 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         val media = if (job.isAudio) "Аудио" else "Видео"
         notify(if (library.enqueue(job)) "$media добавлено в очередь" else "$media уже в очереди")
         pump()
-        changed()
     }
 
     private fun partial(t: Transfer): Long = runCatching {
@@ -197,12 +196,11 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         if (id in running) { notify("Дождитесь остановки загрузки"); return }
         if (!library.retry(id)) notify("Эта запись уже в очереди")
         pump()
-        changed()
     }
     fun remove(ids: Set<String>, delete: Boolean) {
         val removable = ids - running.keys
         val failures = library.forget(removable, delete) + ids.size - removable.size
-        removable.filter { library.lookup(it) == null }.forEach { Files.deleteIfExists(cache.resolve("$it.jpg")) }
+        removable.filter { library.lookup(it) == null }.forEach(covers::remove)
         if (failures != 0) notify("Не удалось удалить · $failures. Проверьте файлы и доступ к папке.")
         changed()
     }
@@ -246,11 +244,11 @@ internal class Queue(val library: Library, private val tools: Tools, private val
 
     private fun cover(id: String, path: Path) {
         previews.execute {
-            val file = cache.resolve("$id.jpg")
+            val file = covers.path(id) ?: return@execute
             runCatching {
                 tools.preview(path, file, previewStop)
-                action { if (library.lookup(id) == null) Files.deleteIfExists(file) else changed() }
-            }.onFailure { Files.deleteIfExists(file) }
+                action { if (library.lookup(id) == null) covers.remove(id) else changed() }
+            }
         }
     }
 

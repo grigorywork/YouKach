@@ -5,6 +5,46 @@ import org.junit.Test
 import java.io.File
 
 class SafetyTest {
+    @Test fun keepShareParametersOnlyWhileTheyAreNeededToRetry() {
+        for (link in listOf("https://vkvideo.ru/video-100_10?list=ln-fixture",
+            "https://vk.com/video_ext.php?oid=-1&id=20&hash=fixture",
+            "https://disk.yandex.ru/d/fixture", "https://yadi.sk/i/fixture", "https://disk.yandex.ru/public?hash=fixture12")) {
+            val transfer = Transfer(link, "Тест", "auto", 0, "mp4", 1L)
+            for (stage in listOf(Stage.PAUSED, Stage.FAILED, Stage.CANCELED)) {
+                assertEquals(link, Transfer.restore(transfer.copy(stage=stage).json()).url)
+            }
+            val saved = transfer.copy(stage=Stage.FINISHED, uri="content://downloads/1").json()
+            assertFalse(saved.toString().contains("fixture"))
+            assertEquals(platformName(link), platformName(Transfer.restore(saved).url))
+        }
+    }
+
+    @Test fun onlyRequestSmallImagesFromTrustedHttpsOrigins() {
+        val address = "https://i.ytimg.com/vi/thumbnail.jpg"
+        assertEquals(address, VideoSites.coverUrl(address)?.toString())
+        for (url in listOf("http://i.ytimg.com/a", "https://i.ytimg.com:443/a", "https://test@i.ytimg.com/a",
+            "https://i.ytimg.com.other.test/a", "file:///a", "$address#fragment", address + "x".repeat(8192))) {
+            assertNull(VideoSites.coverUrl(url))
+        }
+        val maximum = VideoSites.MAX_COVER_BYTES.toLong()
+        assertTrue(VideoSites.acceptsCover(-1L, null))
+        assertTrue(VideoSites.acceptsCover(maximum, "Image/WebP; charset=utf-8"))
+        assertFalse(VideoSites.acceptsCover(maximum + 1, "image/jpeg"))
+        assertFalse(VideoSites.acceptsCover(50L, "text/html"))
+        assertFalse(VideoSites.acceptsCover(0L, null))
+    }
+
+    @Test fun doNotExposeMediaLinksInTitlesOrFilenames() {
+        val url = Links.WATCH + "abcdefghijk"
+        val link = "HTTPS://example.test/clip?token=fixture"
+        val video = parseVideo(url, """{"description":"$link","url":"https://example.test/a.mp4","ext":"mp4"}""")
+        assertEquals("Видео из YouTube", video.title)
+        val label = parseEntry("""{"id":"abcdefghijk","title":"Ролик $link"}""")!!.second.title
+        assertEquals("Ролик", label)
+        assertEquals(label, cleanName(label))
+        assertEquals("Тест", displayTitle("Тест ht\u202Etps://example.test?token=fixture"))
+    }
+
     @Test fun onlyOneVideoAndOptionalAudioId() {
         for (s in listOf("auto", "best", "137+140", "html5-video-high+html5-audio-high", "audio_1.2"))
             assertTrue(s, validSelection(s))

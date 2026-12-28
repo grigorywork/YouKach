@@ -9,12 +9,13 @@ import org.json.JSONObject
 private class Sampled : RuntimeException()
 private fun classify(e: Exception): String {
     val msg = e.message.orEmpty().lowercase()
+    val status = httpStatus(msg)
     return when {
         "proxy" in msg || "tunnel" in msg -> "proxy_refused"
-        "403" in msg || "forbidden" in msg -> "http_403"
-        "404" in msg -> "http_404"
-        "503" in msg -> "http_503"
-        "429" in msg -> "http_429"
+        status == 403 || "forbidden" in msg -> "http_403"
+        status == 404 -> "http_404"
+        status == 503 -> "http_503"
+        status == 429 -> "http_429"
         "certificate" in msg || "pkix" in msg -> "certificate"
         "unsupported" in msg -> "unsupported"
         "timeout" in msg || "timed out" in msg -> "timeout"

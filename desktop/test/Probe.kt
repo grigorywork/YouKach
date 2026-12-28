@@ -12,6 +12,7 @@ import javafx.scene.input.ClipboardContent
 import javafx.scene.image.PixelFormat
 import java.awt.image.BufferedImage
 import java.nio.file.*
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -343,6 +344,7 @@ private fun mediaLibrary() {
         conn.createStatement().use { sql ->
             sql.execute("DROP INDEX reserved_formats")
             sql.execute("ALTER TABLE jobs DROP COLUMN audioProof")
+            sql.execute("ALTER TABLE jobs DROP COLUMN fileIdentity")
             sql.execute("CREATE UNIQUE INDEX reserved ON jobs(url) WHERE stage IN ('WAIT','FETCHING','PAUSED')")
         }
     }
@@ -535,6 +537,55 @@ private fun database(n: Int): JSONObject {
         .put("cancel_cleanup",true).put("recovered",true).put("elapsed_ms",(System.nanoTime()-started)/1_000_000)
 }
 
+private fun privateStorage(tools: TestTools, task: Transfer, source: Path) {
+    val home = Files.createDirectory(dir.resolve("private-home"))
+    check(dataDirectory(home, true, "relative") == home.resolve("AppData/Local/YouKach"))
+    check(dataDirectory(home, false, "") == home.resolve(".local/share/YouKach"))
+    val parent = Files.createDirectory(home.resolve("configured"))
+    val shared = PosixFilePermissions.fromString("rwxr-xr-x")
+    if (!windows) Files.setPosixFilePermissions(parent, shared)
+    val data = dataDirectory(home, true, parent.toString())
+    check(data == parent.resolve("YouKach"))
+    val directory = Files.createDirectory(data.resolve("covers"))
+    if (!windows) Files.setPosixFilePermissions(directory, shared)
+    val cache = CoverCache(data)
+    val preview = checkNotNull(cache.path(task.id))
+    val keep = Files.writeString(data.resolve(task.id + ".jpg"), "preserve")
+    check(cache.path("../" + task.id) == null)
+    cache.remove("../" + task.id)
+    check(Files.readString(keep) == "preserve")
+    tools.preview(source, preview, Stop())
+    check(cache.existing(task.id) == preview && ImageIO.read(preview.toFile()).width == 320)
+    val original = Files.readAllBytes(preview)
+    check(runCatching { tools.preview(source, preview, Stop()) }.exceptionOrNull() is FileAlreadyExistsException)
+    check(original.contentEquals(Files.readAllBytes(preview)))
+    cache.remove(task.id)
+    check(!Files.exists(preview))
+    val empty = Files.createFile(home.resolve("empty.mp4"))
+    check(runCatching { tools.preview(empty, preview, Stop()) }.isFailure)
+    check(Files.list(directory).use { it.findAny().isEmpty })
+    if (!windows) {
+        val privateMode = PosixFilePermissions.fromString("rwx------")
+        for (path in listOf(data, directory, workFolder(task))) check(Files.getPosixFilePermissions(path) == privateMode)
+        check(Files.getPosixFilePermissions(parent) == shared)
+        Files.createSymbolicLink(preview, keep)
+        check(cache.existing(task.id) == null)
+        check(runCatching { tools.preview(source, preview, Stop()) }.isFailure)
+        cache.remove(task.id)
+        check(Files.isSymbolicLink(preview) && Files.readString(keep) == "preserve")
+        Files.delete(preview)
+        Files.delete(directory)
+        Files.createSymbolicLink(directory, data)
+        check(cache.path(task.id) == null && CoverCache(data).path(task.id) == null)
+        cache.remove(task.id)
+        check(Files.readString(keep) == "preserve")
+        Files.delete(directory)
+        Files.createSymbolicLink(directory, parent)
+        check(runCatching { privateDirectory(directory) }.isFailure && Files.getPosixFilePermissions(parent) == shared)
+        Files.delete(directory)
+    }
+}
+
 private fun engine(tools: TestTools) {
     val folder = Files.createDirectories(dir.resolve("файлы и пробелы")).toRealPath()
     val info = tools.inspect(video,dir,Stop())
@@ -563,9 +614,7 @@ private fun engine(tools: TestTools) {
     val dest = publish(task, ready.copy(title="Пример"))
     check(Files.readString(sentinel)=="old" && dest.fileName.toString()=="Пример (1).mp4")
     check(Files.mismatch(dest,dir.resolve("seed.mp4")) == -1L)
-    val preview = folder.resolve("cover.jpg")
-    tools.preview(dest, preview,Stop())
-    check(ImageIO.read(preview.toFile()).width==320)
+    privateStorage(tools,task,dest)
     Library(dir).use { db ->
         check(db.enqueue(task))
         check(!db.enqueue(task.copy(id=java.util.UUID.randomUUID().toString())))
@@ -578,6 +627,19 @@ private fun engine(tools: TestTools) {
         check(db.forget(setOf(task.id),true)==1 && Files.readString(dest)=="replacement")
         db.complete(task,dest,"Пример")
         check(db.forget(setOf(task.id),true)==0 && !Files.exists(dest))
+        val shared = task.copy(url="https://disk.yandex.ru/d/fixture")
+        check(db.enqueue(shared))
+        Files.writeString(dest, "original")
+        db.complete(checkNotNull(db.claim()),dest,"Пример")
+        val retained = checkNotNull(db.lookup(task.id))
+        check(retained.task.url == "https://disk.yandex.ru/" && retained.identity != null)
+        val stamp = Files.getLastModifiedTime(dest)
+        Files.move(dest, folder.resolve("moved.mp4"))
+        Files.writeString(dest, "replaced")
+        Files.setLastModifiedTime(dest, stamp)
+        check(runCatching { verifiedFile(retained) }.isFailure)
+        check(db.forget(setOf(task.id), true) == 1 && db.lookup(task.id) == retained)
+        check(db.forget(setOf(task.id), false) == 0 && Files.readString(dest) == "replaced")
     }
     val canceled = Stop().apply { cancel() }
     check(runCatching { tools.download(task,canceled) {} }.exceptionOrNull() is InterruptedException)
@@ -620,7 +682,7 @@ fun main(args: Array<String>) {
     report.put("media_filters",true)
     println("Queue and library PASS")
     engine(tools)
-    report.put("download",true).put("preview",true).put("cleanup",true)
+    report.put("download",true).put("preview",true).put("cleanup",true).put("private_storage",true)
     println("Media PASS")
     if (audio) {
         mixedQueue(tools)

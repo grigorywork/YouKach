@@ -27,6 +27,15 @@ internal fun URI.parameter(name: String): String? {
 
 object Links {
     internal const val INPUT_LIMIT = 8192
+
+    // Completed files open by local URI. Neither signed links nor Disk share IDs are needed for that.
+    internal fun historySource(url: String): String = when {
+        url.startsWith("https://vkvideo.ru/") -> url.substringBefore('?')
+        url.startsWith("https://vk.com/video_ext.php?") -> url.substringBefore("&hash=")
+        url.startsWith("https://disk.") || url.startsWith("https://yadi.sk/") -> "https://disk.yandex.ru/"
+        else -> url
+    }
+
     private val prefix = Pattern.compile("""(?i)https?://|(?<![\w@./-])(?:[a-z0-9-]{1,64}\.){1,5}[a-z]{2,12}/""")
     private fun separator(c: Char): Boolean = when (c) {
         in '\t'..'\r', ' ', '<', '>', '"', '\'', '«', '»', '“', '”', '\u200B' -> true

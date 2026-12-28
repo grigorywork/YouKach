@@ -9,9 +9,11 @@ import java.io.File
 import java.util.UUID
 
 // Keep partial media out of cache eviction, public storage and device backups.
+private fun transferRoot(app: Application) = File(app.noBackupFilesDir, "transfers")
+
 // Only a derived, fixed-width identifier is ever used as a path component.
 internal fun partialFolder(app: Application, id: String): File =
-    File(File(app.noBackupFilesDir, "transfers"), UUID.nameUUIDFromBytes(id.toByteArray()).toString())
+    File(transferRoot(app), UUID.nameUUIDFromBytes(id.toByteArray()).toString())
 
 enum class Submission { ADDED, DUPLICATE, FAILED }
 
@@ -71,11 +73,12 @@ class TransferQueue(private val app: Application) {
     internal suspend fun awaitWrites() = withContext(io) { Unit }
 
     internal suspend fun prepare(id: String): File = withContext(io) {
-        partialFolder(app, id).also { check(it.mkdirs() || it.isDirectory) }
+        ensurePrivateDirectory(transferRoot(app))
+        partialFolder(app, id).also(::ensurePrivateDirectory)
     }
 
     private fun discard(id: String) {
-        storage.launch { partialFolder(app, id).deleteRecursively() }
+        storage.launch { discardTransfer(partialFolder(app, id)) }
     }
     // A playlist can still be adding rows after a bulk action on the downloads screen.
     private class Feed(val audio: Boolean, var paused: Boolean = false)
@@ -86,6 +89,10 @@ class TransferQueue(private val app: Application) {
     val wake=kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     init {
         storage.launch {
+            // TransferService waits for loaded before opening any new metadata file.
+            if (!runCatching { removeStaleMetadata(transferRoot(app)) }.getOrDefault(false)) {
+                warning.value = "Не удалось удалить временные данные загрузок."
+            }
             val past=runCatching { db.load() }.onFailure {
                 warning.value = "Не удалось прочитать историю загрузок."
             }.getOrDefault(emptyList())
@@ -284,7 +291,7 @@ class TransferQueue(private val app: Application) {
         }
     }
 
-    internal fun stopAll(filter: DownloadFilter = DownloadFilter.ALL) {
+    internal fun stopAll(filter: DownloadFilter) {
         stopFeeds(filter)
         updateBatch({ it.stage == Stage.WAIT && filter.accepts(it) }) {
             if (it.partialBytes > 0) discard(it.id)

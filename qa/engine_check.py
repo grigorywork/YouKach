@@ -47,7 +47,8 @@ def execute(case, base, work):
     src = work / 'metadata.json'
     src.write_text(json.dumps(info))
     selector = video['format_id'] if case=='silent' else video['format_id']+'+'+audio['format_id']
-    cmd = [sys.executable, str(ENGINE), '--ignore-config','--no-cache-dir','--load-info-json',
+    cmd = [sys.executable, str(ENGINE), '--ignore-config','--no-cache-dir',
+           '--no-plugin-dirs', '--no-remote-components', '--load-info-json',
            str(src), '--no-playlist','--no-warnings','--retries','0','--socket-timeout','4',
            '--no-simulate','--progress','--match-filter','!is_live','--merge-output-format',container,
            '--abort-on-unavailable-fragments','--concurrent-fragments','4','-f',selector,

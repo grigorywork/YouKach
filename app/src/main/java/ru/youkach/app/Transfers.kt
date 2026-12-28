@@ -37,7 +37,8 @@ data class Transfer @JvmOverloads constructor(
             else -> "На паузе · ${byteLabel(partialBytes)}"
         }
     }
-    fun json() = JSONObject().put("url",url).put("title",title).put("selector",selector).put("quality",quality)
+    fun json() = JSONObject().put("url", if (stage == Stage.FINISHED) Links.historySource(url) else url)
+        .put("title",title).put("selector",selector).put("quality",quality)
         .put("ext",ext).put("bytes",bytes).put("id",id).put("stage",stage.name).put("uri",uri).put("error",error).put("folder",folder)
         .put("partialBytes",partialBytes)
 

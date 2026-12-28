@@ -72,14 +72,14 @@ class QuickShareActivity : ComponentActivity() {
     }
 
     private fun enqueue(state: QuickShare.Prepare) {
-        if (state.automatic && !model.quickAuto) {
+        if (state.needsConfirmation(model.quickAuto)) {
             request.state = QuickShare.Confirm(state.url)
             return
         }
         val destination = model.folders.current.tree
         val permission = takeDownloadPermission(destination)
         if (permission != null) {
-            val prompt = QuickShare.Permission(state.url, notifications = Build.VERSION.SDK_INT >= 33)
+            val prompt = QuickShare.Permission(state, notifications = Build.VERSION.SDK_INT >= 33)
             request.prompt = prompt
             request.state = prompt
             try {
@@ -111,7 +111,7 @@ class QuickShareActivity : ComponentActivity() {
         val prompting = request.prompt != null
         LaunchedEffect(foreground, state, file, prompting) {
             if (!foreground || prompting) return@LaunchedEffect
-            if (state is QuickShare.Prepare && state.automatic) delay(1500)
+            if (state is QuickShare.Prepare && state.waitForCancel) delay(1500)
             if (isFinishing || request.state != state || !hasWindowFocus() ||
                 lifecycle.currentState != Lifecycle.State.RESUMED) return@LaunchedEffect
             if (state is QuickShare.Prepare) enqueue(state)

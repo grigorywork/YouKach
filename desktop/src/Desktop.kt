@@ -24,19 +24,12 @@ fun main(args: Array<String>) {
     Application.launch(Desktop::class.java, *args)
 }
 
-internal fun dataDirectory(): Path {
-    val home = Path.of(System.getProperty("user.home"))
-    val parent = if (windows) System.getenv("LOCALAPPDATA")?.let(Path::of) ?: home.resolve("AppData/Local")
-        else System.getenv("XDG_DATA_HOME")?.let(Path::of)?.takeIf { it.isAbsolute } ?: home.resolve(".local/share")
-    return Files.createDirectories(parent.resolve("YouKach"))
-}
-
 class Desktop : Application() {
     private var lock: FileChannel? = null
     private var screen: WindowView? = null
     override fun start(stage: StageFX) {
         val home = dataDirectory()
-        val handle = FileChannel.open(home.resolve("instance.lock"), CREATE, WRITE)
+        val handle = FileChannel.open(home.resolve("instance.lock"), CREATE, WRITE, LinkOption.NOFOLLOW_LINKS)
         lock = handle
         if (handle.tryLock() == null) {
             Alert(Alert.AlertType.INFORMATION, "YouKach уже работает. Вставьте ссылку в открытое окно.").showAndWait()
@@ -584,10 +577,11 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             setMinSize(width,height);setMaxSize(width,height)
             clip = Rectangle(width,height).apply { arcWidth=20.0; arcHeight=20.0 }
         }
-        val image = queue.cache.resolve(t.id+".jpg")
-        if (finished && !t.isAudio && Files.isRegularFile(image)) {
-            val picture = thumbnails.getOrPut(t.id) { Image(image.toUri().toString(),true) }
-            thumb.children.add(ImageView(picture).apply { fitWidth=width;fitHeight=height })
+        if (finished && !t.isAudio) {
+            val picture = thumbnails[t.id] ?: queue.covers.existing(t.id)?.let {
+                Image(it.toUri().toString(),true).also { image -> thumbnails[t.id] = image }
+            }
+            if (picture != null) thumb.children.add(ImageView(picture).apply { fitWidth=width;fitHeight=height })
         }
         if (finished) {
             thumb.cursor=Cursor.HAND
@@ -650,7 +644,6 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val sub = label(source + "   ·   " + when(t.stage) {
             Stage.FINISHED -> byteLabel(t.bytes)
             Stage.FAILED -> item.error
-            Stage.CANCELED -> "Отменено"
             else -> t.status
         }, if (t.stage==Stage.FAILED) "bad" else "small").apply {
             isWrapText = !thin && t.stage == Stage.FAILED

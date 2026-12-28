@@ -22,6 +22,7 @@ class PlayerProbe : Instrumentation() {
         val folder = app.folders.current
         try {
             check(folder.name == "YouKachQA" && Build.HARDWARE in setOf("ranchu", "goldfish"))
+            checkDocumentBoundary(app)
             for (ext in listOf("mp4", "m4a", "mp3")) {
                 val file = File.createTempFile("player-check", ".$ext", app.cacheDir)
                 try {
@@ -37,6 +38,35 @@ class PlayerProbe : Instrumentation() {
             result.putString("line", e.stackTrace.firstOrNull { it.fileName == "PlayerProbe.kt" }.toString())
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    // Synthetic URIs only. No provider is called for these cases.
+    private fun checkDocumentBoundary(app: YouKach) {
+        result.putString("phase", "documentBoundary")
+        val tree = DocumentsContract.buildTreeDocumentUri("example.documents", "disk:folder/one")
+        val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, "audio/subdirectory")
+        val file = DocumentsContract.buildDocumentUriUsingTree(tree, "opaque:folder/item.mp4")
+        val saved = Transfer(Links.WATCH + "abcdefghijk", "QA", "18", 180, "mp4", 10L,
+            stage = Stage.FINISHED, folder = tree.toString(), uri = file.toString())
+        check(isTreeDocument(tree, file, parent))
+        check(savedDocument(app.packageName, saved) == file)
+        check(!isTreeDocument(tree, parent, parent))
+        for (invalid in listOf(
+            root, tree, file.buildUpon().authority("other.documents").build(),
+            file.buildUpon().appendQueryParameter("mode", "other").build(),
+            file.buildUpon().fragment("other").build(),
+            DocumentsContract.buildDocumentUriUsingTree(
+                DocumentsContract.buildTreeDocumentUri("example.documents", "other"), "opaque:folder/item.mp4")
+        )) {
+            check(!isTreeDocument(tree, invalid, parent))
+            check(savedDocument(app.packageName, saved.copy(uri = invalid.toString())) == null)
+        }
+        check(savedDocument(app.packageName, saved.copy(folder = "$tree?extra=1")) == null)
+        check(savedDocument(app.packageName, saved.copy(folder = root.toString())) == null)
+        val legacy = saved.copy(folder = "", uri = "content://${app.packageName}.files/videos/QA.mp4")
+        check(savedDocument(app.packageName, legacy)?.toString() == legacy.uri)
+        result.putString("documentBoundary", "PASS")
     }
 
     private fun verify(app: YouKach, file: File, tree: String) {

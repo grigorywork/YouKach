@@ -5,6 +5,7 @@ import org.junit.Test
 
 class QuickShareTest {
     private val canonical = Links.WATCH + "abcdefghijk"
+    private val manual = QuickShare.Prepare(canonical, false)
     private val link = Links.firstSupported("Текст https://youtu.be/abcdefghijk?list=PLabcdefghij&si=sample")
 
     @Test fun requiresConsentAndDropsCaption() {
@@ -50,14 +51,29 @@ class QuickShareTest {
     }
 
     @Test fun decliningNotificationsStillStartsOnlyTheConfirmedVideo() {
-        val prompt = QuickShare.Permission(canonical, notifications = true)
-        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, false))
-        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, true))
+        val prompt = QuickShare.Permission(manual, notifications = true)
+        assertEquals(manual, prompt.result(prompt, false))
+        assertEquals(manual, prompt.result(prompt, true))
+        assertFalse(manual.needsConfirmation(autoEnabled = false))
+    }
+
+    @Test fun revokingAutoStartDuringAPermissionPromptRequiresConfirmation() {
+        val request = QuickShare.receive(link, true) as QuickShare.Prepare
+        assertTrue(request.waitForCancel)
+        for (notifications in listOf(false, true)) {
+            val prompt = QuickShare.Permission(request, notifications)
+            val next = prompt.result(prompt, true) as QuickShare.Prepare
+            assertTrue(next.needsConfirmation(autoEnabled = false))
+            assertFalse(next.needsConfirmation(autoEnabled = true))
+            assertFalse(next.waitForCancel)
+            if (notifications) assertEquals(next, prompt.result(prompt, false))
+            else assertTrue(prompt.result(prompt, false) is QuickShare.Problem)
+        }
     }
 
     @Test fun oldPermissionReplyCannotStartAnotherRequestEvenForSameAddress() {
-        val prompt = QuickShare.Permission(canonical, notifications = true)
-        val replacement = QuickShare.Permission(canonical, notifications = true)
+        val prompt = QuickShare.Permission(manual, notifications = true)
+        val replacement = QuickShare.Permission(manual, notifications = true)
         assertSame(replacement, prompt.result(replacement, true))
         val other = QuickShare.Confirm(Links.WATCH + "abcdefghijl")
         assertSame(other, prompt.result(other, false))
@@ -66,8 +82,8 @@ class QuickShareTest {
     }
 
     @Test fun storageAccessIsStillRequiredOnLegacyDevices() {
-        val prompt = QuickShare.Permission(canonical, notifications = false)
+        val prompt = QuickShare.Permission(manual, notifications = false)
         assertTrue(prompt.result(prompt, false) is QuickShare.Problem)
-        assertEquals(QuickShare.Prepare(canonical, false), prompt.result(prompt, true))
+        assertEquals(manual, prompt.result(prompt, true))
     }
 }

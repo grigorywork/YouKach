@@ -1,11 +1,14 @@
 package ru.youkach.app
 
 import java.nio.file.*
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.sql.DriverManager
 import java.sql.ResultSet
+import java.util.HexFormat
 
 internal const val PAGE_SIZE = 30
-internal data class Item(val task: Transfer, val error: String, val path: String, val stamp: Long)
+internal data class Item(val task: Transfer, val error: String, val path: String, val stamp: Long, val identity: String?)
 internal data class Page<T>(val rows: List<T>, val count: Int, val index: Int) {
     val hasNext get() = (index + 1) * PAGE_SIZE < count
 }
@@ -43,6 +46,7 @@ internal class Library(val home: Path) : AutoCloseable {
             }
             if ("partial" !in fields) sql.execute("ALTER TABLE jobs ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
             if ("audioProof" !in fields) sql.execute("ALTER TABLE jobs ADD COLUMN audioProof TEXT")
+            if ("fileIdentity" !in fields) sql.execute("ALTER TABLE jobs ADD COLUMN fileIdentity TEXT")
             // Install the replacement first. A URL may reserve one video and one job per audio format.
             sql.execute("""CREATE UNIQUE INDEX IF NOT EXISTS reserved_formats
                 ON jobs(url,CASE WHEN $AUDIO_SQL THEN ext ELSE '' END) WHERE stage IN ('WAIT','FETCHING','PAUSED')""")
@@ -72,7 +76,8 @@ internal class Library(val home: Path) : AutoCloseable {
     private fun item(r: ResultSet) = Item(
         Transfer(r.getString("url"), r.getString("title"), r.getString("selector"), r.getInt("quality"),
             r.getString("ext"), r.getLong("bytes"), r.getString("id"), Stage.valueOf(r.getString("stage")),
-            folder = r.getString("folder"), partialBytes = r.getLong("partial")), r.getString("error"), r.getString("path"), r.getLong("stamp"))
+            folder = r.getString("folder"), partialBytes = r.getLong("partial")), r.getString("error"),
+            r.getString("path"), r.getLong("stamp"), r.getString("fileIdentity"))
 
     fun preference(key: String) = query("SELECT value FROM settings WHERE key=?", key) { it.getString(1) }.firstOrNull()
     fun preference(key: String, value: String) {
@@ -191,8 +196,10 @@ internal class Library(val home: Path) : AutoCloseable {
     }
     fun fail(id: String, reason: String) = update("UPDATE jobs SET stage='FAILED',error=? WHERE id=? AND stage='FETCHING'", reason, id)
     fun complete(t: Transfer, file: Path, title: String) {
-        check(update("""UPDATE jobs SET stage='FINISHED',partial=0,audioProof=NULL,bytes=?,path=?,title=?,stamp=? WHERE id=?""",
-            Files.size(file), file.toString(), title, Files.getLastModifiedTime(file).toMillis(), t.id) == 1)
+        val saved = savedFile(file)
+        check(update("""UPDATE jobs SET stage='FINISHED',partial=0,audioProof=NULL,url=?,bytes=?,path=?,
+            title=?,stamp=?,fileIdentity=? WHERE id=?""", Links.historySource(t.url), saved.size(), file.toString(),
+            title, saved.lastModifiedTime().toMillis(), fileIdentity(file, saved), t.id) == 1)
     }
     fun lookup(id: String) = query("SELECT * FROM jobs WHERE id=?", id, row=::item).firstOrNull()
     fun forget(ids: Set<String>, deleteFiles: Boolean): Int {
@@ -220,17 +227,35 @@ internal fun Transfer.validOutput() = when {
 
 internal fun Transfer.accepts(ext: String) = if (isAudio) ext == this.ext else ext in videoTypes
 
+private fun savedFile(file: Path): BasicFileAttributes =
+    Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS).also { require(it.isRegularFile) }
+
+// Prevent accidental deletion of a replacement with the same size and timestamp.
+// Windows' basic attributes can omit the file key. Use a bounded sample there, never a multi-GB reread.
+private fun fileIdentity(file: Path, attributes: BasicFileAttributes): String {
+    if ("unix" in file.fileSystem.supportedFileAttributeViews()) {
+        val id = Files.readAttributes(file, "unix:dev,ino", LinkOption.NOFOLLOW_LINKS)
+        return "unix/${id["dev"]}/${id["ino"]}"
+    }
+    val prefix = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS).use { it.readNBytes(4096) }
+    val digest = MessageDigest.getInstance("SHA-256").digest(prefix)
+    return "created/${attributes.creationTime()}/${HexFormat.of().formatHex(digest)}"
+}
+
 internal fun verifiedFile(item: Item): Path {
     val file = Path.of(item.path)
     val folder = Path.of(item.task.folder)
     require(item.task.stage == Stage.FINISHED && file.isAbsolute && file.parent == folder &&
         item.task.accepts(file.fileName.toString().substringAfterLast('.').lowercase()) &&
-        file.normalize() == file && folder.toRealPath() == folder && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) &&
-        Files.size(file) == item.task.bytes && Files.getLastModifiedTime(file).toMillis() == item.stamp)
+        file.normalize() == file && folder.toRealPath() == folder)
+    val current = savedFile(file)
+    require(current.size() == item.task.bytes && current.lastModifiedTime().toMillis() == item.stamp)
+    // History from earlier versions has no identity and retains its previous checks.
+    require(item.identity == null || item.identity == fileIdentity(file, current))
     return file
 }
 
-private val jobId = Regex("[0-9a-f-]{32,36}")
+internal val jobId = Regex("[0-9a-f-]{32,36}")
 
 internal fun workFolder(t: Transfer): Path {
     require(t.id.matches(jobId))

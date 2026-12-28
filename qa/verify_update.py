@@ -10,6 +10,32 @@ from verify_release import inspect, ARCHES
 EXPECTED = {'INTERNET','WRITE_EXTERNAL_STORAGE','POST_NOTIFICATIONS',
             'FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC'}
 
+def storage_policy(apk, manifest, provider):
+    """Inspect what the release actually references, even after resource path shortening."""
+    resources = sp.check_output(['aapt2', 'dump', 'resources', str(apk)], text=True)
+
+    def compiled(name, owner, attribute):
+        resource, path = re.search(
+            rf'(?m)^\s*resource (0x[0-9a-f]+) xml/{name}\s*\n\s*\(\) \(file\) (\S+)', resources
+        ).groups()
+        assert re.search(rf'android:{attribute}\(.*?\)=@{resource}$', owner, re.M), name
+        return sp.check_output(['aapt', 'dump', 'xmltree', str(apk), path], text=True)
+
+    assert '"ru.youkach.app.files"' in provider and '"android.support.FILE_PROVIDER_PATHS"' in provider
+    paths = compiled('paths', provider, 'resource')
+    assert re.findall(r'^\s*E: (\S+)', paths, re.M) == ['paths', 'external-path']
+    assert 'A: name="videos"' in paths and 'A: path="Download/YouKach/"' in paths
+    assert re.search(r'android:fullBackupContent\(.*?\)=\(type 0x12\)0x0$', manifest, re.M)
+    rules = compiled('extraction_rules', manifest, 'dataExtractionRules')
+    groups = re.split(r'^  E: (\S+) ', rules, flags=re.M)
+    assert groups[1::2] == ['cloud-backup', 'device-transfer']
+    for section in groups[2::2]:
+        assert re.findall(r'^    E: (\S+)', section, re.M) == ['exclude'] * 3
+        assert set(re.findall(r'A: domain="([^"]+)"', section)) == {'root', 'database', 'sharedpref'}
+        assert section.count('A: path="."') == 3
+    return dict(legacyPath='Download/YouKach/', cloudBackupExcluded=True, deviceTransferExcluded=True)
+
+
 def manifest_report(apk, code):
     xml = sp.check_output(['aapt','dump','xmltree',str(apk),'AndroidManifest.xml'],text=True)
     for attribute in ('allowBackup','usesCleartextTraffic'):
@@ -43,8 +69,12 @@ def manifest_report(apk, code):
     assert exported == public, exported
     assert {'ru.youkach.app.PlayerActivity','ru.youkach.app.TransferService','androidx.core.content.FileProvider'} <= hidden, hidden
     assert not set(protected)-{'androidx.profileinstaller.ProfileInstallReceiver'}
-    return dict(permissions=sorted(permissions), writeThroughApi=28, public=sorted(exported),
+    report = dict(permissions=sorted(permissions), writeThroughApi=28, public=sorted(exported),
                 systemProtected=sorted(protected), private=sorted(hidden),backup=False,cleartext=False)
+    if code >= 18:
+        provider = next(block for block in components if 'androidx.core.content.FileProvider' in block)
+        report['storage'] = storage_policy(apk, xml, provider)
+    return report
 
 def verify_update(folder):
     report={}

@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
-import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -184,13 +183,7 @@ internal fun savedDocument(packageName: String, task: Transfer): Uri? {
         uri.fragment != null || uri.userInfo != null || uri.port != -1) return null
     val path = uri.pathSegments
     val valid = when {
-        task.folder.isNotEmpty() -> {
-            val tree = task.folder.toUri()
-            tree.scheme == "content" && tree.authority == uri.authority &&
-                tree.pathSegments.size == 2 && DocumentsContract.isTreeUri(tree) &&
-                path.size == 4 && path[0] == "tree" && path[1] == tree.lastPathSegment &&
-                path[2] == "document" && path[3] != path[1] && path[3].isNotBlank()
-        }
+        task.folder.isNotEmpty() -> isTreeDocument(task.folder.toUri(), uri)
         uri.authority == MediaStore.AUTHORITY ->
             path.size == 3 && path[0] in setOf("external", "external_primary") && path[1] == "downloads" &&
                 path[2].toLongOrNull()?.let { it > 0 } == true && uri.query == null

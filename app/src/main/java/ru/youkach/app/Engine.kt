@@ -2,7 +2,6 @@ package ru.youkach.app
 
 import android.content.Context
 import android.os.SystemClock
-import androidx.core.content.edit
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -11,11 +10,12 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.util.UUID
 
 object Engine {
     const val VERSION = "2026.12.12"
-    private const val EXPECTED_BYTES = 3_080_686L
     private val cache = MetadataCache(SystemClock::elapsedRealtime)
     @Volatile internal var ready = false
         private set
@@ -23,29 +23,10 @@ object Engine {
     @Synchronized fun warm(context: Context) {
         if (ready) return
         val app = context.applicationContext
-        installRuntime(app)
+        YtDlpRuntime.install(app.noBackupFilesDir) { app.resources.openRawResource(R.raw.ytdlp) }
         YoutubeDL.init(app)
         FFmpeg.init(app)
         ready = true
-    }
-
-    private fun installRuntime(app: Context) {
-        val prefs = app.getSharedPreferences("runtime", Context.MODE_PRIVATE)
-        val root = File(app.noBackupFilesDir, YoutubeDL.baseName)
-        val dir = File(root, YoutubeDL.ytdlpDirName)
-        val binary = File(dir, YoutubeDL.ytdlpBin)
-        if (prefs.getString("version", null) == VERSION && binary.length() == EXPECTED_BYTES) return
-        check(dir.mkdirs() || dir.isDirectory)
-        val temp = File(dir, "yt-dlp.tmp")
-        try {
-            app.resources.openRawResource(R.raw.ytdlp).use { input ->
-                temp.outputStream().use { out -> check(input.copyTo(out) == EXPECTED_BYTES) }
-            }
-            check(temp.renameTo(binary))
-            prefs.edit { putString("version", VERSION) }
-        } finally {
-            temp.delete()
-        }
     }
 
     suspend fun list(context: Context, url: String, onRow: (String) -> Unit) {
@@ -79,13 +60,17 @@ object Engine {
                 return@withContext AudioConversion.finish(context, t, source, report)
             }
             val json = if (t.selector == "auto" || partial > 0) null else cache.take(t.url)
-            val metadata = json?.let { File(dir, "metadata.json") }
+            val metadata = json?.let { File(dir, METADATA_FILE) }
             try {
-                if (metadata != null) metadata.writeText(requireNotNull(json))
+                if (metadata != null) {
+                    Files.newBufferedWriter(metadata.toPath(), Charsets.UTF_8, CREATE_NEW).use {
+                        it.write(requireNotNull(json))
+                    }
+                }
                 fetch(t, dir, metadata, report)
             } catch (e: YoutubeDLException) {
                 // A previously inspected media URL may expire while the transfer is queued.
-                if (metadata == null || !e.message.orEmpty().contains("403")) throw e
+                if (metadata == null || httpStatus(e.message.orEmpty()) != 403) throw e
                 fetch(t, dir, null, report)
             } finally {
                 metadata?.delete()

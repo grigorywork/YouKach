@@ -7,6 +7,23 @@ class SharingAndFolderTest {
     private val tree = "content://documents/tree/test"
     private val url = "https://vkvideo.ru/video-100_20"
 
+    @Test fun folderLabelsCannotInsertControlCharactersOrExtraLines() {
+        assertEquals("Кино", folderLabel(" Ки\u202Eно\nдругая папка"))
+        assertEquals("Выбранная папка", folderLabel("\u2066\t"))
+        assertEquals("a".repeat(99), folderLabel("a".repeat(99) + "\uD83C\uDFAC"))
+    }
+
+    @Test fun onlyEmptyDocumentsAreEligibleForWritingAndRollback() {
+        val id = "opaque:folder/item"
+        assertTrue(isNewDocument(id, id, "video/mp4", 0L))
+        assertTrue(isNewDocument(id, id, "application/octet-stream", null))
+        assertTrue(isNewDocument(id, id, "audio/mpeg", -1L))
+        assertFalse(isNewDocument(id, id, "vnd.android.document/directory", 0L))
+        assertFalse(isNewDocument(id, "other", "video/mp4", 0L))
+        assertFalse(isNewDocument(id, id, null, 0L))
+        assertFalse(isNewDocument(id, id, "video/mp4", 1L))
+    }
+
     @Test fun firstPasteSelectsUrlAndIgnoresSurroundingText() {
         assertEquals(url, Links.firstPasted(sequenceOf(null, "подпись", "Смотри\n«$url»\u200B"))?.original)
         assertNull(Links.firstPasted(sequenceOf("письмо", "content://provider/document/7")))

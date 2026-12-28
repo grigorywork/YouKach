@@ -77,12 +77,14 @@ class InputProbe : Instrumentation() {
     }
 
     private fun exercise() {
-        val home = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val home = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .putExtra(Intent.EXTRA_TEXT, "sample").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val testLink = "https://vkvideo.ru/video-123_456"
         val uriLink = "https://vk.com/clip-777_111"
         val model = ViewModelProvider(home as MainActivity)[ScreenModel::class.java]
         val clip = home.getSystemService(ClipboardManager::class.java)
         until("home", 100_000) { home.hasWindowFocus() && editor(uiAutomation.rootInActiveWindow) != null }
+        check(!home.intent.hasExtra(Intent.EXTRA_TEXT))
         val original = clip.primaryClip
         try {
             runOnMainSync { clip.setPrimaryClip(ClipData.newPlainText("sample", "Видео «$testLink»")) }
@@ -136,6 +138,16 @@ class InputProbe : Instrumentation() {
                 type = "text/plain"
                 clipData = ClipData.newRawUri("test", "content://example.test/data?source=$other".toUri())
             }.sharedLink() == null)
+            runOnMainSync {
+                target.startActivity(Intent(target, ShareActivity::class.java).apply {
+                    putExtra("downloads", true)
+                    putExtra(Intent.EXTRA_TEXT, other)
+                    clipData = ClipData.newPlainText("sample", other)
+                })
+            }
+            until("unsupportedAction") { received.input.isEmpty() && received.problem != null }
+            check(received.route == Route.HOME && !received.loading)
+            check(target.intent.clipData == null && target.intent.extras == null)
             val playlist = "https://vkvideo.ru/video/playlist/-900_45"
             runOnMainSync {
                 target.startActivity(Intent(target, ShareActivity::class.java).apply {

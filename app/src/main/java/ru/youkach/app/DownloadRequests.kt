@@ -41,6 +41,9 @@ internal object DownloadRequests {
         } else YoutubeDLRequest(url)
         return command
             .addOption("--ignore-config")
+            .addOption("--no-plugin-dirs")
+            .addOption("--no-remote-components")
+            .addOption("--no-cache-dir")
             .addOption(if (Links.collection(url)) "--yes-playlist" else "--no-playlist")
             .addOption("--no-warnings")
             .addOption("--socket-timeout", 15)

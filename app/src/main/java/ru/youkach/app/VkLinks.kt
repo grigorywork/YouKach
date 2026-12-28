@@ -26,7 +26,7 @@ internal object VkLinks {
     private val embedHash = Regex("[a-zA-Z0-9_]{5,64}")
 
     // Some flat rows carry a VK URL without a separate id. Rebuild a clean video URL.
-    fun entryUrl(id: String, candidate: String? = null): String? {
+    fun entryUrl(id: String, candidate: String?): String? {
         val key = if (id.isNotBlank()) id else {
             if (candidate.isNullOrEmpty() || candidate.length > Links.INPUT_LIMIT) return null
             val uri = runCatching { URI(candidate) }.getOrNull() ?: return null

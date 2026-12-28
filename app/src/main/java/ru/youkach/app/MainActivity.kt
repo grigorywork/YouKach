@@ -190,7 +190,7 @@ open class MainActivity: ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if(savedInstanceState==null) route(intent)
+        route(if (savedInstanceState == null) intent else null)
         setContent {
             Style(model) {
                 val view=LocalView.current
@@ -243,20 +243,21 @@ open class MainActivity: ComponentActivity() {
         return false
     }
 
-    private fun route(intent:Intent) {
-        if(share && intent.action==Intent.ACTION_SEND) {
-            val url = intent.sharedLink()
+    private fun route(incoming: Intent?) {
+        // Do not retain a caller's ClipData or extras, including on recreation or an unsupported action.
+        setIntent(Intent(this, javaClass))
+        if (incoming == null) return
+        if (share) {
+            val url = incoming.sharedLink()
             if (url == null) {
                 model.edit("")
                 model.problem = "В сообщении нет ссылки на поддерживаемое видео."
             } else model.paste(url)
-            // A sender may suggest an address, but only the user may start the request.
-            // Discard the original caption, ClipData and any unrelated extras.
-            setIntent(Intent(this, ShareActivity::class.java))
-        } else if (intent.getBooleanExtra("downloads", false)) {
+        } else if (incoming.action == null &&
+            runCatching { incoming.getBooleanExtra("downloads", false) }.getOrDefault(false)) {
             model.route = Route.DOWNLOADS
         }
     }
-    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);route(intent) }
+    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);route(intent) }
 }
 class ShareActivity:MainActivity()

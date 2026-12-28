@@ -52,7 +52,7 @@ internal fun Context.bannerAccess(): BannerAccess = try {
 
 // An accepted share is a single event. Progress, retries, playlist entries and completion
 // stay on the existing quiet service channel. No video title or source URL is exposed.
-internal fun Context.announceQuickDownload(id: String, audio: Boolean = false): BannerAccess {
+internal fun Context.announceQuickDownload(id: String, audio: Boolean): BannerAccess {
     if (Build.VERSION.SDK_INT >= 33 &&
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         return BannerAccess.APP_DISABLED

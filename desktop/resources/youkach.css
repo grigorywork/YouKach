@@ -21,7 +21,6 @@
 .small { -fx-text-fill: -dim; -fx-font-size: 13px; }
 .meta { -fx-text-fill: -dim; -fx-font-size: 14px; }
 .count { -fx-text-fill: -mint; -fx-font-weight: bold; }
-.dim .glyph { -fx-stroke: -dim; }
 .bad { -fx-text-fill: -bad; -fx-font-size: 14px; }
 .scroll-pane, .scroll-pane > .viewport, .scroll-bar, .scroll-bar .track { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
 .scroll-bar .thumb { -fx-background-color: -hair; -fx-background-radius: 12; }
@@ -34,7 +33,7 @@
 .tool:hover .glyph { -fx-stroke: -mint; }
 .button.muted { -fx-background-color: -subtle; }
 .button.pill { -fx-background-radius: 30; -fx-padding: 10 18; -fx-background-color: -pill; -fx-text-fill: -mint; }
-.pill .glyph, .link .glyph, .drop .glyph { -fx-stroke: -mint; }
+.pill .glyph, .link .glyph { -fx-stroke: -mint; }
 .button.pill:hover, .button.muted:hover { -fx-background-color: -highlight; }
 .button.primary { -fx-background-color: -mint; -fx-text-fill: -on-mint; -fx-padding: 15 24; -fx-background-radius: 15; -fx-font-size: 15px; }
 .primary .glyph { -fx-stroke: -on-mint; -fx-stroke-width: 2.3; }

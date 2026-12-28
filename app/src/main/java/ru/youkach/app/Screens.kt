@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.*
-import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 fun duration(seconds:Int):String {
@@ -47,14 +46,13 @@ fun duration(seconds:Int):String {
 
 private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatchers.IO){
     runCatching {
-        val url=URL(link)
-        if(url.protocol!="https" || url.userInfo!=null || url.port != -1 ||
-            !VideoSites.coverHost(url.host))return@withContext null
+        val url=VideoSites.coverUrl(link) ?: return@withContext null
         val conn=url.openConnection() as HttpsURLConnection
         conn.instanceFollowRedirects=false
+        conn.useCaches=false
         conn.connectTimeout=6000;conn.readTimeout=6000
         try {
-            if(conn.responseCode!=200)return@withContext null
+            if(conn.responseCode!=200 || !VideoSites.acceptsCover(conn.contentLengthLong, conn.contentType))return@withContext null
             val bytes=conn.inputStream.use { input ->
                 val out=java.io.ByteArrayOutputStream()
                 val buf=ByteArray(8192)
@@ -62,7 +60,7 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
                     currentCoroutineContext().ensureActive()
                     val n=input.read(buf)
                     if(n<0)break
-                    if(out.size()+n>4*1024*1024)return@withContext null
+                    if(out.size()+n>VideoSites.MAX_COVER_BYTES)return@withContext null
                     out.write(buf,0,n)
                 }
                 out.toByteArray()

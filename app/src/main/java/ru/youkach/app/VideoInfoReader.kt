@@ -160,7 +160,7 @@ internal object VideoInfoReader {
             when (key) {
                 "title" -> title = string()
                 "description" -> if (title == null) description = string()
-                "thumbnail" -> thumbnail = string()
+                "thumbnail" -> thumbnail = string()?.takeIf { it.length <= Links.INPUT_LIMIT }
                 "duration" -> seconds = valueAsInt
                 "has_drm" -> if (valueAsBoolean || valueAsString.equals("true", true))
                     throw UserProblem("Защищённая запись недоступна для скачивания.")
@@ -173,8 +173,8 @@ internal object VideoInfoReader {
         if (currentToken() != JsonToken.END_OBJECT || nextToken() != null) throw IOException()
         if (isLive) throw UserProblem("Дождитесь окончания трансляции и обработки записи.")
         if (!formats && hasFile) tracks.add(direct, direct = true)
-        val label = title ?: description ?: "Видео из ${platformName(url)}"
-        return Video(url, displayTitle(label).ifBlank { "Видео" }, thumbnail, seconds, tracks.options(), tracks.audio())
+        val label = displayTitle(title ?: description.orEmpty()).ifBlank { "Видео из ${platformName(url)}" }
+        return Video(url, label, thumbnail, seconds, tracks.options(), tracks.audio())
     }
 
     fun read(url: String, data: String): Video = try {

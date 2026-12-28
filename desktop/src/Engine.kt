@@ -88,7 +88,7 @@ internal open class Tools(val bin: Path) {
     }
 
     private fun run(url: String, args: List<String>, dir: Path, stop: Stop, line: (String) -> Unit) {
-        val base = listOf(tool("yt-dlp"), "--ignore-config", "--no-plugin-dirs", "--no-warnings",
+        val base = listOf(tool("yt-dlp"), "--ignore-config", "--no-plugin-dirs", "--no-remote-components", "--no-warnings",
             "--no-cache-dir", "--compat-options", "no-certifi", "--encoding", "utf-8", "--socket-timeout", "18", "--retries", "2",
             "--extractor-retries", "1", "--ffmpeg-location", bin.toAbsolutePath().toString(),
             "--js-runtimes", "deno:" + tool("deno"), if (Links.collection(url)) "--yes-playlist" else "--no-playlist")
@@ -154,9 +154,7 @@ internal open class Tools(val bin: Path) {
                  report: (DownloadProgress) -> Unit): Ready {
         stop.check()
         require(Links.extract(t.url) == t.url && !Links.collection(t.url) && t.validOutput())
-        val work = workFolder(t)
-        if (!Files.exists(work, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(work)
-        require(Files.isDirectory(work, LinkOption.NOFOLLOW_LINKS) && work.toRealPath() == work)
+        val work = privateDirectory(workFolder(t))
         Files.list(work).use { paths ->
             if (!paths.allMatch { it.fileName.toString().startsWith("clip.") && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }) {
                 if (t.isAudio) throw changedAudio()
@@ -232,7 +230,7 @@ internal open class Tools(val bin: Path) {
             run(t.url, args, work, stop) { line ->
                 if (line.startsWith("YKTITLE|")) {
                     val value = runCatching { JSONTokener(line.substringAfter('|')).nextValue() as? String }.getOrNull()
-                    if (!value.isNullOrBlank()) name = displayTitle(value)
+                    if (!value.isNullOrBlank()) name = displayTitle(value).ifBlank { t.title }
                 } else if (line.startsWith("YKFILE|")) {
                     val path = JSONTokener(line.substringAfter('|')).nextValue() as String
                     completed = work.resolve(path).normalize()
@@ -296,9 +294,26 @@ internal open class Tools(val bin: Path) {
     }
 
     fun preview(file: Path, output: Path, stop: Stop) {
-        execute(listOf(tool("ffmpeg"), "-nostdin", "-v", "error", "-protocol_whitelist", "file",
-            "-i", file.toString(), "-frames:v", "1", "-vf", "scale=320:180:force_original_aspect_ratio=increase,crop=320:180",
-            "-threads", "1", "-y", output.toString()), output.parent, stop) {}
+        stop.check()
+        require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && file.toRealPath() == file)
+        require(plainDirectory(output.parent))
+        if (!Files.notExists(output, LinkOption.NOFOLLOW_LINKS)) throw FileAlreadyExistsException(output.toString())
+        // Give FFmpeg only a fresh local name. A failed render must never remove an existing cover.
+        val temp = Files.createTempDirectory(output.parent, ".preview-")
+        val frame = temp.resolve("frame.jpg")
+        try {
+            execute(listOf(tool("ffmpeg"), "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+                "-i", file.toString(), "-frames:v", "1", "-vf", "scale=320:180:force_original_aspect_ratio=increase,crop=320:180",
+                "-threads", "1", "-n", frame.fileName.toString()), temp, stop) {}
+            stop.check()
+            check(plainDirectory(temp) && Files.isRegularFile(frame, LinkOption.NOFOLLOW_LINKS) && Files.size(frame) > 0)
+            Files.move(frame, output)
+        } finally {
+            if (plainDirectory(temp)) {
+                Files.deleteIfExists(frame)
+                Files.deleteIfExists(temp)
+            }
+        }
     }
 }
 
