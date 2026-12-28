@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=YouKach
+GenericName=Video and audio downloader
+GenericName[ru]=Загрузка видео и аудио
+Comment=Save video and audio from links
+Comment[ru]=Сохраняйте видео и аудио по ссылке
+Exec=/usr/bin/youkach
+TryExec=/usr/bin/youkach
+Icon=youkach
+Terminal=false
+StartupNotify=false
+Categories=Network;FileTransfer;
+Keywords=Video;Audio;Playlist;Downloads;
+Keywords[ru]=Видео;Аудио;Плейлист;Загрузки;

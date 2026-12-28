@@ -528,6 +528,11 @@ fun main(args: Array<String>) {
     }
     val env = mutableMapOf<String,String>()
     configureDownloadTrust(env)
+    val fedora = "/etc/pki/java/cacerts"
+    val extracted = "/etc/pki/ca-trust/extracted/java/cacerts"
+    check(systemJavaTrustStore { it == fedora || it == extracted } == fedora)
+    check(systemJavaTrustStore { it == extracted } == extracted)
+    check(systemJavaTrustStore { false } == null)
     if (windows) check(env.isEmpty())
     else if (Files.isReadable(Path.of("/etc/ssl/certs/ca-certificates.crt"))) {
         check(env["SSL_CERT_FILE"] == "/etc/ssl/certs/ca-certificates.crt")

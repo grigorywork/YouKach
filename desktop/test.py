@@ -1,5 +1,6 @@
 """Run an offline end-to-end test of the built desktop code. The only server is loopback."""
 import argparse
+import filecmp
 from array import array
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -125,7 +126,10 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),V
     thread = threading.Thread(target=listener.serve_forever,daemon=True)
     thread.start()
     try:
-        shutil.copyfile(OUT/'youkach.jar',app/'lib/youkach.jar')
+        # Fedora tests run against the read-only installation under /opt.
+        jar=app/'lib/youkach.jar'
+        if not jar.is_file() or not filecmp.cmp(OUT/'youkach.jar',jar,shallow=False):
+            shutil.copyfile(OUT/'youkach.jar',jar)
         java = app / ('runtime/bin/java.exe' if os.name=='nt' else 'runtime/bin/java')
         settings = ['--add-modules=javafx.controls', '-Djava.io.tmpdir='+tmp]
         cp = [str(OUT/'probe.jar'), 'lib/*']

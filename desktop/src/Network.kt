@@ -4,6 +4,16 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 
+private fun readableFile(name: String): Boolean {
+    val path = Path.of(name)
+    return Files.isRegularFile(path) && Files.isReadable(path)
+}
+
+// Debian/Ubuntu and Fedora expose the Java keystore at different system locations.
+internal fun systemJavaTrustStore(readable: (String) -> Boolean = ::readableFile) =
+    listOf("/etc/ssl/certs/java/cacerts", "/etc/pki/java/cacerts",
+        "/etc/pki/ca-trust/extracted/java/cacerts").firstOrNull(readable)
+
 /** Align Java's public collection reader with the system HTTPS settings used by the CLI. */
 internal fun useSystemNetwork() {
     if (System.getProperty("javax.net.ssl.trustStore") == null) {
@@ -11,9 +21,7 @@ internal fun useSystemNetwork() {
             System.setProperty("javax.net.ssl.trustStoreType", "Windows-ROOT")
             System.setProperty("javax.net.ssl.trustStore", "NONE")
         } else {
-            val store = Path.of("/etc/ssl/certs/java/cacerts")
-            if (Files.isRegularFile(store) && Files.isReadable(store))
-                System.setProperty("javax.net.ssl.trustStore", store.toString())
+            systemJavaTrustStore()?.let { System.setProperty("javax.net.ssl.trustStore", it) }
         }
     }
     if (System.getProperty("https.proxyHost") != null) return
@@ -32,10 +40,7 @@ internal fun useSystemNetwork() {
 // Keep the administrator's explicit trust settings, including a custom certificate directory.
 private val systemBundle by lazy {
     listOf("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
-        "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem").firstOrNull {
-        val path = Path.of(it)
-        Files.isRegularFile(path) && Files.isReadable(path)
-    }
+        "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem").firstOrNull(::readableFile)
 }
 
 internal fun configureDownloadTrust(environment: MutableMap<String, String>) {

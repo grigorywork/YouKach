@@ -10,11 +10,16 @@ on:
       - 'app/src/**'
       - 'app/build.gradle'
       - 'desktop/src/**'
+      - 'desktop/linux/**'
+      - 'desktop/fedora/**'
+      - 'qa/fedora_checks.sh'
+      - 'qa/fedora_smoke.py'
       - 'desktop/test/**'
   workflow_dispatch:
 permissions:
   contents: read
 env:
+  SHARED_FIVE: ${{ contains(github.event.head_commit.message, '[shared-five]') }}
   AUDIT_HOURS: ${{ contains(github.event.head_commit.message, '[four-hours]') && '4' || contains(github.event.head_commit.message, '[three-hours]') && '3' || '2' }}
 jobs:
   desktop:
@@ -44,7 +49,33 @@ jobs:
         run: ./desktop/windows/smoke.ps1
       - name: Time queue, media, resume and UI checks
         shell: bash
-        run: python -u qa/two_hour.py ${{ matrix.target }} --hours "$AUDIT_HOURS"
+        run: |
+          if [[ "$SHARED_FIVE" == true ]]; then
+            python -u qa/two_hour.py ${{ matrix.target }} --shared-five
+          else
+            python -u qa/two_hour.py ${{ matrix.target }} --hours "$AUDIT_HOURS"
+          fi
+  fedora:
+    if: contains(github.event.head_commit.message, '[fedora-check]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build Linux and Fedora packages
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends -y rpm desktop-file-utils
+          python3 desktop/build.py all linux
+          PYTHONPATH=desktop python3 -c "import build; build.artifact('openjfx-monocle')"
+          python3 desktop/fedora/build.py
+      - name: Test RPM installation, playback tools and queue in Fedora
+        run: |
+          docker run --rm --shm-size=1g --volume "$GITHUB_WORKSPACE:/src:ro" --env SHARED_FIVE \
+            docker.io/library/fedora:44 bash /src/qa/fedora_checks.sh
   metadata:
     if: contains(github.event.head_commit.message, '[metadata-check]') || contains(github.event.head_commit.message, '[vk-check]')
     runs-on: ubuntu-24.04
