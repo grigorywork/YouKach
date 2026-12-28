@@ -157,6 +157,54 @@ def live(url, collection, selector=None, *, extra=(), probe=None):
     return result
 
 
+def vk_cards():
+    """Compare extractor results with visible public links. Never follow redirects or run page scripts."""
+    from html.parser import HTMLParser
+    from http.client import HTTPSConnection
+
+    class Cards(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.videos=set()
+            self.video_list=False
+            self.next_page=False
+
+        def handle_starttag(self, tag, attrs):
+            values=dict(attrs)
+            if tag=='a' and (href:=values.get('href')):
+                match=re.fullmatch(r'(?:https://(?:vkvideo\.ru|vk\.com))?/video(-?\d+_\d+)(?:\?.*)?',href)
+                if match:
+                    self.videos.add(match[1])
+            if tag in ('a','link') and values.get('rel')=='next':
+                self.next_page=True
+
+        def handle_data(self,data):
+            if '"ItemList"' in data and '"VideoObject"' in data:
+                self.video_list=True
+
+    result={}
+    for kind,(_,url) in COLLECTIONS['VK Видео'].items():
+        conn=HTTPSConnection('vkvideo.ru',timeout=10)
+        value=result[kind]={}
+        try:
+            assert url.startswith('https://vkvideo.ru/')
+            conn.request('GET',url.removeprefix('https://vkvideo.ru'),headers={'Accept':'text/html'})
+            response=conn.getresponse()
+            value['status']=response.status
+            if response.status==200 and response.headers.get_content_type()=='text/html':
+                limit=3*1024*1024
+                body=response.read(limit+1)
+                parser=Cards()
+                parser.feed(body[:limit].decode('utf-8','replace'))
+                value.update(truncated=len(body)>limit,visible_links=len(parser.videos),structured_list=parser.video_list,
+                             next_page=parser.next_page)
+        except Exception as error:
+            value['error']=type(error).__name__
+        finally:
+            conn.close()
+    return dict(downloaded_media=False,public_pages=result)
+
+
 def check(use_network):
     sys.path.insert(0, str(ENGINE))
     from yt_dlp.extractor import gen_extractor_classes

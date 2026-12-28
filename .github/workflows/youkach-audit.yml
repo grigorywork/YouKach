@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/youkach-audit.yml'
       - 'qa/two_hour.py'
+      - 'qa/platform_checks.py'
       - 'qa/emulator_checks.sh'
       - 'app/src/**'
       - 'app/build.gradle'
@@ -45,14 +46,22 @@ jobs:
         shell: bash
         run: python -u qa/two_hour.py ${{ matrix.target }} --hours "$AUDIT_HOURS"
   metadata:
-    if: contains(github.event.head_commit.message, '[metadata-check]')
+    if: contains(github.event.head_commit.message, '[metadata-check]') || contains(github.event.head_commit.message, '[vk-check]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Check public VK cards without accounts or media
+        if: contains(github.event.head_commit.message, '[vk-check]')
+        run: |
+          PYTHONPATH=qa python3 -u - <<'PY'
+          import json, platform_checks
+          print("YKMetadata vk "+json.dumps(platform_checks.vk_cards(),separators=(',',':')))
+          PY
       - name: Check public fixture metadata without accounts or media
+        if: contains(github.event.head_commit.message, '[metadata-check]')
         run: |
           PYTHONPATH=qa python3 -u - <<'PY'
           import json
