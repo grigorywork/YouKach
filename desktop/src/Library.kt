@@ -38,10 +38,11 @@ internal class Library(val home: Path) : AutoCloseable {
                 selector TEXT NOT NULL DEFAULT 'auto', ext TEXT NOT NULL DEFAULT 'mp4',
                 stage TEXT NOT NULL DEFAULT 'WAIT', bytes INTEGER NOT NULL DEFAULT 0,
                 path TEXT NOT NULL DEFAULT '', stamp INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '')""")
-            val hasPartial = sql.executeQuery("PRAGMA table_info(jobs)").use { columns ->
-                generateSequence { if (columns.next()) columns.getString("name") else null }.any { it == "partial" }
+            val fields = sql.executeQuery("PRAGMA table_info(jobs)").use { columns ->
+                generateSequence { if (columns.next()) columns.getString("name") else null }.toSet()
             }
-            if (!hasPartial) sql.execute("ALTER TABLE jobs ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
+            if ("partial" !in fields) sql.execute("ALTER TABLE jobs ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
+            if ("audioProof" !in fields) sql.execute("ALTER TABLE jobs ADD COLUMN audioProof TEXT")
             // Install the replacement first. A URL may reserve one video and one job per audio format.
             sql.execute("""CREATE UNIQUE INDEX IF NOT EXISTS reserved_formats
                 ON jobs(url,CASE WHEN $AUDIO_SQL THEN ext ELSE '' END) WHERE stage IN ('WAIT','FETCHING','PAUSED')""")
@@ -157,6 +158,13 @@ internal class Library(val home: Path) : AutoCloseable {
     fun retry(id: String): Boolean = update("""UPDATE OR IGNORE jobs SET stage='WAIT',error=''
         WHERE id=? AND stage IN ('FAILED','CANCELED')""", id) > 0
 
+    fun audioProof(id: String): String? = query("SELECT audioProof FROM jobs WHERE id=?",id) { it.getString(1) }.single()
+    fun saveAudio(t: Transfer, title: String, proof: String) {
+        check(t.isAudio && update("""UPDATE jobs SET audioProof=?,title=?
+            WHERE id=? AND url=? AND folder=? AND ext=? AND selector=? AND stage IN ('WAIT','FETCHING','PAUSED')""",
+            proof,title,t.id,t.url,t.folder,t.ext,t.selector)==1)
+    }
+
     fun pause(id: String, bytes: Long, total: Long) =
         update("UPDATE jobs SET stage='PAUSED',partial=?,bytes=CASE WHEN ?>0 THEN ? ELSE bytes END WHERE id=? AND ($active OR stage='PAUSED')", bytes,total,total,id)
     fun pauseWaiting(filter: MediaFilter = MediaFilter.ALL) =
@@ -164,16 +172,17 @@ internal class Library(val home: Path) : AutoCloseable {
     fun resume(id: String?, filter: MediaFilter = MediaFilter.ALL) =
         if (id == null) update("UPDATE jobs SET stage='WAIT' WHERE stage='PAUSED'" + filter.and)
         else update("UPDATE jobs SET stage='WAIT' WHERE id=? AND stage='PAUSED'", id)
-    fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE id=? AND ($active OR stage='PAUSED')", id)
+    fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED',partial=0,audioProof=NULL WHERE id=? AND ($active OR stage='PAUSED')", id)
     fun cancelAll(running: Set<String> = emptySet(), filter: MediaFilter = MediaFilter.ALL) {
-        // Only resumed, queued jobs have idle partials. The worker owns its files until it exits.
-        val partials = query("SELECT * FROM jobs WHERE stage='WAIT' AND partial>0" + filter.and, row=::item)
-        update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE $active" + filter.and)
+        // A retry can have a complete audio source even when the partial byte count is zero.
+        // The worker owns its files until it exits.
+        val partials = query("SELECT * FROM jobs WHERE stage='WAIT' AND (partial>0 OR audioProof IS NOT NULL)" + filter.and, row=::item)
+        update("UPDATE jobs SET stage='CANCELED',partial=0,audioProof=NULL WHERE $active" + filter.and)
         for (entry in partials) if (entry.task.id !in running) clearParts(entry.task)
     }
     fun fail(id: String, reason: String) = update("UPDATE jobs SET stage='FAILED',error=? WHERE id=? AND stage='FETCHING'", reason, id)
     fun complete(t: Transfer, file: Path, title: String) {
-        check(update("""UPDATE jobs SET stage='FINISHED',partial=0,bytes=?,path=?,title=?,stamp=? WHERE id=?""",
+        check(update("""UPDATE jobs SET stage='FINISHED',partial=0,audioProof=NULL,bytes=?,path=?,title=?,stamp=? WHERE id=?""",
             Files.size(file), file.toString(), title, Files.getLastModifiedTime(file).toMillis(), t.id) == 1)
     }
     fun lookup(id: String) = query("SELECT * FROM jobs WHERE id=?", id, row=::item).firstOrNull()

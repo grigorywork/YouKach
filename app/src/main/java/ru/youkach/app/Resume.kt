@@ -4,6 +4,11 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
+// All three editions can extract sound from these containers. Never count the encoder's
+// temporary output towards the source offset or the amount downloaded.
+internal val audioSources = setOf("mp3","m4a","mp4","webm","mkv","mov","opus","ogg","oga","mka",
+    "aac","flac","wav","m4v","ts","weba")
+
 /** Only compare stable fields. CDN addresses and tokens expire independently of the media. */
 internal object Resume {
     const val FILE = "clip.resume"
@@ -15,7 +20,8 @@ internal object Resume {
     }
 
     fun bytes(directory: File): Long = parts(directory).sumOf {
-        if (it.name.endsWith(".part") || it.extension in listOf("mp4","m4a","mov","webm","mkv","opus","mp3","ogg","aac","flac","wav")) it.length() else 0L
+        if (it.name.startsWith("clip.audio.")) 0L
+        else if (it.name.endsWith(".part") || it.extension in audioSources) it.length() else 0L
     }
 
     /** yt-dlp appends the signature before writing the first byte. No time-based eviction. */

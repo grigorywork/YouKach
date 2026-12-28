@@ -5,6 +5,8 @@ import json
 import platform
 import re
 import sys
+import shutil
+import tempfile
 import time
 from datetime import datetime, timezone
 from post_ports import PY, ROOT, android, desktop, run
@@ -47,8 +49,13 @@ def execute(system,name):
                 assert int(data['saved'])==28 and int(data['paused'])==14 and data['resume']=='PASS'
             if name=='QueueProbe':
                 assert data['pauseNotices']==data['quickResume']=='PASS'
+            if name=='PlayerProbe':
+                for ext in ('','mp3','m4a'):
+                    assert data['mediaStore'+ext]==data['mediaStore'+ext+'Delete']=='PASS'
+                    assert int(data['mediaStore'+ext+'Frames'])>0
+                assert data['removed']=='PASS'
             if name=='LibraryProbe':
-                assert data['slim']==data['filters']==data['equalActions']=='PASS'
+                assert data['picker']==data['slim']==data['filters']==data['equalActions']=='PASS'
             if name=='QuickShareProbe':
                 assert data['startAlerts']=='1' and data['privateOneShot']=='PASS'
                 assert data['progressImportance']=='2'
@@ -64,6 +71,7 @@ def execute(system,name):
         run([PY,'desktop/test.py','--audio','--rows','500'] + (['--headless'] if system=='linux' else []))
         data=json.loads((ROOT/'desktop/build'/('checks-'+system)/'checks.json').read_text(encoding='utf-8'))
         assert data['audio_ui'] and data['audio_playlist'] and data['copy_audio'] and data['filters_ui']
+        assert data['offline_audio_retry']==4 and data['offline_lookups']==0 and data['audio_tamper_rejected']
         return data
     if name=='resume-audio':
         data=json.loads(run([PY,'desktop/resume.py','--audio']))
@@ -84,6 +92,17 @@ def execute(system,name):
         assert data['pause_ui'] and data['preview'] and data['database']['order']
         assert data['database']['cancel_cleanup'] and data['trust'] and data['list_ui']
     return data
+
+
+def measurements(result):
+    # Report in-app work separately from JVM/SDK launch and fixture creation.
+    if not isinstance(result,dict):
+        return {}
+    section=result.get('catalog') or result.get('database') or result
+    if not isinstance(section,dict):
+        return {}
+    keys=('elapsed_ms','slowest_queue_page_ms','first_batch_ms','sampled_heap_bytes','fetch_ms')
+    return {key:int(section[key]) for key in keys if str(section.get(key)).isdigit()}
 
 
 def main():
@@ -114,6 +133,8 @@ def main():
     def emit(event,**fields):
         record=dict(system=system,utc=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     event=event,index=index,active_ms=elapsed,**fields)
+        if system!='android':
+            record['temp_free_mib']=shutil.disk_usage(tempfile.gettempdir()).free//(1024*1024)
         print('YKRun '+json.dumps(record,separators=(',',':'),ensure_ascii=True),flush=True)
     emit('start',target_ms=target)
     while elapsed<target:
@@ -132,7 +153,8 @@ def main():
             duration=(time.monotonic_ns()-start)//1000000
             elapsed+=duration
             passed[case]+=1
-            emit('pass',case=case,duration_ms=duration,result=result if passed[case]==1 else None)
+            emit('pass',case=case,duration_ms=duration,measurements=measurements(result),
+                 result=result if passed[case]==1 else None)
             index+=1
             break
     assert all(passed[c] for c in initial+cycle)

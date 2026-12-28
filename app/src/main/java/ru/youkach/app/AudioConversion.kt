@@ -17,27 +17,28 @@ import java.nio.file.StandardCopyOption
 /** Only a completed download can be retried offline. The marker contains no source URL. */
 internal object AudioSource {
     private const val MARKER = "audio.ready"
-    private val sources = setOf("mp3","m4a","mp4","webm","mkv","mov","opus","ogg","aac","flac","wav","m4v","ts","weba")
-    private fun valid(file: File) = file.nameWithoutExtension == "clip" && file.extension in sources &&
+    private fun valid(file: File) = file.nameWithoutExtension == "clip" && file.extension in audioSources &&
         Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() > 0L
+
+    private fun marker(file: File) = "${file.extension}/${file.length()}/${file.lastModified()}"
 
     fun complete(dir: File): File {
         val source = dir.listFiles()?.singleOrNull(::valid)
             ?: throw UserProblem("Не удалось получить исходную запись.")
         val temp = File(dir, "audio.ready.tmp")
-        temp.writeText(source.extension + "/" + source.length())
+        temp.writeText(marker(source))
         Files.move(temp.toPath(), File(dir, MARKER).toPath(), StandardCopyOption.ATOMIC_MOVE)
         return source
     }
 
     fun cached(dir: File): File? {
         val ready = File(dir, MARKER)
-        if (!Files.isRegularFile(ready.toPath(), LinkOption.NOFOLLOW_LINKS) || ready.length() !in 3..48) return null
+        if (!Files.isRegularFile(ready.toPath(), LinkOption.NOFOLLOW_LINKS) || ready.length() !in 3..64) return null
         val data = ready.readText()
         val ext = data.substringBefore('/')
-        if (ext !in sources) return null
+        if (ext !in audioSources) return null
         val source = File(dir, "clip.$ext")
-        if (!valid(source) || source.length() != data.substringAfter('/').toLongOrNull())
+        if (!valid(source) || marker(source) != data)
             throw UserProblem("Исходный файл изменился. Удалите задание и добавьте ссылку заново.")
         return source
     }

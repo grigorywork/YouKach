@@ -47,6 +47,21 @@ class ResumeTest {
         assertTrue(DownloadRequests.download(job,dir,null,signature).buildCommand().contains("--continue"))
     }
 
+    @Test fun sourceBytesExcludePartialEncoderOutputAndAnnotations() {
+        File(folder.root, "clip.resume").writeText(signature)
+        File(folder.root, "clip.audio.mp3").writeBytes(ByteArray(8192))
+        File(folder.root, "converted.mp3").writeBytes(ByteArray(8192))
+        File(folder.root, "clip.info.json").writeText("metadata")
+        for (ext in listOf("weba", "mka", "oga", "opus", "ts", "m4v", "mp3", "m4a")) {
+            val source = folder.newFile("clip.$ext").apply { writeBytes(ByteArray(4096)) }
+            assertEquals(source, AudioSource.complete(folder.root))
+            assertEquals(4096L, Resume.bytes(folder.root))
+            check(source.setLastModified(source.lastModified() - 10_000))
+            assertThrows(UserProblem::class.java) { AudioSource.cached(folder.root) }
+            check(source.delete())
+        }
+    }
+
     @Test fun unverifiableDownloadIsKept() {
         val dir = folder.root
         val part = File(dir,"clip.mp4.part").apply { writeText("partial") }

@@ -286,13 +286,14 @@ private fun mediaLibrary() {
     java.sql.DriverManager.getConnection("jdbc:sqlite:" + path.resolve("library.db")).use { conn ->
         conn.createStatement().use { sql ->
             sql.execute("DROP INDEX reserved_formats")
+            sql.execute("ALTER TABLE jobs DROP COLUMN audioProof")
             sql.execute("CREATE UNIQUE INDEX reserved ON jobs(url) WHERE stage IN ('WAIT','FETCHING','PAUSED')")
         }
     }
     val n = PAGE_SIZE + 9
     val audio = first.task(AUDIO_LIMIT,dest)
     Library(path).use { db ->
-        check(db.lookup(old.id)?.task?.partialBytes==70L)
+        check(db.lookup(old.id)?.task?.partialBytes==70L && db.audioProof(old.id)==null)
         check(db.enqueue(audio) && !db.enqueue(first.task(AUDIO_LIMIT,dest)) && !db.enqueue(first.task(360,dest)))
         db.append((0 until n).map { Entry(Links.WATCH + "qa" + (200_000_000 + it), "Парный $it",13) })
         check(db.enqueueAll(dest,720)==n && db.enqueueAll(dest,AUDIO_LIMIT)==n && db.enqueueAll(dest,AUDIO_LIMIT)==0)
@@ -307,7 +308,11 @@ private fun mediaLibrary() {
         check(db.pauseWaiting(MediaFilter.AUDIO)==both && db.shelf(0).active==n)
         check(db.resume(null,MediaFilter.VIDEO)==1 && db.shelf(0).paused==both)
         check(db.resume(null,MediaFilter.AUDIO)==both)
+        val audioWork = Files.createDirectory(workFolder(audio))
+        val input = Files.writeString(audioWork.resolve("clip.m4a"),"ready")
+        db.saveAudio(audio,audio.title,AudioInput(input).proof(audio,Stop()))
         db.cancelAll(filter=MediaFilter.AUDIO)
+        check(!Files.exists(audioWork) && db.audioProof(audio.id)==null)
         check(db.shelf(0,MediaFilter.AUDIO).active==0 && db.shelf(0,MediaFilter.VIDEO).active==n+1)
         check(db.shelf(1,MediaFilter.VIDEO).history.rows.none { it.task.isAudio })
         check(db.forget(setOf(audio.id),false)==0 && db.lookup(old.id)?.task?.active==true)
@@ -376,13 +381,6 @@ private fun audioEngine(tools: TestTools) {
         val mp3 = fixture(n,AUDIO_MP3_LIMIT)
         val work = workFolder(mp3)
         val output = work.resolve("clip.audio.mp3")
-        if (n==1) {
-            val stop = Stop()
-            val error = runCatching { tools.download(mp3,stop) { if (it.conversion=="MP3") stop.cancel() } }.exceptionOrNull()
-            check(error is InterruptedException && !Files.exists(output))
-            check(Files.mismatch(work.resolve("clip.mp4"),dir.resolve("mixed-aac.mp4")) == -1L)
-            Files.writeString(output,"stale conversion")
-        }
         val records = mutableListOf<DownloadProgress>()
         val converted = tools.download(mp3,Stop()) { records.add(it) }
         if (n==7) {
@@ -554,6 +552,7 @@ fun main(args: Array<String>) {
     if (audio) {
         mixedQueue(tools)
         audioEngine(tools)
+        prepareOfflineAudio(tools,dir)
         report.put("m4a",true).put("mp3",true).put("mp3_copy",true).put("interrupted_mp3",true).put("mixed_queue",true)
             .put("aac_copy",true).put("opus_conversion",true).put("silent_rejected",true)
         println("Audio PASS")

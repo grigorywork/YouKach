@@ -61,8 +61,8 @@ def verify_audio(dest):
         return audio_output(path, '-c:a', 'copy', '-f', 'hash', '-hash', 'sha256')
 
     for ext, codec, count in [('m4a','aac',3), ('mp3','mp3',6)]:
-        files = [*dest.glob('audio/*.'+ext), *dest.glob('YouKach/Аудио/*.'+ext)]
-        if len(files) != count + (0 if args.no_ui else 4):
+        files = [*dest.glob('audio/*.'+ext), *dest.glob('YouKach/Аудио/*.'+ext), *dest.glob('restart/Аудио/*.'+ext)]
+        if len(files) != count + 2 + (0 if args.no_ui else 4):
             raise AssertionError(files)
         for path in files:
             fixture = int(path.stem.split()[-1])
@@ -140,9 +140,18 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),V
             env=dict(os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp))
         if any(dest.glob('youkach-tool-*')) or any(dest.glob('_MEI*')):
             raise AssertionError('Temporary tool directory not removed')
-        if args.audio:
-            verify_audio(dest)
     finally:
         listener.shutdown()
         thread.join()
+        listener.server_close()
+    if args.audio:
+        # A fresh process, no listener and no extractor metadata. Any source lookup must fail.
+        for info in dest.glob('*.json'):
+            info.unlink()
+        sp.run([str(java),'-Xmx256m','-Dfile.encoding=UTF-8','-Djava.io.tmpdir='+tmp,'-cp',os.pathsep.join(cp),
+                'ru.youkach.app.AudioRetryKt',tmp], cwd=app,timeout=120,check=True)
+        verify_audio(dest)
+        checks = json.loads((result/'checks.json').read_text(encoding='utf-8'))
+        checks.update(offline_audio_retry=4, offline_lookups=0, audio_tamper_rejected=True)
+        (result/'checks.json').write_text(json.dumps(checks,indent=2)+'\n',encoding='utf-8')
     print((result/'checks.json').read_text(encoding='utf-8'))

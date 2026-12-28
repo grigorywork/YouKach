@@ -38,7 +38,6 @@ internal class Stop {
 
 internal data class Ready(val file: Path, val title: String)
 
-private val audioSources = videoTypes + setOf("m4a", "aac", "ogg", "oga", "opus", "flac", "mp3", "mka", "wav")
 private val Transfer.convertedName get() = "clip.audio.$ext"
 private val Transfer.audioCodec get() = if (isMp3) "mp3" else "aac"
 
@@ -148,17 +147,59 @@ internal open class Tools(val bin: Path) {
         if (delivered == 0) throw UserProblem("В открытой части списка видео не найдены.")
     }
 
-    fun download(t: Transfer, stop: Stop, report: (DownloadProgress) -> Unit): Ready {
-        require(!Links.collection(t.url) && t.validOutput())
+    fun download(t: Transfer, stop: Stop, checkpoint: AudioCheckpoint? = null,
+                 report: (DownloadProgress) -> Unit): Ready {
+        stop.check()
+        require(Links.extract(t.url) == t.url && !Links.collection(t.url) && t.validOutput())
         val work = workFolder(t)
         if (!Files.exists(work, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(work)
         require(Files.isDirectory(work, LinkOption.NOFOLLOW_LINKS) && work.toRealPath() == work)
         Files.list(work).use { paths ->
-            require(paths.allMatch { it.fileName.toString().startsWith("clip.") && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) })
+            if (!paths.allMatch { it.fileName.toString().startsWith("clip.") && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }) {
+                if (t.isAudio) throw changedAudio()
+                throw UserProblem("Проверьте папку незавершённой загрузки.")
+            }
         }
         // A killed encoder may leave a partial output. Keep the original media for --continue.
         if (t.isAudio) Files.deleteIfExists(work.resolve(t.convertedName))
+        val saved = checkpoint?.saved
+        val raw = if (t.isAudio && saved != null) {
+            Ready(mediaFile(work, audioSources) ?: throw changedAudio(), t.title)
+        } else fetch(t, work, stop, report)
+        if (t.isAudio) {
+            val file = raw.file
+            // Only a completed single source is eligible for reuse. Never bless a .part or a fragment.
+            Files.list(work).use { paths ->
+                if (paths.anyMatch { it != file && it.fileName.toString() != Resume.FILE }) throw changedAudio()
+            }
+            val input = AudioInput(file)
+            val proof = checkpoint?.let { input.proof(t,stop) }
+            if (saved != null && saved != proof) throw changedAudio()
+            val sound = inspectAudio(file,stop)
+            input.check()
+            if (proof != null && saved == null) checkpoint.save(raw.title,proof)
+            val result = audioFile(t,file,sound,stop,report)
+            input.check()
+            return Ready(result,raw.title)
+        }
+        var valid = false
+        execute(listOf(tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
+            "-select_streams", "v:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0",
+            raw.file.fileName.toString()), work, stop) { if (it.trim() == "video") valid = true }
+        if (!valid) throw UserProblem("В полученном файле нет видеодорожки.")
+        return raw
+    }
+
+    private fun mediaFile(work: Path, allowed: Set<String>) = Files.list(work).use { stream ->
+        stream.filter { it.fileName.toString().substringBeforeLast('.') == "clip" &&
+            it.fileName.toString().substringAfterLast('.') in allowed &&
+            Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && Files.size(it) > 0 }.toList().singleOrNull()
+    }
+
+    private fun fetch(t: Transfer, work: Path, stop: Stop, report: (DownloadProgress) -> Unit): Ready {
         val signature = Resume.expected(work.toFile())
+        // A final file without a trusted DB proof must not be accepted as "already downloaded".
+        val replace = t.isAudio && mediaFile(work,audioSources) != null
         val auto = t.selector == "auto"
         val options = buildList {
             if (t.url.startsWith("https://my.mail.ru/")) addAll(listOf(
@@ -176,17 +217,22 @@ internal open class Tools(val bin: Path) {
         }
         val args = options + listOf(
                 "--print-to-file","before_dl:" + Resume.SIGNATURE,Resume.FILE,
-                "--newline","--progress","--no-simulate","--continue","--print",ProgressReader.PLAN,
+                "--newline","--progress","--no-simulate",if (replace) "--force-overwrites" else "--continue","--print",ProgressReader.PLAN,
                 "--print","before_dl:YKTITLE|%(title)j","--progress-template",ProgressReader.BYTES,
                 "--match-filter","!is_live","--concurrent-fragments","4","--progress-delta","0.35",
-                "--abort-on-unavailable-fragments","-o","clip.%(ext)s")
+                "--abort-on-unavailable-fragments","-o","clip.%(ext)s") +
+            if (t.isAudio) listOf("--print","after_move:YKFILE|%(filepath)j") else emptyList()
         var name = t.title
+        var completed: Path? = null
         val reader = ProgressReader(t)
         try {
             run(t.url, args, work, stop) { line ->
                 if (line.startsWith("YKTITLE|")) {
                     val value = runCatching { JSONTokener(line.substringAfter('|')).nextValue() as? String }.getOrNull()
                     if (!value.isNullOrBlank()) name = displayTitle(value)
+                } else if (line.startsWith("YKFILE|")) {
+                    val path = JSONTokener(line.substringAfter('|')).nextValue() as String
+                    completed = work.resolve(path).normalize()
                 } else reader.accept(line)?.let(report)
             }
         } catch (e: IOException) {
@@ -194,18 +240,9 @@ internal open class Tools(val bin: Path) {
                 throw UserProblem("У этой записи нет доступной аудиодорожки.")
             throw e
         }
-        val allowed = if (t.isAudio) audioSources else videoTypes
-        val file = Files.list(work).use { stream ->
-            stream.filter { it.fileName.toString().substringBeforeLast('.') == "clip" &&
-                it.fileName.toString().substringAfterLast('.') in allowed &&
-                Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && Files.size(it) > 0 }.toList().singleOrNull()
-        } ?: throw UserProblem("Файл не сохранён. Проверьте доступность и выбранное качество.")
-        if (t.isAudio) return Ready(audioFile(t, file, stop, report), name)
-        var valid = false
-        execute(listOf(tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
-            "-select_streams", "v:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0",
-            file.fileName.toString()), work, stop) { if (it.trim() == "video") valid = true }
-        if (!valid) throw UserProblem("В полученном файле нет видеодорожки.")
+        val file = mediaFile(work,if (t.isAudio) audioSources else videoTypes)
+            ?: throw UserProblem("Файл не сохранён. Проверьте доступность и выбранное качество.")
+        if (t.isAudio && completed != file) throw UserProblem("Загрузка исходной записи не завершена.")
         return Ready(file, name)
     }
 
@@ -230,8 +267,7 @@ internal open class Tools(val bin: Path) {
         return Audio(firstCodec ?: throw UserProblem("У этой записи нет аудиодорожки."), containers, streams)
     }
 
-    private fun audioFile(t: Transfer, file: Path, stop: Stop, report: (DownloadProgress) -> Unit): Path {
-        val source = inspectAudio(file, stop)
+    private fun audioFile(t: Transfer, file: Path, source: Audio, stop: Stop, report: (DownloadProgress) -> Unit): Path {
         if (source.ready(t) && file.fileName.toString().endsWith("." + t.ext)) return file
         val size = Files.size(file)
         report(DownloadProgress(size, size, finished = true, conversion = t.ext.uppercase()))

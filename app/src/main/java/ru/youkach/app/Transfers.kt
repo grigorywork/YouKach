@@ -1,6 +1,7 @@
 package ru.youkach.app
 
 import org.json.JSONObject
+import java.util.BitSet
 import java.util.UUID
 
 enum class Stage { WAIT, FETCHING, SAVING, FINISHED, FAILED, CANCELED, PAUSED }
@@ -11,6 +12,9 @@ data class Transfer @JvmOverloads constructor(
     val uri: String = "", val error: String = "", val folder: String = "",
     val partialBytes: Long = 0L
 ) {
+    // Keep the two 16-bit bucket numbers next to stage. Scanning many pages then
+    // touches only the Transfer object unless a full string comparison is needed.
+    internal val buckets = (id.hashCode() shl 16) or (url.hashCode() and 0xffff)
     val isMp3 get() = ext == "mp3"
     val isAudio get() = ext == "m4a" || isMp3
     internal val mediaKind get() = when (ext) {
@@ -73,15 +77,14 @@ private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>, ki
     if (existing.size >= 4096 && tasks.size <= 512) {
         // For a small page in a long queue, avoid two mostly unsuccessful hash-table
         // probes per row. A collision only causes an extra exact lookup.
-        val possible = BooleanArray(2048)
-        val mask = possible.lastIndex
+        val possible = BitSet(1 shl 16)
         for (job in tasks) {
-            possible[job.id.hashCode() and mask] = true
-            possible[job.url.hashCode() and mask] = true
+            possible.set(job.buckets ushr 16)
+            possible.set(job.buckets and 0xffff)
         }
         for (job in existing) if (job.reserved) {
-            if (possible[job.id.hashCode() and mask]) availableIds.remove(job.id)
-            if (possible[job.url.hashCode() and mask] && job.mediaKind == kind) availableUrls.remove(job.url)
+            if (possible[job.buckets ushr 16]) availableIds.remove(job.id)
+            if (possible[job.buckets and 0xffff] && job.mediaKind == kind) availableUrls.remove(job.url)
         }
     } else {
         for (job in existing) if (job.reserved) {

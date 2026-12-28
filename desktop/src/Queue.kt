@@ -211,9 +211,13 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         while (!closed.get() && running.size < limit) {
             val t = library.claim(running.keys) ?: break
             val stop = Stop()
+            val checkpoint = if (t.isAudio) AudioCheckpoint(library.audioProof(t.id)) { title, proof ->
+                // Commit before encoding starts. A pause or a crash cannot leave a half-written proof.
+                serial.submit { library.saveAudio(t,title,proof) }.get()
+            } else null
             running[t.id] = stop
             workers.submit {
-                val result = runCatching { tools.download(t, stop) { progress[t.id] = it } }
+                val result = runCatching { tools.download(t, stop, checkpoint) { progress[t.id] = it } }
                 action {
                     running.remove(t.id)
                     try {
