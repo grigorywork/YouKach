@@ -22,7 +22,7 @@ def probe(name, scenario="foreground", mode="standard"):
                   '-e','scenario',scenario,'-e','mode',mode,PACKAGE+'/ru.youkach.app.'+name],timeout=600)
     values = dict(re.findall(r'INSTRUMENTATION_RESULT: (\w+)=(.*)',result))
     if values.get('check')!='PASS' or 'INSTRUMENTATION_CODE: -1' not in result:
-        raise RuntimeError(result[-1000:])
+        raise RuntimeError(result[-4000:])
     return values
 
 

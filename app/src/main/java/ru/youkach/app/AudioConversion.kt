@@ -131,6 +131,9 @@ internal object AudioConversion {
             }
         }
         if (status != 0 || temp.length() == 0L) {
+            if (BuildConfig.DEBUG && android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) {
+                error("FFmpeg codec=$codec exit=$status bytes=${temp.length()}")
+            }
             checkCapacity(context, requireNotNull(temp.parentFile), 1_048_576L)
             throw UserProblem("Не удалось извлечь звук. Проверьте аудиодорожку или повторите загрузку.")
         }

@@ -132,6 +132,7 @@ class EngineProbe: Instrumentation() {
             result.putString("mp3Copy", "PASS")
             for ((name, task, json) in listOf(Triple("aac",expected,tracks), Triple("mux",expected,mux),
                     Triple("mp3",mp3,tracks), Triple("videoMp3",mp3,mux))) {
+                result.putString("phase", name)
                 val dir = File(root, name).apply { mkdir() }
                 val meta = File(dir, "test.json").apply { writeText(json) }
                 val samples = mutableListOf<DownloadProgress>()
@@ -139,7 +140,10 @@ class EngineProbe: Instrumentation() {
                 val source = AudioSource.complete(dir)
                 check(AudioSource.cached(dir) == source)
                 if (json == tracks) check(source.readBytes().contentEquals(audio))
-                val output = AudioConversion.finish(app, task, source) { samples.add(it) }
+                val output = AudioConversion.finish(app, task, source) {
+                    result.putString("encoding", it.conversion)
+                    samples.add(it)
+                }
                 check(output.isFile && output.extension == task.ext && source.isFile)
                 if (output != source) check(samples.last().conversion == task.ext.uppercase())
                 val cached = Engine.download(app, task, dir) { error("Retry must not fetch") }
