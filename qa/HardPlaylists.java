@@ -127,6 +127,11 @@ public class HardPlaylists {
         }
         // Real history is newest first. The library must show the oldest waiting job first.
         Collections.reverse(jobs);
+        long overviewStart = System.nanoTime();
+        var overview = new QueueOverview(jobs);
+        long overviewMicros = (System.nanoTime() - overviewStart) / 1000;
+        require(overview.getJobs() == jobs && overview.getCount() == jobs.size() &&
+            overview.getVisible().isEmpty() && overview.getRecent().isEmpty(), "Incorrect home summary");
         var displayed = TransfersKt.displayOrder(jobs);
         int next = 0;
         for (int i = 0; i < count; i++) {
@@ -155,7 +160,7 @@ public class HardPlaylists {
             .put("formats_per_url", formats).put("replayed_urls", replaySize)
             .put("rows", count).put("batch", batch).put("pages", pages)
             .put("duplicates", duplicates).put("discarded", rejected).put("unique", next)
-            .put("order_verified", true).put("repeat_insertions", 0)
+            .put("overview_us", overviewMicros).put("order_verified", true).put("repeat_insertions", 0)
             .put("first_title", displayed.get(0).getTitle()).put("last_title", displayed.get(next - 1).getTitle())
             .put("sampled_heap_bytes", Math.max(sampledHeap, usedHeap()))
             .put("elapsed_ms", (System.nanoTime() - start) / 1_000_000)

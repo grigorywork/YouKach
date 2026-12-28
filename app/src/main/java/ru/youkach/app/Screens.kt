@@ -79,7 +79,7 @@ private suspend fun fetchCover(link:String): ImageBitmap?=withContext(Dispatcher
 
 @Composable
 internal fun Home(
-    m: ScreenModel, jobs: List<Transfer>, active: List<Transfer>, frames: VideoFrames,
+    m: ScreenModel, overview: QueueOverview, frames: VideoFrames,
     start: (Transfer?) -> Unit, layout: LayoutPolicy, scroll: LazyListState, share: Boolean
 ) {
     val ctx=LocalContext.current
@@ -91,8 +91,13 @@ internal fun Home(
     val official = m.official
     val idle = video == null && listing == null && !m.loading && official == null
     val showLibrary = idle && !share && keyboardHidden && m.input.isBlank()
-    val recent = remember(jobs, showLibrary, m.showAllRecent) {
-        if (!showLibrary) emptyList() else recentVideos(jobs, m.showAllRecent)
+    val active = overview.visible
+    val recent = remember(overview, showLibrary, m.showAllRecent) {
+        when {
+            !showLibrary -> emptyList()
+            m.showAllRecent -> recentVideos(overview.jobs, all = true)
+            else -> overview.recent
+        }
     }
     val values=listing?.videos.orEmpty()
     val count=if(m.all) values.size-m.exceptions.size else m.exceptions.size

@@ -179,11 +179,13 @@ internal fun removeFromHistory(tasks: List<Transfer>, ids: Set<String>) =
 
 internal const val RECENT_LIMIT = 3
 
+private val Transfer.playable get() = stage == Stage.FINISHED && uri.isNotBlank()
+
 // Transfers are stored newest first, including interrupted and in-flight work.
 internal fun recentVideos(jobs: List<Transfer>, all: Boolean = false): List<Transfer> {
     var saved: ArrayList<Transfer>? = null
     for (job in jobs) {
-        if (job.stage != Stage.FINISHED || job.uri.isBlank()) continue
+        if (!job.playable) continue
         if (saved == null) saved = ArrayList(RECENT_LIMIT)
         saved.add(job)
         if (!all && saved.size == RECENT_LIMIT) break
@@ -192,25 +194,30 @@ internal fun recentVideos(jobs: List<Transfer>, all: Boolean = false): List<Tran
 }
 
 // Waiting tasks contribute to the badge, but only running tasks have a progress row.
-internal class QueueOverview(jobs: List<Transfer>) {
+internal class QueueOverview(val jobs: List<Transfer>) {
     val count: Int
-    val running: List<Transfer>
-    val paused: List<Transfer>
     val visible: List<Transfer>
+    val recent: List<Transfer>
 
     init {
         var active = 0
-        val rows = ArrayList<Transfer>()
+        val rows = ArrayList<Transfer>(4)
         val held = ArrayList<Transfer>(2)
+        val saved = ArrayList<Transfer>(RECENT_LIMIT)
+        // One traversal even if the first saved item follows a million waiting entries.
         for (job in jobs) {
-            if (job.stage == Stage.PAUSED && held.size < 2) held.add(job)
-            if (!job.active) continue
-            active++
-            if (job.stage != Stage.WAIT) rows.add(job)
+            when {
+                job.active -> {
+                    active++
+                    if (job.stage != Stage.WAIT) rows.add(job)
+                }
+                job.stage == Stage.PAUSED -> if (held.size < 2) held.add(job)
+                saved.size < RECENT_LIMIT && job.playable -> saved.add(job)
+            }
         }
         count = active
-        running = rows
-        paused = held
-        visible = if (held.isEmpty()) rows else rows + held
+        if (held.isNotEmpty()) rows.addAll(held)
+        visible = rows
+        recent = saved
     }
 }

@@ -101,7 +101,7 @@ def measurements(result):
     section=result.get('catalog') or result.get('database') or result
     if not isinstance(section,dict):
         return {}
-    keys=('elapsed_ms','slowest_queue_page_ms','first_batch_ms','sampled_heap_bytes','fetch_ms')
+    keys=('elapsed_ms','overview_us','slowest_queue_page_ms','first_batch_ms','sampled_heap_bytes','fetch_ms')
     return {key:int(section[key]) for key in keys if str(section.get(key)).isdigit()}
 
 
@@ -111,9 +111,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('system', choices=['windows','linux','android'])
     parser.add_argument('--hours', type=int, default=2, choices=[2,3,4])
+    parser.add_argument('--shared-five',action='store_true',help='One third of five hours per platform')
     parser.add_argument('--motion-audit',action='store_true',help='Ten additional minutes of Android navigation stress')
     args=parser.parse_args()
     target=600000 if args.motion_audit else args.hours * HOUR_MS
+    if args.shared_five:
+        if args.motion_audit:
+            parser.error('Choose the shared run or the motion check')
+        target=5*HOUR_MS//3
     if args.motion_audit and args.system!='android':
         parser.error('Motion audit requires Android')
     system=args.system

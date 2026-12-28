@@ -38,7 +38,24 @@ class RecentVideosTest {
         val records = Stage.entries.map { saved(it.ordinal + 1).copy(stage = it) }
         val overview = QueueOverview(records)
         assertEquals(3, overview.count)
-        assertEquals(listOf(Stage.FETCHING, Stage.SAVING), overview.running.map { it.stage })
+        assertEquals(listOf(Stage.FETCHING, Stage.SAVING, Stage.PAUSED), overview.visible.map { it.stage })
+        assertEquals(recentVideos(records), overview.recent)
+    }
+
+    @Test fun overviewReadsEachRowOnceAndIncludesOnlyThreePlayableFiles() {
+        val records = List(50_000) { saved(it).copy(stage = Stage.WAIT) } +
+            listOf(saved(50_001).copy(uri = " "), saved(50_002).copy(ext = "mp3"), saved(50_003),
+                saved(50_004).copy(ext = "m4a"), saved(50_005))
+        var reads = 0
+        val snapshot = object : AbstractList<Transfer>() {
+            override val size = records.size
+            override fun get(index: Int): Transfer = records[index].also { reads++ }
+        }
+        val overview = QueueOverview(snapshot)
+        assertSame(snapshot, overview.jobs)
+        assertEquals(50_000, overview.count)
+        assertEquals(recentVideos(records), overview.recent)
+        assertEquals(records.size, reads)
     }
 
     @Test fun compactListStopsReadingAfterThreeSavedFiles() {

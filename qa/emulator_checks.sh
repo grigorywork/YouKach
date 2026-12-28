@@ -46,6 +46,8 @@ for name in ('QueueProbe','LibraryProbe','audio','AudioQueueProbe','PlayerProbe'
 PYTEST
 if [[ "${MOTION_AUDIT:-false}" == true ]]; then
   python3 -u qa/two_hour.py android --motion-audit
+elif [[ "${SHARED_FIVE:-false}" == true ]]; then
+  python3 -u qa/two_hour.py android --shared-five
 elif [[ "${FULL_CHECK:-false}" == true ]]; then
   python3 -u qa/two_hour.py android --hours "$AUDIT_HOURS"
 fi

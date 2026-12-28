@@ -82,6 +82,14 @@ class MotionProbe : Instrumentation() {
         return null
     }
 
+    // Accessibility may still be showing the previous Compose tree during navigation.
+    // Wait for the settled screen before reading either side of the scroll comparison.
+    private fun settle() {
+        waitForIdleSync()
+        uiAutomation.waitForIdle(350, 8_000)
+        uiAutomation.serviceInfo = uiAutomation.serviceInfo
+    }
+
     private fun exercise() {
         val home = startActivitySync(Intent(targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
@@ -104,13 +112,21 @@ class MotionProbe : Instrumentation() {
             while (!list.isScrollable) list = checkNotNull(list.parent)
             check(list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
             until("scrolled") { (firstRow()?.first ?: 0) > 0 }
-            SystemClock.sleep(1_200)
+            settle()
             val anchor = checkNotNull(firstRow())
             check(anchor.first > 0)
+            result.putString("anchor", anchor.toString())
             click("Настройки")
             until("settings") { node("Тема") != null && firstRow() == null }
+            settle()
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            until("restore") { model.route == Route.DOWNLOADS && firstRow() == anchor }
+            until("backToList") { model.route == Route.DOWNLOADS && node("К ссылке") != null }
+            settle()
+            until("restore") {
+                val restored = firstRow()
+                result.putString("restored", restored.toString())
+                restored == anchor
+            }
             result.putString("restoredRow", anchor.first.toString())
             // One target per frame, faster than the transition. End on a known screen.
             val done = CountDownLatch(1)
@@ -131,10 +147,7 @@ class MotionProbe : Instrumentation() {
             // The final postOnAnimation updates the model before Compose publishes the new
             // accessibility nodes. A cached row can briefly look valid from the previous route.
             result.putString("phase", "settle")
-            waitForIdleSync()
-            uiAutomation.waitForIdle(350, 8_000)
-            // Reconnect the accessibility view to the final set of Compose virtual nodes.
-            uiAutomation.serviceInfo = uiAutomation.serviceInfo
+            settle()
             until("lastTarget") {
                 model.route == Route.DOWNLOADS && firstRow() == anchor && node("Тема") == null &&
                     node("К ссылке")?.let { it.refresh() && it.isEnabled } == true

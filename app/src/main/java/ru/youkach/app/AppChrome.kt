@@ -31,6 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun Style(m:ScreenModel,content:@Composable ()->Unit){
@@ -55,8 +59,12 @@ fun Style(m:ScreenModel,content:@Composable ()->Unit){
 @Composable
 internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (Transfer?) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val jobs by m.queue.items.collectAsStateWithLifecycle()
-    val overview = remember(jobs) { QueueOverview(jobs) }
+    // Keep counters, active rows and recent files on the same immutable snapshot.
+    // A long playlist must not block input or enqueue one UI update per page.
+    val snapshots = remember(m.queue) {
+        m.queue.items.map(::QueueOverview).flowOn(Dispatchers.Default).conflate()
+    }
+    val overview by snapshots.collectAsStateWithLifecycle(remember { QueueOverview(emptyList()) })
     val busy = overview.count
     val frames = remember { VideoFrames() }
     val homeScroll = rememberLazyListState()
@@ -81,8 +89,8 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
             Box(Modifier.weight(1f).fillMaxWidth().enterPage(entrance)) {
                 when (route) {
                     Route.HOME_SETTINGS, Route.DOWNLOAD_SETTINGS -> Settings(m, layout.stackedSettings)
-                    Route.DOWNLOADS -> Downloads(m, jobs, frames, start, downloadsScroll)
-                    Route.HOME -> Home(m, jobs, overview.visible, frames, start, layout, homeScroll, share)
+                    Route.DOWNLOADS -> Downloads(m, overview.jobs, frames, start, downloadsScroll)
+                    Route.HOME -> Home(m, overview, frames, start, layout, homeScroll, share)
                 }
             }
         }
