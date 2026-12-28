@@ -117,7 +117,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
 
     private fun addCatalog(dest: Destination): Int {
         val n = library.enqueueAll(dest.folder, dest.quality, cursor, pauseIncoming)
-        cursor = library.endOfCatalog()
+        cursor = library.catalogSize()
         if (n > 0) pump()
         return n
     }

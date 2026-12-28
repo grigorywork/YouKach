@@ -56,6 +56,9 @@ def execute(system,name):
                 assert data['removed']=='PASS'
             if name=='LibraryProbe':
                 assert data['picker']==data['slim']==data['filters']==data['equalActions']=='PASS'
+            if name=='MotionProbe':
+                assert int(data['rows'])>=2048 and data['anchor']==data['restored']
+                assert int(data['reversals'])==12 and data['draft']=='PASS'
             if name=='QuickShareProbe':
                 assert data['startAlerts']=='1' and data['privateOneShot']=='PASS'
                 assert data['progressImportance']=='2'

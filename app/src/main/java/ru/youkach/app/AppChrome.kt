@@ -89,7 +89,7 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
             Box(Modifier.weight(1f).fillMaxWidth().enterPage(entrance)) {
                 when (route) {
                     Route.HOME_SETTINGS, Route.DOWNLOAD_SETTINGS -> Settings(m, layout.stackedSettings)
-                    Route.DOWNLOADS -> Downloads(m, overview.jobs, frames, start, downloadsScroll)
+                    Route.DOWNLOADS -> Downloads(m, overview, frames, start, downloadsScroll)
                     Route.HOME -> Home(m, overview, frames, start, layout, homeScroll, share)
                 }
             }

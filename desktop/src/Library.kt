@@ -86,8 +86,9 @@ internal class Library(val home: Path) : AutoCloseable {
     }
 
     fun clearCatalog() { update("DELETE FROM catalog") }
-    fun catalogSize() = count("catalog")
-    fun endOfCatalog() = query("SELECT coalesce(max(seq),0) FROM catalog") { it.getInt(1) }.single()
+    // SQLite assigns consecutive rowids in this temporary table. It has no AUTOINCREMENT,
+    // successful inserts are append-only and clearCatalog always removes every row.
+    fun catalogSize() = query("SELECT coalesce(max(seq),0) FROM catalog") { it.getInt(1) }.single()
     fun append(entries: List<Entry>) {
         db.autoCommit = false
         try {
@@ -109,7 +110,7 @@ internal class Library(val home: Path) : AutoCloseable {
     fun catalog(index: Int): Page<Entry> {
         val n = catalogSize()
         val p = index.coerceIn(0, maxOf(0, (n - 1) / PAGE_SIZE))
-        return Page(query("SELECT * FROM catalog ORDER BY seq LIMIT ? OFFSET ?", PAGE_SIZE, p * PAGE_SIZE) {
+        return Page(query("SELECT * FROM catalog WHERE seq>? ORDER BY seq LIMIT ?", p * PAGE_SIZE, PAGE_SIZE) {
             Entry(it.getString("url"), it.getString("title"), it.getInt("duration"))
         }, n, p)
     }
@@ -117,8 +118,11 @@ internal class Library(val home: Path) : AutoCloseable {
     // One insertion per selection, including across pages. No unbounded queue of objects on the UI thread.
     fun enqueueAll(folder: String, quality: Int, since: Int = 0, paused: Boolean = false): Int {
         val audio = if (isAudioLimit(quality)) audioOption(mp3 = quality==AUDIO_MP3_LIMIT) else null
+        // Cluster each 256-row group in the ID index. The independent random suffix is
+        // still 128 bits, and old IDs and partial directories are read without migration.
         return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder,stage,selector,ext)
-            SELECT lower(hex(randomblob(16))),url,title,?,?,?,?,? FROM catalog WHERE seq>? ORDER BY seq""",
+            SELECT printf('%04x', (seq >> 8) & 65535) || lower(hex(randomblob(16))),
+                   url,title,?,?,?,?,? FROM catalog WHERE seq>? ORDER BY seq""",
             audio?.quality ?: quality, folder, if (paused) "PAUSED" else "WAIT", audio?.selector ?: "auto",
             audio?.ext ?: "mp4", since)
     }
@@ -221,8 +225,10 @@ internal fun verifiedFile(item: Item): Path {
     return file
 }
 
+private val jobId = Regex("[0-9a-f-]{32,36}")
+
 internal fun workFolder(t: Transfer): Path {
-    require(t.id.matches(Regex("[0-9a-f-]{32,36}")))
+    require(t.id.matches(jobId))
     val folder = Path.of(t.folder)
     require(folder.isAbsolute && folder.toRealPath() == folder)
     return folder.resolve(".youkach-" + t.id)

@@ -421,14 +421,21 @@ private fun database(n: Int): JSONObject {
             }
             db.append(rows + rows.take(17))
             check(db.enqueueAll(dest,4320,count) == rows.size)
-            count=db.endOfCatalog()
+            count=db.catalogSize()
         }
         check(db.catalogSize()==n && db.enqueueAll(dest,4320)==0)
+        val middle = db.catalog(n / PAGE_SIZE / 2)
+        check(middle.rows.map { it.title } == middle.rows.indices.map { "Тест ${middle.index*PAGE_SIZE+it}" })
         check(db.shelf(0).active == n)
         val last=db.catalog(n/PAGE_SIZE)
         check(last.rows.last().title == "Тест ${n-1}")
         interrupted = checkNotNull(db.claim())
         check(interrupted.title == "Тест 0")
+        check(workFolder(interrupted).parent.toString()==dest)
+        db.clearCatalog()
+        val repeated = Entry(Links.WATCH+"abcdefghijk","Новый список",4)
+        db.append(listOf(repeated, repeated))
+        check(db.catalogSize()==1 && db.catalog(1).rows.single()==repeated)
     }
     Library(path).use { db ->
         check(db.lookup(interrupted.id)?.task?.stage == Stage.FAILED)

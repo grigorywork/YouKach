@@ -21,6 +21,7 @@ internal enum class DownloadFilter(val label: String) {
     fun accepts(audio: Boolean) = this == ALL || (this == AUDIO) == audio
     fun accepts(task: Transfer) = accepts(task.isAudio)
     fun visible(jobs: List<Transfer>) = if (this == ALL) jobs else jobs.filter(::accepts)
+    fun ordered(jobs: List<Transfer>) = displayOrder(visible(jobs))
 }
 
 open class YouKach : Application() {

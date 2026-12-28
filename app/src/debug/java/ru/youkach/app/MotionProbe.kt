@@ -25,10 +25,11 @@ class MotionProbe : Instrumentation() {
             val app = targetContext.applicationContext as TestApp
             TransferDatabase(targetContext).use { db ->
                 check(app.folders.current.name == "YouKachQA" && db.load().isEmpty())
-                val records = List(24) { i ->
+                val records = List(2_112) { i ->
                     Transfer(Links.WATCH + "abcdefghijk", "Ролик № $i", "auto", 720, "mp4", 100,
                         stage = Stage.CANCELED)
                 }
+                result.putInt("rows", records.size)
                 db.write(records.asReversed())
                 try {
                     exercise()

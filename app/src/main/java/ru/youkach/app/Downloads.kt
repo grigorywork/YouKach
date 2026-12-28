@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A deletion always refers to a snapshot. Later completions must not be included. */
 private class Removal(val ids: Set<String>, val all: Boolean, val type: DownloadFilter, val files: Int = 0)
@@ -43,15 +45,30 @@ private val DownloadFilter.historyLabel
     get() = if (this == DownloadFilter.ALL) "Очистить историю" else "Очистить историю ${label.lowercase()}"
 
 @Composable
-internal fun Downloads(m: ScreenModel, allJobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit, scroll: LazyListState) {
+private fun orderedRows(overview: QueueOverview, filter: DownloadFilter): List<Transfer>? {
+    if (overview.jobs.size < 2048) return remember(overview, filter) { filter.ordered(overview.jobs) }
+    // Never mix the old filter's selection with a new result. While a large page is
+    // calculated, snapshotFlow keeps the newest snapshot instead of queuing every change.
+    val latest by rememberUpdatedState(overview)
+    var rows by remember(filter) { mutableStateOf<List<Transfer>?>(null, referentialEqualityPolicy()) }
+    LaunchedEffect(filter) {
+        snapshotFlow { latest }.collect { snapshot ->
+            rows = withContext(Dispatchers.Default) { filter.ordered(snapshot.jobs) }
+        }
+    }
+    return rows
+}
+
+@Composable
+internal fun Downloads(m: ScreenModel, overview: QueueOverview, frames: VideoFrames, start: (Transfer?) -> Unit, scroll: LazyListState) {
     val queue = m.queue
     var filter by rememberSaveable { mutableStateOf(DownloadFilter.ALL) }
-    val jobs = remember(allJobs, filter) { filter.visible(allJobs) }
+    val rows = orderedRows(overview, filter)
+    val jobs = rows.orEmpty()
     val totalScanning by queue.scanning.collectAsStateWithLifecycle()
     val scanning = totalScanning > 0 && queue.hasFeeds(filter)
     val warning by queue.warning.collectAsStateWithLifecycle()
     val deleting by queue.removingFiles.collectAsStateWithLifecycle()
-    val sorted = remember(jobs) { displayOrder(jobs) }
     val selected = remember(filter) { mutableStateMapOf<String, Unit>() }
     val selecting = selected.isNotEmpty()
     var removal by remember(filter) { mutableStateOf<Removal?>(null) }
@@ -133,7 +150,9 @@ internal fun Downloads(m: ScreenModel, allJobs: List<Transfer>, frames: VideoFra
         if (deleting) Note("Удаляем файлы…")
         if (scanning) Note("Добавляем файлы в очередь…")
         warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(if (m.downloadView == DownloadView.LIST) 0.dp else 11.dp)) {
+        // Preserve the saved list position while waiting for the first large snapshot.
+        if (rows == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        else LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(if (m.downloadView == DownloadView.LIST) 0.dp else 11.dp)) {
             if (jobs.isEmpty()) item {
                 Panel {
                     Text(when (filter) {
@@ -144,7 +163,7 @@ internal fun Downloads(m: ScreenModel, allJobs: List<Transfer>, frames: VideoFra
                     TextButton(onClick = { m.route = Route.HOME }) { Text("Добавить ссылку") }
                 }
             }
-            items(sorted, key = { it.id }) { task ->
+            items(jobs, key = { it.id }) { task ->
                 DownloadCard(queue, task, frames, m.downloadView, selecting, task.id in selected, { toggle(task.id) }, start)
             }
         }
