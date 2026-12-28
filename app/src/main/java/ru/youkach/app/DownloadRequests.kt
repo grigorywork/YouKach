@@ -63,7 +63,12 @@ internal object DownloadRequests {
     }
 
     fun download(t: Transfer, directory: File, metadata: File?, signature: String? = null, verify: Boolean = false): YoutubeDLRequest {
-        require(!Links.collection(t.url) && t.ext in extensions && validSelection(t.selector))
+        require(!Links.collection(t.url) && validSelection(t.selector))
+        require(when {
+            t.isMp3 -> t.selector == AUDIO_MP3_SELECTOR
+            t.isAudio -> t.selector == AUDIO_SELECTOR
+            else -> t.ext in extensions
+        })
         val auto = t.selector == "auto"
         val selector = Resume.selector(t, signature)
         val command = request(t.url, metadata)
@@ -75,9 +80,8 @@ internal object DownloadRequests {
                 "--replace-in-metadata", "video:protocol", "^http$", "https"
             ))
         }
-        command
-            .addOption("-f", selector)
-            .addOption("--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext)
+        command.addOption("-f", selector)
+        if (!t.isAudio) command.addOption("--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext)
         if (verify) return command.addOption("--simulate").addOption("--print", Resume.SIGNATURE)
         return command
             .addOption("--continue")
@@ -96,7 +100,9 @@ internal object DownloadRequests {
 
     fun output(directory: File): File {
         val file = directory.listFiles()?.singleOrNull {
-            it.isFile && it.nameWithoutExtension == "clip" && it.extension in extensions
+            it.isFile && it.nameWithoutExtension == "clip" &&
+                it.extension in extensions &&
+                !java.nio.file.Files.isSymbolicLink(it.toPath())
         }
         if (file == null || file.length() == 0L) {
             throw UserProblem("Видео не получено. Проверьте ссылку ещё раз.")

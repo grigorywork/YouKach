@@ -24,16 +24,18 @@ internal data class DownloadProgress(
     val estimated: Boolean = false,
     val finished: Boolean = false,
     val merging: Boolean = false,
-    val bytesPerSecond: Long = 0L
+    val bytesPerSecond: Long = 0L,
+    val conversion: String = ""
 ) {
-    val speedLabel get() = bytesPerSecond.takeIf { it > 0 && !finished && !merging }?.let { byteLabel(it) + "/с" }
+    val speedLabel get() = bytesPerSecond.takeIf { it > 0 && !finished && !merging && conversion.isEmpty() }?.let { byteLabel(it) + "/с" }
     val percent: Int get() = when {
-        merging || total <= 0 -> -1
+        conversion.isNotEmpty() || merging || total <= 0 -> -1
         finished -> 100
         else -> (downloaded.toDouble() / total * 100).toInt().coerceIn(0, 99)
     }
     val label: String get() = if (percent >= 0) "$sizeLabel · $percent%" else sizeLabel
     val sizeLabel: String get() = when {
+        conversion.isNotEmpty() -> "Аудио $conversion"
         merging -> "Объединяем дорожки · ${byteLabel(downloaded)}"
         total <= 0 -> "Скачано ${byteLabel(downloaded)} · размер неизвестен"
         else -> "${byteLabel(downloaded)} из ${if (estimated) "≈ " else ""}${byteLabel(total)}"

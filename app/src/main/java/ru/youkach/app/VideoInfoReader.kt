@@ -23,6 +23,7 @@ internal object VideoInfoReader {
         var height = 0
         var size = -1L
         var estimate = 0L
+        var explicitAudio = false
         var audio = true
         var video = true
         var avc = false
@@ -42,7 +43,11 @@ internal object VideoInfoReader {
                     video = codec != "none"
                     avc = codec?.startsWith("avc") == true
                 }
-                "acodec" -> audio = parser.string() != "none"
+                "acodec" -> {
+                    val codec = parser.string()
+                    audio = codec != "none"
+                    explicitAudio = audio && codec != null
+                }
                 "has_drm" -> if (parser.valueAsBoolean || parser.valueAsString.equals("true", true)) excluded = true
                 "protocol" -> if (parser.valueAsString == "mhtml") excluded = true
             }
@@ -55,9 +60,15 @@ internal object VideoInfoReader {
         var webm: Track? = null
         var any: Track? = null
         var hasAudio = false
+        var directM4a: Track? = null
+        fun audio(): Option? = when {
+            directM4a != null -> audioOption(directM4a?.bytes ?: 0L)
+            any != null || hasAudio -> audioOption()
+            else -> null
+        }
 
         fun add(t: Track, direct: Boolean = false) {
-            if (t.excluded) return
+            if (t.excluded || direct && !t.video && t.ext in videoTypes && !t.explicitAudio) return
             if (!validFormatId(t.id)) {
                 if (!direct) return
                 t.id = "best"
@@ -67,6 +78,7 @@ internal object VideoInfoReader {
                 if (t.audio) hasAudio = true
             } else if (t.audio && t.ext in audioTypes) {
                 any = t
+                if (t.ext == "m4a") directM4a = t
                 if (t.ext in mp4Audio) mp4 = t
                 if (t.ext in webmAudio) webm = t
             }
@@ -97,7 +109,7 @@ internal object VideoInfoReader {
                     !v.audio && a == null, v.width in 1 until v.height)
             }
             if (ranked.size > 1) ranked.remove(0)
-            if (ranked.isEmpty()) throw UserProblem("В публикации нет доступного видео.")
+            if (ranked.isEmpty() && any == null) throw UserProblem("В публикации нет доступного видео.")
             return ranked.values.map { it.second }.sortedByDescending { it.quality }
         }
     }
@@ -150,6 +162,8 @@ internal object VideoInfoReader {
                 "description" -> if (title == null) description = string()
                 "thumbnail" -> thumbnail = string()
                 "duration" -> seconds = valueAsInt
+                "has_drm" -> if (valueAsBoolean || valueAsString.equals("true", true))
+                    throw UserProblem("Защищённая запись недоступна для скачивания.")
                 "is_live" -> if (valueAsBoolean || valueAsString.equals("true", true)) isLive = true
                 "live_status" -> if (valueAsString in live) isLive = true
                 "url" -> if (!formats) hasFile = string() != null
@@ -160,7 +174,7 @@ internal object VideoInfoReader {
         if (isLive) throw UserProblem("Дождитесь окончания трансляции и обработки записи.")
         if (!formats && hasFile) tracks.add(direct, direct = true)
         val label = title ?: description ?: "Видео из ${platformName(url)}"
-        return Video(url, displayTitle(label).ifBlank { "Видео" }, thumbnail, seconds, tracks.options())
+        return Video(url, displayTitle(label).ifBlank { "Видео" }, thumbnail, seconds, tracks.options(), tracks.audio())
     }
 
     fun read(url: String, data: String): Video = try {

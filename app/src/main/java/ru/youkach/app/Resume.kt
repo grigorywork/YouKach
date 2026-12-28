@@ -15,7 +15,7 @@ internal object Resume {
     }
 
     fun bytes(directory: File): Long = parts(directory).sumOf {
-        if (it.name.endsWith(".part") || it.extension in listOf("mp4","m4a","mov","webm","mkv","opus")) it.length() else 0L
+        if (it.name.endsWith(".part") || it.extension in listOf("mp4","m4a","mov","webm","mkv","opus","mp3","ogg","aac","flac","wav")) it.length() else 0L
     }
 
     /** yt-dlp appends the signature before writing the first byte. No time-based eviction. */
@@ -35,6 +35,7 @@ internal object Resume {
     fun selector(task: Transfer, signature: String?): String {
         val original = signature?.substringAfter("YK1|")?.substringBefore('|')?.removeSurrounding("\"")
         if (original != null && validSelection(original)) return original
+        if (task.isAudio) return if (task.isMp3) AUDIO_MP3_FILTER else AUDIO_FILTER
         return if (task.selector == "auto") autoSelector(task.quality) else task.selector
     }
 

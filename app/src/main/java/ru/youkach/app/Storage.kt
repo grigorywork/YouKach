@@ -20,12 +20,32 @@ import androidx.core.net.toUri
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.file.Files
 import java.util.UUID
 
+internal const val M4A_MIME = "audio/mp4"
+internal const val MP3_MIME = "audio/mpeg"
+internal fun isAudioMime(type: String?) = type == M4A_MIME || type == MP3_MIME
 private val mime = mapOf(
     "mp4" to "video/mp4", "webm" to "video/webm",
-    "mkv" to "video/x-matroska", "mov" to "video/quicktime"
+    "mkv" to "video/x-matroska", "mov" to "video/quicktime",
+    "m4a" to M4A_MIME, "mp3" to MP3_MIME
 )
+
+internal val Transfer.mediaMime: String get() = mime.getValue(ext)
+
+internal fun mediaFolder(downloads: String, audio: Boolean) =
+    if (audio) "$downloads/YouKach/$AUDIO_DIRECTORY" else "$downloads/YouKach"
+
+internal fun legacyDirectory(downloads: File, audio: Boolean): File {
+    fun child(parent: File, name: String) = File(parent, name).also {
+        if (Files.isSymbolicLink(it.toPath()) || (!it.mkdirs() && !it.isDirectory)) {
+            throw UserProblem("Не удалось создать папку «$name». Проверьте папку загрузки.")
+        }
+    }
+    val root = child(downloads, "YouKach")
+    return if (audio) child(root, AUDIO_DIRECTORY) else root
+}
 
 internal fun checkCapacity(context: Context, dir: File, bytes: Long, existing: Long = 0L) {
     if (bytes <= 0) return
@@ -43,13 +63,13 @@ internal fun checkCapacity(context: Context, dir: File, bytes: Long, existing: L
         space
     }
     if (bytes > maxOf(space, allocatable) - remaining) {
-        throw UserProblem("Недостаточно памяти для видео и временного файла.")
+        throw UserProblem("Недостаточно памяти для загрузки и временного файла.")
     }
 }
 
 fun saveVideo(c: Context, file: File, task: Transfer): Pair<Uri, Long> {
     val name = cleanName(task.title)
-    val type = mime.getValue(task.ext)
+    val type = task.mediaMime
     val length = file.length()
     require(file.isFile && length > 0) { "Empty media" }
     val uri = if (task.folder.isNotEmpty()) {
@@ -90,9 +110,9 @@ private fun saveToDownloads(c: Context, file: File, length: Long, name: String, 
     val content = ContentValues().apply {
         // Some Android 11 providers return the same pending row on simultaneous
         // inserts with identical display names. Never open that row for a second writer.
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "YouKach-${UUID.randomUUID()}.${file.extension}")
+        put(MediaStore.MediaColumns.DISPLAY_NAME, "YouKach-${UUID.randomUUID()}.${name.substringAfterLast('.')}")
         put(MediaStore.MediaColumns.MIME_TYPE, type)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/YouKach")
+        put(MediaStore.MediaColumns.RELATIVE_PATH, mediaFolder(Environment.DIRECTORY_DOWNLOADS, isAudioMime(type)))
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val destination = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, content))
@@ -115,8 +135,8 @@ private fun saveToDownloads(c: Context, file: File, length: Long, name: String, 
 private fun saveToLegacyFolder(
     c: Context, file: File, length: Long, name: String, ext: String, type: String
 ): Uri {
-    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "YouKach")
-    check(dir.mkdirs() || dir.isDirectory)
+    val dir = legacyDirectory(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        isAudioMime(type))
     val temp = File.createTempFile(".youkach", ".part", dir)
     val target = writePending(file, length, temp::outputStream, { temp.delete() }) {
         publishLegacy(temp, dir, name, ext)
@@ -124,6 +144,14 @@ private fun saveToLegacyFolder(
     val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", target)
     runCatching { MediaScannerConnection.scanFile(c, arrayOf(target.absolutePath), arrayOf(type), null) }
     return uri
+}
+
+// The provider root is still named "videos" for compatibility with existing saved URIs.
+internal fun Transfer.matchesLegacyPath(path: List<String>): Boolean {
+    if (path.firstOrNull() != "videos") return false
+    if (path.size != 2 && !(isAudio && path.size == 3 && path[1] == AUDIO_DIRECTORY)) return false
+    val name = path.last()
+    return '/' !in name && '\\' !in name && name.endsWith(".$ext")
 }
 
 // A task can point only to its own saved document. Never pass a tree or a write grant.
@@ -144,9 +172,7 @@ internal fun savedDocument(packageName: String, task: Transfer): Uri? {
         uri.authority == MediaStore.AUTHORITY ->
             path.size == 3 && path[0] in setOf("external", "external_primary") && path[1] == "downloads" &&
                 path[2].toLongOrNull()?.let { it > 0 } == true && uri.query == null
-        uri.authority == "$packageName.files" ->
-            path.size == 2 && path[0] == "videos" && '/' !in path[1] && path[1].endsWith("."+task.ext) &&
-                uri.query == null
+        uri.authority == "$packageName.files" -> uri.query == null && task.matchesLegacyPath(path)
         else -> false
     }
     return uri.takeIf { valid }
@@ -159,7 +185,7 @@ fun openVideo(context: Context, t: Transfer, share: Boolean) {
         return
     }
     if (share) {
-        externalVideo(context, uri, mime[t.ext], true)
+        externalVideo(context, uri, t.mediaMime, true)
         return
     }
     val options = if (ValueAnimator.areAnimatorsEnabled()) {
@@ -171,7 +197,7 @@ fun openVideo(context: Context, t: Transfer, share: Boolean) {
 internal fun playbackIntent(context: Context, uri: Uri, t: Transfer): Intent {
     require(uri == savedDocument(context.packageName, t))
     return Intent(context, PlayerActivity::class.java)
-        .setType(mime[t.ext]).putExtra(PlayerActivity.EXTRA_DOCUMENT, uri.toString())
+        .setType(t.mediaMime).putExtra(PlayerActivity.EXTRA_DOCUMENT, uri.toString())
         .putExtra(Intent.EXTRA_TITLE, t.title)
 }
 
@@ -179,7 +205,7 @@ internal fun readIntent(uri: Uri, type: String?, share: Boolean): Intent {
     require(uri.scheme == "content" && type in mime.values)
     return (if (share) Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
         else Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)).apply {
-        clipData = ClipData.newRawUri("Видео", uri)
+        clipData = ClipData.newRawUri(if (isAudioMime(type)) "Аудио" else "Видео", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }
@@ -187,7 +213,8 @@ internal fun readIntent(uri: Uri, type: String?, share: Boolean): Intent {
 internal fun externalVideo(context: Context, uri: Uri, type: String?, share: Boolean) {
     try {
         val intent = readIntent(uri, type, share)
-        context.startActivity(if (share) Intent.createChooser(intent, "Поделиться видео") else intent)
+        val label = if (isAudioMime(type)) "Поделиться аудио" else "Поделиться видео"
+        context.startActivity(if (share) Intent.createChooser(intent, label) else intent)
     } catch (_: Exception) {
         Toast.makeText(context, "Не удалось открыть файл. Проверьте папку и наличие плеера.", Toast.LENGTH_LONG).show()
     }

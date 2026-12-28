@@ -9,7 +9,17 @@ internal data class Item(val task: Transfer, val error: String, val path: String
 internal data class Page<T>(val rows: List<T>, val count: Int, val index: Int) {
     val hasNext get() = (index + 1) * PAGE_SIZE < count
 }
-internal data class Shelf(val active: Int, val waiting: List<Item>, val recent: List<Item>, val history: Page<Item>, val paused: Int)
+private const val AUDIO_SQL = "(ext IN ('m4a','mp3'))"
+internal enum class MediaFilter(val label: String, private val condition: String) {
+    ALL("Все", ""), VIDEO("Видео", "$AUDIO_SQL=0"), AUDIO("Аудио", "$AUDIO_SQL=1");
+
+    val where = if (condition.isEmpty()) "" else " WHERE $condition"
+    val and = if (condition.isEmpty()) "" else " AND $condition"
+    fun includes(audio: Boolean) = this == ALL || (this == AUDIO) == audio
+}
+
+internal data class Shelf(val active: Int, val waiting: List<Item>, val recent: List<Item>,
+                          val history: Page<Item>, val paused: Int, val filter: MediaFilter)
 
 /** All callers use the same serial background executor. The library stores paths, never media. */
 internal class Library(val home: Path) : AutoCloseable {
@@ -32,9 +42,13 @@ internal class Library(val home: Path) : AutoCloseable {
                 generateSequence { if (columns.next()) columns.getString("name") else null }.any { it == "partial" }
             }
             if (!hasPartial) sql.execute("ALTER TABLE jobs ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
-            sql.execute("CREATE UNIQUE INDEX IF NOT EXISTS reserved ON jobs(url) WHERE stage IN ('WAIT','FETCHING','PAUSED')")
+            // Install the replacement first. A URL may reserve one video and one job per audio format.
+            sql.execute("""CREATE UNIQUE INDEX IF NOT EXISTS reserved_formats
+                ON jobs(url,CASE WHEN $AUDIO_SQL THEN ext ELSE '' END) WHERE stage IN ('WAIT','FETCHING','PAUSED')""")
+            sql.execute("DROP INDEX IF EXISTS reserved")
             sql.execute("DROP INDEX IF EXISTS live")
             sql.execute("CREATE INDEX IF NOT EXISTS stages ON jobs(stage,seq)")
+            sql.execute("CREATE INDEX IF NOT EXISTS media_stages ON jobs($AUDIO_SQL,stage,seq)")
             sql.execute("CREATE INDEX IF NOT EXISTS running ON jobs(seq) WHERE $active")
             sql.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             sql.execute("CREATE TEMP TABLE catalog(seq INTEGER PRIMARY KEY,url TEXT UNIQUE,title TEXT,duration INTEGER)")
@@ -65,7 +79,7 @@ internal class Library(val home: Path) : AutoCloseable {
     }
 
     fun enqueue(t: Transfer): Boolean {
-        require(Links.extract(t.url) == t.url && !Links.collection(t.url) && validSelection(t.selector))
+        require(Links.extract(t.url) == t.url && !Links.collection(t.url) && t.validOutput())
         return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder,selector,ext,bytes)
             VALUES(?,?,?,?,?,?,?,?)""", t.id, t.url, t.title, t.quality, t.folder, t.selector, t.ext, t.bytes) == 1
     }
@@ -101,32 +115,35 @@ internal class Library(val home: Path) : AutoCloseable {
 
     // One insertion per selection, including across pages. No unbounded queue of objects on the UI thread.
     fun enqueueAll(folder: String, quality: Int, since: Int = 0, paused: Boolean = false): Int {
-        return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder,stage)
-            SELECT lower(hex(randomblob(16))),url,title,?,?,? FROM catalog WHERE seq>? ORDER BY seq""",
-            quality, folder, if (paused) "PAUSED" else "WAIT", since)
+        val audio = if (isAudioLimit(quality)) audioOption(mp3 = quality==AUDIO_MP3_LIMIT) else null
+        return update("""INSERT OR IGNORE INTO jobs(id,url,title,quality,folder,stage,selector,ext)
+            SELECT lower(hex(randomblob(16))),url,title,?,?,?,?,? FROM catalog WHERE seq>? ORDER BY seq""",
+            audio?.quality ?: quality, folder, if (paused) "PAUSED" else "WAIT", audio?.selector ?: "auto",
+            audio?.ext ?: "mp4", since)
     }
 
-    fun shelf(requested: Int): Shelf {
-        val total = count("jobs")
+    fun shelf(requested: Int, filter: MediaFilter = MediaFilter.ALL): Shelf {
+        val and = filter.and
+        val total = count("jobs" + filter.where)
         val page = requested.coerceIn(0, maxOf(0,(total - 1) / PAGE_SIZE))
-        val activeCount = count("jobs WHERE $active")
-        val pausedCount = count("jobs WHERE stage='PAUSED'")
+        val activeCount = count("jobs WHERE $active$and")
+        val pausedCount = count("jobs WHERE stage='PAUSED'$and")
         val pendingCount = activeCount + pausedCount
         val featured = if (activeCount == 0 && pausedCount > 0) "PAUSED" else "FETCHING"
-        val busy = query("SELECT * FROM jobs WHERE stage=? ORDER BY seq LIMIT 2", featured, row=::item)
-        val recent = query("SELECT * FROM jobs WHERE stage='FINISHED' ORDER BY seq DESC LIMIT 3", row=::item)
+        val busy = query("SELECT * FROM jobs WHERE stage=?$and ORDER BY seq LIMIT 2", featured, row=::item)
+        val recent = query("SELECT * FROM jobs WHERE stage='FINISHED'$and ORDER BY seq DESC LIMIT 3", row=::item)
         val offset = page * PAGE_SIZE
         val rows = buildList {
-            if (offset < activeCount) addAll(query("SELECT * FROM jobs WHERE $active ORDER BY seq LIMIT ? OFFSET ?",
+            if (offset < activeCount) addAll(query("SELECT * FROM jobs WHERE $active$and ORDER BY seq LIMIT ? OFFSET ?",
                 PAGE_SIZE, offset, row=::item))
             if (size < PAGE_SIZE && pausedCount > 0 && offset + size < pendingCount)
-                addAll(query("SELECT * FROM jobs WHERE stage='PAUSED' ORDER BY seq LIMIT ? OFFSET ?",
+                addAll(query("SELECT * FROM jobs WHERE stage='PAUSED'$and ORDER BY seq LIMIT ? OFFSET ?",
                     PAGE_SIZE - size, maxOf(0, offset - activeCount), row=::item))
             if (size < PAGE_SIZE && offset + size < total)
-                addAll(query("SELECT * FROM jobs WHERE NOT ($active) AND stage!='PAUSED' ORDER BY seq DESC LIMIT ? OFFSET ?",
+                addAll(query("SELECT * FROM jobs WHERE NOT ($active) AND stage!='PAUSED'$and ORDER BY seq DESC LIMIT ? OFFSET ?",
                     PAGE_SIZE - size, maxOf(0, offset - pendingCount), row=::item))
         }
-        return Shelf(activeCount, busy, recent, Page(rows, total, page), pausedCount)
+        return Shelf(activeCount, busy, recent, Page(rows, total, page), pausedCount, filter)
     }
 
     fun claim(running: Set<String> = emptySet()): Transfer? {
@@ -142,14 +159,16 @@ internal class Library(val home: Path) : AutoCloseable {
 
     fun pause(id: String, bytes: Long, total: Long) =
         update("UPDATE jobs SET stage='PAUSED',partial=?,bytes=CASE WHEN ?>0 THEN ? ELSE bytes END WHERE id=? AND ($active OR stage='PAUSED')", bytes,total,total,id)
-    fun pauseWaiting() = update("UPDATE jobs SET stage='PAUSED' WHERE stage='WAIT'")
-    fun resume(id: String?) = if (id == null) update("UPDATE jobs SET stage='WAIT' WHERE stage='PAUSED'")
+    fun pauseWaiting(filter: MediaFilter = MediaFilter.ALL) =
+        update("UPDATE jobs SET stage='PAUSED' WHERE stage='WAIT'" + filter.and)
+    fun resume(id: String?, filter: MediaFilter = MediaFilter.ALL) =
+        if (id == null) update("UPDATE jobs SET stage='WAIT' WHERE stage='PAUSED'" + filter.and)
         else update("UPDATE jobs SET stage='WAIT' WHERE id=? AND stage='PAUSED'", id)
     fun cancel(id: String) = update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE id=? AND ($active OR stage='PAUSED')", id)
-    fun cancelAll(running: Set<String> = emptySet()) {
+    fun cancelAll(running: Set<String> = emptySet(), filter: MediaFilter = MediaFilter.ALL) {
         // Only resumed, queued jobs have idle partials. The worker owns its files until it exits.
-        val partials = query("SELECT * FROM jobs WHERE stage='WAIT' AND partial>0", row=::item)
-        update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE $active")
+        val partials = query("SELECT * FROM jobs WHERE stage='WAIT' AND partial>0" + filter.and, row=::item)
+        update("UPDATE jobs SET stage='CANCELED',partial=0 WHERE $active" + filter.and)
         for (entry in partials) if (entry.task.id !in running) clearParts(entry.task)
     }
     fun fail(id: String, reason: String) = update("UPDATE jobs SET stage='FAILED',error=? WHERE id=? AND stage='FETCHING'", reason, id)
@@ -175,11 +194,19 @@ internal class Library(val home: Path) : AutoCloseable {
 }
 
 internal val videoTypes = setOf("mp4", "webm", "mkv", "mov")
+internal fun Transfer.validOutput() = when {
+    isMp3 -> selector == AUDIO_MP3_SELECTOR
+    isAudio -> selector == AUDIO_SELECTOR
+    else -> ext in videoTypes && validSelection(selector)
+}
+
+internal fun Transfer.accepts(ext: String) = if (isAudio) ext == this.ext else ext in videoTypes
+
 internal fun verifiedFile(item: Item): Path {
     val file = Path.of(item.path)
     val folder = Path.of(item.task.folder)
     require(item.task.stage == Stage.FINISHED && file.isAbsolute && file.parent == folder &&
-        file.fileName.toString().substringAfterLast('.').lowercase() in videoTypes &&
+        item.task.accepts(file.fileName.toString().substringAfterLast('.').lowercase()) &&
         file.normalize() == file && folder.toRealPath() == folder && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) &&
         Files.size(file) == item.task.bytes && Files.getLastModifiedTime(file).toMillis() == item.stamp)
     return file

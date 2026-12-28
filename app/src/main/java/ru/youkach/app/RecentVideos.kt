@@ -78,22 +78,22 @@ private fun RecentRow(task: Transfer, frames: VideoFrames) {
     val context = LocalContext.current
     val frame = rememberVideoFrame(task, frames)
     val open = { share: Boolean -> openVideo(context, task, share) }
-    BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClickLabel = "Открыть видео") { open(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClickLabel = task.openLabel) { open(false) }
         .padding(horizontal = 8.dp, vertical = 6.dp)) {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val stack = maxWidth < 295.dp * scale
         val preview = (maxWidth * .30f).coerceIn(80.dp, 136.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Preview(frame, Modifier.width(preview).aspectRatio(1.82f))
+            Preview(task, frame, Modifier.width(preview).aspectRatio(1.82f))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(task.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val size = task.bytes.takeIf { it > 0 }?.let { " · " + byteLabel(it) }.orEmpty()
-                Note(platformName(task.url) + size)
-                if (stack) VideoActions(open)
+                Note(platformName(task.url) + (if (task.isAudio) " · ${task.ext.uppercase()}" else "") + size)
+                if (stack) VideoActions(task, open)
             }
-            if (!stack) VideoActions(open)
+            if (!stack) VideoActions(task, open)
         }
     }
 }

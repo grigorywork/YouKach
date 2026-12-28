@@ -6,7 +6,11 @@ import java.io.IOException
 
 
 data class Entry(val url: String, val title: String, val duration: Int) {
-    fun task(limit: Int, folder: String = "") = Transfer(url,title,"auto",limit,"mp4",0, folder = folder)
+    fun task(limit: Int, folder: String = "") = when (limit) {
+        AUDIO_MP3_LIMIT -> Transfer(url, title, AUDIO_MP3_SELECTOR, 0, "mp3", 0, folder = folder)
+        AUDIO_LIMIT -> Transfer(url, title, AUDIO_SELECTOR, 0, "m4a", 0, folder = folder)
+        else -> Transfer(url, title, "auto", limit, "mp4", 0, folder = folder)
+    }
 }
 data class Listing(val name: String, val videos: List<Entry> = emptyList(), val loading: Boolean = true, val problem: String? = null)
 

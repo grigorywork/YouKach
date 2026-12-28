@@ -48,7 +48,7 @@ def manifest_report(apk, code):
 
 def verify_update(folder):
     report={}
-    code, = [v for v in range(4, 16) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
+    code, = [v for v in range(4, 17) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
     for suffix in ('','-arm64'):
         file=folder/f'YouKach-1.0.2-r{code-2}{suffix}.apk'
         entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', code)

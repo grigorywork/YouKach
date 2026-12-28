@@ -2,6 +2,7 @@ package ru.youkach.app
 
 import java.io.IOException
 import java.nio.file.*
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import org.json.JSONTokener
@@ -9,23 +10,37 @@ import org.json.JSONTokener
 internal val windows = System.getProperty("os.name").startsWith("Windows")
 internal class Stop {
     private val stopped = AtomicBoolean()
-    @Volatile private var running: Process? = null
+    private var running: Process? = null
     fun check() { if (stopped.get() || Thread.currentThread().isInterrupted) throw InterruptedException() }
-    fun attach(process: Process) {
+    @Synchronized fun attach(process: Process) {
         running = process
-        if (stopped.get()) cancel()
+        if (stopped.get()) terminate(process)
     }
-    fun detach() { running = null }
-    fun cancel() {
-        stopped.set(true)
-        running?.let { process ->
-            process.descendants().use { tree -> tree.toList().asReversed().forEach { it.destroyForcibly() } }
-            process.destroyForcibly()
+    @Synchronized fun detach() { running = null }
+    @Synchronized fun cancel() {
+        if (stopped.compareAndSet(false,true)) running?.let(::terminate)
+    }
+
+    private fun terminate(process: Process) {
+        // Let the one-file launcher reap its worker and remove its extraction directory.
+        // The watchdog bounds cancellation even if the launcher fails to notice the exit.
+        val children = process.descendants().use { it.toList().asReversed() }
+        children.forEach { it.destroyForcibly() }
+        if (children.isEmpty()) process.destroyForcibly()
+        else Thread.startVirtualThread {
+            if (!process.waitFor(1500,TimeUnit.MILLISECONDS)) {
+                process.descendants().use { tree -> tree.forEach { it.destroyForcibly() } }
+                process.destroyForcibly()
+            }
         }
     }
 }
 
 internal data class Ready(val file: Path, val title: String)
+
+private val audioSources = videoTypes + setOf("m4a", "aac", "ogg", "oga", "opus", "flac", "mp3", "mka", "wav")
+private val Transfer.convertedName get() = "clip.audio.$ext"
+private val Transfer.audioCodec get() = if (isMp3) "mp3" else "aac"
 
 internal open class Tools(val bin: Path) {
     fun tool(name: String) = bin.resolve(name + if (windows) ".exe" else "").toAbsolutePath().toString()
@@ -35,11 +50,15 @@ internal open class Tools(val bin: Path) {
         return listOf("--", url)
     }
 
-    private fun execute(command: List<String>, dir: Path, stop: Stop, line: (String) -> Unit) {
+    private fun execute(command: List<String>, dir: Path, stop: Stop, temp: Path? = null, line: (String) -> Unit) {
         stop.check()
         val builder = ProcessBuilder(command).directory(dir.toFile())
         builder.environment()["PYTHONUTF8"] = "1"
-        if (command.first() == tool("yt-dlp")) configureDownloadTrust(builder.environment())
+        if (temp != null) {
+            val env = builder.environment()
+            configureDownloadTrust(env)
+            for (key in listOf("TMPDIR","TEMP","TMP")) env[key] = temp.toString()
+        }
         val process = builder.start()
         process.outputStream.close()
         stop.attach(process)
@@ -60,7 +79,11 @@ internal open class Tools(val bin: Path) {
             stop.check()
             if (code != 0) throw IOException(problem)
         } finally {
-            if (process.isAlive) stop.cancel()
+            if (process.isAlive) {
+                stop.cancel()
+                // A failed reader or an interrupted thread must not release a still-running writer.
+                process.onExit().join()
+            }
             stop.detach()
         }
     }
@@ -70,7 +93,18 @@ internal open class Tools(val bin: Path) {
             "--no-cache-dir", "--compat-options", "no-certifi", "--encoding", "utf-8", "--socket-timeout", "18", "--retries", "2",
             "--extractor-retries", "1", "--ffmpeg-location", bin.toAbsolutePath().toString(),
             "--js-runtimes", "deno:" + tool("deno"), if (Links.collection(url)) "--yes-playlist" else "--no-playlist")
-        execute(base + args + source(url), dir, stop, line)
+        val command = base + args + source(url)
+        stop.check()
+        // The launcher may be stopped even before its child starts. Only remove our own random
+        // directory, never matching _MEI* in the user's shared temp folder.
+        val temp = Files.createTempDirectory("youkach-tool-").toAbsolutePath()
+        try {
+            execute(command, dir, stop, temp, line)
+        } finally {
+            runCatching {
+                Files.walk(temp).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
+            }
+        }
     }
 
     fun inspect(url: String, dir: Path, stop: Stop): Video {
@@ -115,21 +149,23 @@ internal open class Tools(val bin: Path) {
     }
 
     fun download(t: Transfer, stop: Stop, report: (DownloadProgress) -> Unit): Ready {
-        require(!Links.collection(t.url) && validSelection(t.selector) && t.ext in videoTypes)
+        require(!Links.collection(t.url) && t.validOutput())
         val work = workFolder(t)
         if (!Files.exists(work, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(work)
         require(Files.isDirectory(work, LinkOption.NOFOLLOW_LINKS) && work.toRealPath() == work)
         Files.list(work).use { paths ->
             require(paths.allMatch { it.fileName.toString().startsWith("clip.") && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) })
         }
+        // A killed encoder may leave a partial output. Keep the original media for --continue.
+        if (t.isAudio) Files.deleteIfExists(work.resolve(t.convertedName))
         val signature = Resume.expected(work.toFile())
         val auto = t.selector == "auto"
         val options = buildList {
             if (t.url.startsWith("https://my.mail.ru/")) addAll(listOf(
                 "--replace-in-metadata","video:url","^http://","https://",
                 "--replace-in-metadata","video:protocol","^http$","https"))
-            addAll(listOf("-f", Resume.selector(t, signature),
-                "--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext))
+            addAll(listOf("-f", Resume.selector(t, signature)))
+            if (!t.isAudio) addAll(listOf("--merge-output-format", if (auto) "mp4/webm/mkv" else t.ext))
         }
         if (signature != null) {
             val fresh = mutableListOf<String>()
@@ -146,23 +182,78 @@ internal open class Tools(val bin: Path) {
                 "--abort-on-unavailable-fragments","-o","clip.%(ext)s")
         var name = t.title
         val reader = ProgressReader(t)
-        run(t.url, args, work, stop) { line ->
-            if (line.startsWith("YKTITLE|")) {
-                val value = runCatching { JSONTokener(line.substringAfter('|')).nextValue() as? String }.getOrNull()
-                if (!value.isNullOrBlank()) name = displayTitle(value)
-            } else reader.accept(line)?.let(report)
+        try {
+            run(t.url, args, work, stop) { line ->
+                if (line.startsWith("YKTITLE|")) {
+                    val value = runCatching { JSONTokener(line.substringAfter('|')).nextValue() as? String }.getOrNull()
+                    if (!value.isNullOrBlank()) name = displayTitle(value)
+                } else reader.accept(line)?.let(report)
+            }
+        } catch (e: IOException) {
+            if (t.isAudio && e.message.orEmpty().contains("requested format is not available",ignoreCase=true))
+                throw UserProblem("У этой записи нет доступной аудиодорожки.")
+            throw e
         }
+        val allowed = if (t.isAudio) audioSources else videoTypes
         val file = Files.list(work).use { stream ->
             stream.filter { it.fileName.toString().substringBeforeLast('.') == "clip" &&
-                it.fileName.toString().substringAfterLast('.') in videoTypes &&
+                it.fileName.toString().substringAfterLast('.') in allowed &&
                 Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && Files.size(it) > 0 }.toList().singleOrNull()
-        } ?: throw UserProblem("Видео не сохранено. Проверьте доступность и выбранное качество.")
+        } ?: throw UserProblem("Файл не сохранён. Проверьте доступность и выбранное качество.")
+        if (t.isAudio) return Ready(audioFile(t, file, stop, report), name)
         var valid = false
         execute(listOf(tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
             "-select_streams", "v:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0",
             file.fileName.toString()), work, stop) { if (it.trim() == "video") valid = true }
         if (!valid) throw UserProblem("В полученном файле нет видеодорожки.")
         return Ready(file, name)
+    }
+
+    private data class Audio(val codec: String, val containers: List<String>, val streams: Int) {
+        fun ready(task: Transfer) = streams == 1 && task.ext in containers && codec == task.audioCodec
+    }
+
+    private fun inspectAudio(file: Path, stop: Stop): Audio {
+        var streams = 0
+        var firstCodec: String? = null
+        var containers = emptyList<String>()
+        execute(listOf(tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
+            "-show_entries", "stream=codec_type,codec_name:format=format_name", "-of", "compact=p=0",
+            file.fileName.toString()), file.parent, stop) { line ->
+            if (line.startsWith("format_name=")) containers = line.substringAfter('=').split(',')
+            if ("codec_type=" in line) {
+                streams++
+                if (firstCodec == null && "codec_type=audio" in line)
+                    firstCodec = line.substringAfter("codec_name=", "").substringBefore('|')
+            }
+        }
+        return Audio(firstCodec ?: throw UserProblem("У этой записи нет аудиодорожки."), containers, streams)
+    }
+
+    private fun audioFile(t: Transfer, file: Path, stop: Stop, report: (DownloadProgress) -> Unit): Path {
+        val source = inspectAudio(file, stop)
+        if (source.ready(t) && file.fileName.toString().endsWith("." + t.ext)) return file
+        val size = Files.size(file)
+        report(DownloadProgress(size, size, finished = true, conversion = t.ext.uppercase()))
+        val out = file.resolveSibling(t.convertedName)
+        // Leave the native sample rate and channel layout intact when the encoder supports them.
+        val codec = when {
+            source.codec == t.audioCodec -> listOf("-c:a", "copy")
+            t.isMp3 -> listOf("-c:a", "libmp3lame", "-b:a", "320k")
+            else -> listOf("-c:a", "aac", "-b:a", "256k")
+        }
+        try {
+            execute(listOf(tool("ffmpeg"), "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+                "-i", file.fileName.toString(), "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
+                "-vn", "-sn", "-dn") + codec + listOf("-threads", "1", "-n", t.convertedName), file.parent, stop) {}
+            if (!inspectAudio(out, stop).ready(t)) throw UserProblem("Не удалось подготовить аудио " + t.ext.uppercase())
+            stop.check()
+            // The queue keeps the source in this private job folder until the output is published.
+            return out
+        } catch (e: Exception) {
+            runCatching { Files.deleteIfExists(out) }
+            throw e
+        }
     }
 
     fun preview(file: Path, output: Path, stop: Stop) {
@@ -178,7 +269,7 @@ internal fun publish(t: Transfer, ready: Ready): Path {
     val from = ready.file
     require(from.parent == dir && dir.toRealPath() == dir && Files.isRegularFile(from, LinkOption.NOFOLLOW_LINKS))
     val ext = from.fileName.toString().substringAfterLast('.')
-    require(ext in videoTypes)
+    require(t.accepts(ext))
     val stem = cleanName(ready.title).let { if (reservedFile.matches(it)) "_$it" else it }
     for (n in 0..10000) {
         val suffix = if (n == 0) "" else " ($n)"

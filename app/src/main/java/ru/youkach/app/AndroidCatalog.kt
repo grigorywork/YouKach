@@ -11,7 +11,7 @@ class Catalog(val url: String) {
     val state = MutableStateFlow(Listing(collectionTitle(url)))
     private val job=SupervisorJob()
     private val rows=LinkedHashMap<String,Entry>()
-    private var subscribed: ((List<Entry>)->Unit)?=null
+    private var subscribed: (suspend (List<Entry>) -> Unit)? = null
     private var onEnd: ((String?)->Unit)?=null
     private val pending = ArrayList<String>()
     private var name = state.value.name
@@ -65,7 +65,7 @@ class Catalog(val url: String) {
         }
     }
 
-    private fun push(loading: Boolean = true, problem: String? = null) {
+    private suspend fun push(loading: Boolean = true, problem: String? = null) {
         val add = subscribed
         // Once the user starts downloading the whole feed, send only new rows to the queue.
         if (add == null || !loading) state.value = Listing(name, rows.values.toList(), loading, problem)
@@ -73,7 +73,10 @@ class Catalog(val url: String) {
         pending.clear()
     }
 
-    fun follow(add: (List<Entry>) -> Unit, end: (String?) -> Unit) {
+    fun follow(add: (List<Entry>) -> Unit, end: (String?) -> Unit) =
+        followPages({ page -> add(page) }, end)
+
+    internal fun followPages(add: suspend (List<Entry>) -> Unit, end: (String?) -> Unit) {
         subscribed = add
         onEnd = end
     }

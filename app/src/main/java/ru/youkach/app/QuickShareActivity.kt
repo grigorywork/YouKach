@@ -89,10 +89,10 @@ class QuickShareActivity : ComponentActivity() {
             }
             return
         }
-        val task = state.task(model.limit, destination)
+        val task = state.task(model.downloadLimit, destination)
         request.state = when (model.queue.start(listOf(task))) {
             Submission.ADDED -> {
-                request.banner = announceQuickDownload(task.id)
+                request.banner = announceQuickDownload(task.id, task.isAudio)
                 QuickShare.Pending(task.id)
             }
             Submission.DUPLICATE -> QuickShare.Problem("Этот ролик уже скачивается. Отправьте его из «Загрузок» после сохранения.")
@@ -135,7 +135,9 @@ class QuickShareActivity : ComponentActivity() {
                         when (state) {
                             is QuickShare.Confirm -> {
                                 Text(platformName(state.url), fontWeight = FontWeight.Bold)
-                                Text("Скачать один ролик и открыть меню отправки?")
+                                Line("Качество") { Limit(model) }
+                                Text(if (model.audioMode) "Скачать аудио и открыть меню отправки?"
+                                    else "Скачать один ролик и открыть меню отправки?")
                                 Note("При автозапуске любая программа может передать ссылку для скачивания. Возможен расход трафика. Получателя всегда выбираете вы. Автозапуск отключается в настройках.")
                                 Action("Включить и скачать") {
                                     model.quickAuto = true

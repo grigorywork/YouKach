@@ -15,6 +15,14 @@ internal fun partialFolder(app: Application, id: String): File =
 
 enum class Submission { ADDED, DUPLICATE, FAILED }
 
+internal enum class DownloadFilter(val label: String) {
+    ALL("Все"), VIDEO("Видео"), AUDIO("Аудио");
+
+    fun accepts(audio: Boolean) = this == ALL || (this == AUDIO) == audio
+    fun accepts(task: Transfer) = accepts(task.isAudio)
+    fun visible(jobs: List<Transfer>) = if (this == ALL) jobs else jobs.filter(::accepts)
+}
+
 open class YouKach : Application() {
     internal open suspend fun download(t: Transfer, directory: File, report: (DownloadProgress) -> Unit): File =
         Engine.download(this, t, directory, report)
@@ -42,7 +50,6 @@ class TransferQueue(private val app: Application) {
     internal var cancelDownload: ((String) -> Unit)? = null
     internal var pauseDownload: ((String) -> Unit)? = null
     internal val loaded = CompletableDeferred<Unit>()
-    private var pauseIncoming = false
     // Pausing closes the downloader asynchronously. Keep a later "resume all" even if
     // the worker is still measuring its partial and the durable PAUSED row isn't ready.
     private val pausing = mutableSetOf<String>()
@@ -69,7 +76,10 @@ class TransferQueue(private val app: Application) {
     private fun discard(id: String) {
         storage.launch { partialFolder(app, id).deleteRecursively() }
     }
-    private val feeds=mutableSetOf<Catalog>()
+    // A playlist can still be adding rows after a bulk action on the downloads screen.
+    private class Feed(val audio: Boolean, var paused: Boolean = false)
+    private val feeds = mutableMapOf<Catalog, Feed>()
+    internal fun hasFeeds(filter: DownloadFilter) = feeds.values.any { filter.accepts(it.audio) }
     val scanning=MutableStateFlow(0)
     val warning=MutableStateFlow<String?>(null)
     val wake=kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -126,34 +136,58 @@ class TransferQueue(private val app: Application) {
         state.value = kept
         warning.value = null
     }
-    private fun add(tasks:List<Transfer>):List<Transfer> {
-        val added=queueAdditions(state.value,tasks)
-        if(added.isNotEmpty()){
-            val current = state.value
-            val ids = added.mapTo(hashSetOf()) { it.id }
-            state.value = buildList(added.size + current.size) {
-                for (i in added.indices.reversed()) add(added[i])
-                current.filterNotTo(this) { it.id in ids }
-            }
-            persist(added)
+    private class Update(val added: List<Transfer>, val next: List<Transfer>)
+
+    private fun plan(current: List<Transfer>, tasks: List<Transfer>): Update {
+        val added = queueAdditions(current, tasks)
+        if (added.isEmpty()) return Update(added, current)
+        val ids = added.mapTo(hashSetOf()) { it.id }
+        val next = buildList(added.size + current.size) {
+            for (i in added.indices.reversed()) add(added[i])
+            // Active IDs were excluded by queueAdditions. A retry replaces a history row.
+            current.filterNotTo(this) { !it.reserved && it.id in ids }
+        }
+        return Update(added, next)
+    }
+
+    private fun publish(update: Update): List<Transfer> {
+        if (update.added.isNotEmpty()) {
+            state.value = update.next
+            persist(update.added)
             wake.trySend(Unit)
         }
-        return added
+        return update.added
     }
+
+    // Suspend the producer at the page boundary. An intervening pause, completion or
+    // cancellation invalidates this snapshot, never the user's action.
+    private suspend fun addPage(feed: Catalog, mode: Feed, page: List<Entry>, limit: Int, destination: String) {
+        val tasks = withContext(Dispatchers.Default) { page.map { it.task(limit, destination) } }
+        while (feeds[feed] === mode) {
+            val current = state.value
+            val paused = mode.paused
+            val update = withContext(Dispatchers.Default) {
+                plan(current, if (paused) tasks.map { it.copy(stage = Stage.PAUSED) } else tasks)
+            }
+            if (feeds[feed] !== mode) return
+            if (state.value === current && mode.paused == paused) {
+                publish(update)
+                return
+            }
+        }
+    }
+
     fun start(tasks: List<Transfer>, feed:Catalog?=null,limit:Int=0):Submission {
-        val added=add(tasks)
+        val added = publish(plan(state.value, tasks))
         if (added.isEmpty() && feed == null) return Submission.DUPLICATE
         if(feed!=null && feed.state.value.loading){
-            feeds.add(feed)
+            val incoming = Feed(isAudioLimit(limit))
+            feeds[feed] = incoming
             scanning.value=feeds.size
             val destination = tasks.firstOrNull()?.folder.orEmpty()
-            feed.follow({ more -> add(more.map {
-                val task = it.task(limit, destination)
-                if (pauseIncoming) task.copy(stage = Stage.PAUSED) else task
-            }) }) { message ->
+            feed.followPages({ more -> addPage(feed, incoming, more, limit, destination) }) { message ->
                 if(message!=null) warning.value=message
                 feeds.remove(feed)
-                if (feeds.isEmpty()) pauseIncoming = false
                 scanning.value=feeds.size
                 wake.trySend(Unit)
             }
@@ -171,28 +205,37 @@ class TransferQueue(private val app: Application) {
         wake.trySend(Unit)
     }
 
-    internal fun pauseAll() {
-        pauseIncoming = feeds.isNotEmpty()
-        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.PAUSED) }
-        state.value.filter { it.stage == Stage.FETCHING }.forEach { pauseWorker(it.id) }
+    internal fun pauseAll(filter: DownloadFilter = DownloadFilter.ALL) {
+        feeds.values.forEach { if (filter.accepts(it.audio)) it.paused = true }
+        updateBatch({ it.stage == Stage.WAIT && filter.accepts(it) }) { it.copy(stage = Stage.PAUSED) }
+        state.value.filter { it.stage == Stage.FETCHING && filter.accepts(it) }.forEach { pauseWorker(it.id) }
         wake.trySend(Unit)
     }
 
-    internal fun resume(id: String? = null): Submission {
-        val tasks = state.value.filter { it.stage == Stage.PAUSED && (id == null || it.id == id) }
+    internal fun resume(id: String? = null, filter: DownloadFilter = DownloadFilter.ALL): Submission {
+        fun matches(t: Transfer) = t.stage == Stage.PAUSED && (id == null || t.id == id) && filter.accepts(t)
+        val tasks = state.value.filter(::matches)
+        var restarting = false
         if (id == null) {
-            pauseIncoming = false
-            restartAfterPause.addAll(pausing)
+            feeds.values.forEach { if (filter.accepts(it.audio)) it.paused = false }
+            if (pausing.isNotEmpty()) for (task in state.value) {
+                if (task.id in pausing && filter.accepts(task)) {
+                    restartAfterPause.add(task.id)
+                    restarting = true
+                }
+            }
         }
         if (tasks.isEmpty()) {
-            return if (id == null && pausing.isNotEmpty()) Submission.ADDED else Submission.DUPLICATE
+            return if (restarting) Submission.ADDED else Submission.DUPLICATE
         }
-        updateBatch({ it.stage == Stage.PAUSED && (id == null || it.id == id) }) {
+        updateBatch(::matches) {
             it.copy(stage = Stage.WAIT, error = "")
         }
         wake.trySend(Unit)
         val result = launch(tasks, null)
-        if (result == Submission.ADDED) TransferService.dismissPause(app, id)
+        if (result == Submission.ADDED) {
+            TransferService.dismissPause(app, id, tasks.takeIf { filter != DownloadFilter.ALL })
+        }
         return result
     }
 
@@ -201,7 +244,7 @@ class TransferQueue(private val app: Application) {
             app.startForegroundService(Intent(app,TransferService::class.java))
         } catch (_:Exception) {
             feed?.stop()
-            feeds.remove(feed)
+            if (feed != null) feeds.remove(feed)
             scanning.value=feeds.size
             val ids = added.mapTo(hashSetOf()) { it.id }
             val message = "Не удалось начать загрузку. Откройте приложение и повторите."
@@ -214,11 +257,12 @@ class TransferQueue(private val app: Application) {
         return Submission.ADDED
     }
 
-    fun stopFeeds() {
-        feeds.forEach { it.stop() }
-        feeds.clear()
-        pauseIncoming = false
-        scanning.value=0
+    private fun stopFeeds(filter: DownloadFilter = DownloadFilter.ALL) {
+        for (feed in feeds.filterValues { filter.accepts(it.audio) }.keys) {
+            feed.stop()
+            feeds.remove(feed)
+        }
+        scanning.value=feeds.size
         wake.trySend(Unit)
     }
     private fun updateBatch(match: (Transfer) -> Boolean, update: (Transfer) -> Transfer) {
@@ -239,11 +283,13 @@ class TransferQueue(private val app: Application) {
         }
     }
 
-    fun stopAll() {
-        stopFeeds()
-        state.value.filter { it.stage == Stage.WAIT && it.partialBytes > 0 }.forEach { discard(it.id) }
-        updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.CANCELED, partialBytes = 0) }
-        state.value.filter { it.stage == Stage.FETCHING }.forEach { cancelDownload?.invoke(it.id) }
+    internal fun stopAll(filter: DownloadFilter = DownloadFilter.ALL) {
+        stopFeeds(filter)
+        updateBatch({ it.stage == Stage.WAIT && filter.accepts(it) }) {
+            if (it.partialBytes > 0) discard(it.id)
+            it.copy(stage = Stage.CANCELED, partialBytes = 0)
+        }
+        state.value.filter { it.stage == Stage.FETCHING && filter.accepts(it) }.forEach { cancelDownload?.invoke(it.id) }
         wake.trySend(Unit)
     }
     fun cancel(t: Transfer) {

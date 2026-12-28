@@ -36,7 +36,7 @@ def inspect_payload(apk, expected, version, code):
     assert 'E: instrumentation' not in manifest and 'ru.youkach.app.debug' not in manifest
     with zipfile.ZipFile(apk) as z:
         assert z.testzip() is None
-        assert 'assets/check.mp4' not in z.namelist() and 'assets/check.m4a' not in z.namelist()
+        assert all('assets/check.'+ext not in z.namelist() for ext in ('mp4','m4a','mp3'))
         for f in z.namelist():
             if re.fullmatch('classes[0-9]*.dex', f):
                 dex=z.read(f)

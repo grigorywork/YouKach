@@ -50,7 +50,7 @@ internal fun SlimDownloadRow(
                     Checkbox(checked = marked, onCheckedChange = null)
                 }
                 ready -> IconButton(onClick = { openVideo(context, task, false) }) {
-                    Icon(Icons.Default.PlayArrow, "Открыть видео", tint = colors.primary)
+                    Icon(Icons.Default.PlayArrow, task.openLabel, tint = colors.primary)
                 }
                 task.stage == Stage.PAUSED -> IconButton(onClick = resume) {
                     Icon(Icons.Default.PlayArrow, "Продолжить", tint = colors.primary)
@@ -67,13 +67,19 @@ internal fun SlimDownloadRow(
                 }
             }
             Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
-                Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
-                Text(caption, color = color, maxLines = if (task.stage == Stage.FAILED || progress != null) 2 else 1,
-                    overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (task.isAudio) AudioMarker()
+                    Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ConversionIndicator(progress)
+                    Text(caption, color = color, maxLines = if (task.stage == Stage.FAILED || progress != null) 2 else 1,
+                        overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 16.sp)
+                }
             }
             if (ready && !selecting) IconButton(onClick = { openVideo(context, task, true) }) {
-                Icon(Icons.Default.Share, "Поделиться видео", Modifier.size(19.dp), tint = colors.primary)
+                Icon(Icons.Default.Share, task.shareLabel, Modifier.size(19.dp), tint = colors.primary)
             }
             if (task.reserved && task.stage != Stage.SAVING) {
                 CancelDownload(queue, task) { cancel ->

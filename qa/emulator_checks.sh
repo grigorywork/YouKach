@@ -41,7 +41,7 @@ python3 -u qa/notice_probe.py
 PYTHONPATH=qa python3 -u - <<'PYTEST'
 from two_hour import execute
 import json
-for name in ('QueueProbe','LibraryProbe'):
+for name in ('QueueProbe','LibraryProbe','audio','AudioQueueProbe'):
     print("YKPreflight "+json.dumps(execute('android', name),separators=(',',':')),flush=True)
 PYTEST
 if [[ "${MOTION_AUDIT:-false}" == true ]]; then

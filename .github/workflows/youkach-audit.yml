@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 env:
-  AUDIT_HOURS: ${{ contains(github.event.head_commit.message, '[four-hours]') && '4' || '2' }}
+  AUDIT_HOURS: ${{ contains(github.event.head_commit.message, '[four-hours]') && '4' || contains(github.event.head_commit.message, '[three-hours]') && '3' || '2' }}
 jobs:
   desktop:
     if: contains(github.event.head_commit.message, '[full-check]')
@@ -147,6 +147,6 @@ jobs:
           from launcher import launcher_report
           print(collect('release'))
           apk=Path('app/build/outputs/apk/release/app-release-unsigned.apk')
-          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',15),
-                manifest=manifest_report(apk,15),launcher=launcher_report(apk))))
+          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',16),
+                manifest=manifest_report(apk,16),launcher=launcher_report(apk))))
           PY

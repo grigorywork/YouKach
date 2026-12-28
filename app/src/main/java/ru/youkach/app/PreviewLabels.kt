@@ -11,10 +11,13 @@ internal fun previewSeconds(millis: Long?): Int = when {
     else -> (millis / 1000).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
 }
 
+internal val Transfer.openLabel get() = if (isAudio) "Открыть аудио" else "Открыть видео"
+internal val Transfer.shareLabel get() = if (isAudio) "Поделиться аудио" else "Поделиться видео"
+
 internal fun videoDetails(task: Transfer, resolution: Int, compact: Boolean): String {
     // With automatic quality, task.quality is a ceiling, not the actual resolution.
     val actual = resolution.takeIf { it > 0 } ?: task.quality.takeIf { task.selector != "auto" && it > 0 }
-    val quality = actual?.let { "${it}p" } ?: task.ext.uppercase()
+    val quality = if (task.isAudio) task.ext.uppercase() else actual?.let { "${it}p" } ?: task.ext.uppercase()
     val size = task.bytes.takeIf { it > 0 }?.let(::byteLabel)
     return if (compact) listOfNotNull(quality, size).joinToString(" · ")
     else listOfNotNull("${platformName(task.url)} · $quality", size).joinToString("\n")

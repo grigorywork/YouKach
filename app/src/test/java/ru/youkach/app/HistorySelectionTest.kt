@@ -7,6 +7,22 @@ class HistorySelectionTest {
     private fun entry(id: String, stage: Stage) =
         Transfer("same", "Видео", "18", 360, "mp4", 123L, id = id, stage = stage, uri = "content://media/$id")
 
+    @Test fun filteredHistoryCannotSelectOrRemoveHiddenOrActiveFiles() {
+        val video = entry("v", Stage.FINISHED)
+        val audio = entry("a", Stage.FINISHED).copy(ext = "m4a", selector = AUDIO_SELECTOR)
+        val paused = audio.copy(id = "paused", stage = Stage.PAUSED, ext = "mp3", selector = AUDIO_MP3_SELECTOR)
+        val waiting = video.copy(id = "waiting", stage = Stage.WAIT)
+        val tasks = listOf(paused, video, audio, waiting)
+        assertSame(tasks, DownloadFilter.ALL.visible(tasks))
+        assertEquals(listOf(video, waiting), DownloadFilter.VIDEO.visible(tasks))
+        assertEquals(listOf(paused, audio), DownloadFilter.AUDIO.visible(tasks))
+        val selection = historyIds(DownloadFilter.AUDIO.visible(tasks))
+        assertEquals(setOf("a"), selection)
+        val (kept, removed) = removeFromHistory(tasks, selection)
+        assertEquals(listOf(paused, video, waiting), kept)
+        assertEquals(listOf(audio), removed)
+    }
+
     @Test fun selectedRecordsDoNotAffectOtherRowsWithSameTitleAndUrl() {
         val tasks = List(6) { entry("$it",Stage.FINISHED) }
         val (kept, removed) = removeFromHistory(tasks, setOf("4","1","unknown"))

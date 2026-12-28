@@ -28,6 +28,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 
 /** Private screen for a finished download. Only the local content resolver can supply bytes. */
@@ -40,6 +41,7 @@ class PlayerActivity : ComponentActivity() {
     private var position = 0L
     private var autoplay = true
     private lateinit var source: Uri
+    private val audio get() = isAudioMime(intent.type)
     internal companion object {
         const val EXTRA_DOCUMENT = "ru.youkach.app.document"
     }
@@ -60,7 +62,7 @@ class PlayerActivity : ComponentActivity() {
         position = savedInstanceState?.getLong("position") ?: 0L
         autoplay = savedInstanceState?.getBoolean("autoplay", true) ?: true
         enableEdgeToEdge()
-        val title = intent.getStringExtra(Intent.EXTRA_TITLE).orEmpty().ifBlank { "Видео" }
+        val title = intent.getStringExtra(Intent.EXTRA_TITLE).orEmpty().ifBlank { if (audio) "Аудио" else "Видео" }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xff57ddfc))) {
                 Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -68,11 +70,16 @@ class PlayerActivity : ComponentActivity() {
                         IconButton(onClick = { finish() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Color.White)
                         }
-                        Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (audio) Text(if (intent.type == MP3_MIME) "MP3" else "M4A",
+                            Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         val message = problem
-                        if (message == null) {
+                        if (message == null && audio) {
+                            AudioControls()
+                        } else if (message == null) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { PlayerView(it).apply {
@@ -108,6 +115,39 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    // Audio uses just the native media controls. No video surface or thumbnail decoder.
+    @Composable
+    private fun AudioControls() {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val artworkSize = (maxHeight - 170.dp).coerceAtMost(212.dp)
+            Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (artworkSize >= 56.dp) {
+                    AudioArtwork(Modifier.size(artworkSize))
+                    Spacer(Modifier.height(16.dp))
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().height(144.dp),
+                    factory = { PlayerControlView(it).apply {
+                        setShowNextButton(false)
+                        setShowPreviousButton(false)
+                        setShowSubtitleButton(false)
+                        setShowTimeoutMs(0)
+                    } },
+                    update = { controls ->
+                        val current = player
+                        if (controls.player !== current) {
+                            controls.player = current
+                            controls.show()
+                            current?.prepare()
+                        }
+                    },
+                    onRelease = { it.player = null }
+                )
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         if (!isFinishing && problem == null) prepareLocal()
@@ -119,6 +159,8 @@ class PlayerActivity : ComponentActivity() {
         val media = factory.createMediaSource(MediaItem.fromUri(source))
         val playback = ExoPlayer.Builder(this).build()
         player = playback
+        if (audio) playback.trackSelectionParameters = playback.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
         playback.setAudioAttributes(AudioAttributes.DEFAULT, true)
         playback.setHandleAudioBecomingNoisy(true)
         playback.addListener(object : Player.Listener {
@@ -129,7 +171,7 @@ class PlayerActivity : ComponentActivity() {
                     PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
                     PlaybackException.ERROR_CODE_IO_UNSPECIFIED ->
                         "Файл недоступен. Проверьте папку и разрешение на чтение."
-                    else -> "Не удалось воспроизвести видео. Проверьте файл или выберите другой плеер."
+                    else -> "Не удалось воспроизвести файл. Проверьте его или выберите другой плеер."
                 }
                 releasePlayer()
             }

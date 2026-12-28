@@ -19,13 +19,13 @@ internal class VideoFrames {
         override fun sizeOf(key: String, value: VideoFrame) = 256 + (value.bitmap?.allocationByteCount ?: 0)
     }
 
-    fun cached(task: Transfer) = cache.get(task.id)
+    fun cached(task: Transfer) = if (task.isAudio) null else cache.get(task.id)
 
     fun forget(ids: Set<String>) {
         for (id in ids) cache.remove(id)
     }
 
-    suspend fun load(context: Context, task: Transfer): VideoFrame? = withContext(decoder) {
+    suspend fun load(context: Context, task: Transfer): VideoFrame? = if (task.isAudio) null else withContext(decoder) {
         currentCoroutineContext().ensureActive()
         cached(task)?.let { return@withContext it }
         val uri = savedDocument(context.packageName, task) ?: return@withContext null

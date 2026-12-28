@@ -11,14 +11,15 @@ from post_ports import PY, ROOT, android, desktop, run
 
 HOUR_MS = 3600000
 PACKAGE = 'ru.youkach.app.debug'
-START = ['ui-10000','resume','resume8k','ui-1000000','8k-large']
-DESKTOP = ['ui-25000','ui-50000','resume','ui-100000','8k-small','ui-10000']
-PHONE = ['QuickShareProbe','QueueProbe','android8k','resume','catalog1m','queue1m','files10k','MotionProbe']
+START = ['audio','resume-audio','ui-10000','resume','resume8k','ui-1000000','8k-large']
+DESKTOP = ['audio','ui-25000','ui-50000','resume','ui-100000','8k-small','resume-audio','ui-10000']
+PHONE = ['audio','AudioQueueProbe','QuickShareProbe','QueueProbe','android8k','resume','catalog1m','queue1m',
+         'channel-m4a','playlist-m4a','channel-mp3','playlist-mp3','files10k','MotionProbe']
 
 
-def probe(name, scenario="foreground"):
+def probe(name, scenario="foreground", mode="standard"):
     result = run(['adb','shell','am','instrument','-w','-e','managed','yes',
-                  '-e','scenario',scenario,PACKAGE+'/ru.youkach.app.'+name],timeout=600)
+                  '-e','scenario',scenario,'-e','mode',mode,PACKAGE+'/ru.youkach.app.'+name],timeout=600)
     values = dict(re.findall(r'INSTRUMENTATION_RESULT: (\w+)=(.*)',result))
     if values.get('check')!='PASS' or 'INSTRUMENTATION_CODE: -1' not in result:
         raise RuntimeError(result[-1000:])
@@ -27,12 +28,27 @@ def probe(name, scenario="foreground"):
 
 def execute(system,name):
     if system=='android':
+        if name=='audio':
+            data=probe('EngineProbe',mode='audio')
+            assert data['mp3Copy']==data['retrySource']=='PASS'
+            assert 'audio/mpeg' in data['videoMp3'] and 'audio/mp4a-latm' in data['mux']
+            return data
+        if name.startswith(('channel-','playlist-')):
+            source,fmt=name.split('-')
+            data=json.loads(run(['bash','qa/hard_playlists.sh','1000000','512'], HEAP='768m',
+                                MODE='stream' if source=='channel' else 'queue', AUDIO_FORMAT=fmt))
+            result=data.get('catalog',data)
+            assert result['format']==fmt and result['source']==source and result['order_verified']
+            assert result['formats_per_url']==3 and result['unique']>=800000
+            return data
         if name.endswith('Probe'):
             data=probe(name)
+            if name=='AudioQueueProbe':
+                assert int(data['saved'])==28 and int(data['paused'])==14 and data['resume']=='PASS'
             if name=='QueueProbe':
                 assert data['pauseNotices']==data['quickResume']=='PASS'
             if name=='LibraryProbe':
-                assert data['slim']=='PASS' and data['equalActions']=='PASS'
+                assert data['slim']==data['filters']==data['equalActions']=='PASS'
             if name=='QuickShareProbe':
                 assert data['startAlerts']=='1' and data['privateOneShot']=='PASS'
                 assert data['progressImportance']=='2'
@@ -44,6 +60,16 @@ def execute(system,name):
             assert all(v['verified'] and v['actual_offset']==v['paused_bytes']>0 for v in data['cases'])
             return data
         return android(name)
+    if name=='audio':
+        run([PY,'desktop/test.py','--audio','--rows','500'] + (['--headless'] if system=='linux' else []))
+        data=json.loads((ROOT/'desktop/build'/('checks-'+system)/'checks.json').read_text(encoding='utf-8'))
+        assert data['audio_ui'] and data['audio_playlist'] and data['copy_audio'] and data['filters_ui']
+        return data
+    if name=='resume-audio':
+        data=json.loads(run([PY,'desktop/resume.py','--audio']))
+        assert data['system']==system and len(data['cases'])==2
+        assert all(c['verified'] and c['changed_source_rejected'] for c in data['cases'])
+        return data
     if name in ('resume','resume8k'):
         script='desktop/resume_large.py' if name=='resume8k' else 'desktop/resume.py'
         data=json.loads(run([PY,script]))
@@ -65,7 +91,7 @@ def main():
         raise RuntimeError('Assertions required')
     parser=argparse.ArgumentParser()
     parser.add_argument('system', choices=['windows','linux','android'])
-    parser.add_argument('--hours', type=int, default=2, choices=[2,4])
+    parser.add_argument('--hours', type=int, default=2, choices=[2,3,4])
     parser.add_argument('--motion-audit',action='store_true',help='Ten additional minutes of Android navigation stress')
     args=parser.parse_args()
     target=600000 if args.motion_audit else args.hours * HOUR_MS

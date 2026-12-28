@@ -7,6 +7,20 @@ class PreviewLabelsTest {
     private val item = Transfer("https://vkvideo.ru/video-9_7", "Алтай", "auto", 1080,
         "mp4", 124_000_000, stage = Stage.FINISHED)
 
+    @Test fun audioUsesFormatInsteadOfResolutionAndHasDistinctActionLabels() {
+        val audio = item.copy(ext = "m4a", selector = AUDIO_SELECTOR)
+        assertEquals("VK Видео · M4A\n124 МБ", videoDetails(audio, 1080, false))
+        assertEquals("M4A · 124 МБ", videoDetails(audio, 0, true))
+        val mp3 = item.copy(ext = "mp3", selector = AUDIO_MP3_SELECTOR)
+        assertEquals("MP3 · 124 МБ", videoDetails(mp3, 1080, true))
+        assertEquals("Открыть аудио", mp3.openLabel)
+        assertEquals("Поделиться аудио", mp3.shareLabel)
+        assertEquals("Открыть аудио", audio.openLabel)
+        assertEquals("Поделиться аудио", audio.shareLabel)
+        assertEquals("Открыть видео", item.openLabel)
+        assertEquals("Поделиться видео", item.shareLabel)
+    }
+
     @Test fun bothViewsShowMeasuredVideoQuality() {
         assertEquals("VK Видео · 720p\n124 МБ", videoDetails(item, 720, false))
         assertEquals("720p · 124 МБ", videoDetails(item, 720, true))

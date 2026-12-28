@@ -60,7 +60,11 @@ object Links {
         return list?.takeIf(playlistId::matches)?.let { "https://www.youtube.com/playlist?list=$it" }
     }
 
-    internal fun firstSupported(text: String): SupportedLink? {
+    private val musicPath = Regex("/(?:album/[0-9]{1,20}(?:/track/[0-9]{1,20})?|track/[0-9]{1,20}|users/[A-Za-z0-9_@.-]{1,100}/playlists/[0-9]{1,20}|playlists/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,149})/?")
+
+    internal fun firstSupported(text: String) = parse(text, official = false)
+    internal fun officialMusic(text: String) = parse(text, official = true)
+    private fun parse(text: String, official: Boolean): SupportedLink? {
         val bounded = text.take(INPUT_LIMIT)
         if ('/' !in bounded) return null
         val clean = if (bounded.any { it >= '\u200E' && invisible(it) }) bounded.filterNot(::invisible) else bounded
@@ -75,6 +79,13 @@ object Links {
                 .getOrNull() ?: continue
             if (uri.rawUserInfo != null || uri.port != -1) continue
             val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: continue
+            if (official) {
+                val path = uri.rawPath ?: continue
+                if (host != "music.yandex.ru" || !musicPath.matches(path) ||
+                    path.startsWith("/users/./") || path.startsWith("/users/../")) continue
+                val safe = "https://music.yandex.ru" + path.trimEnd('/')
+                return SupportedLink(safe, safe, null)
+            }
             if (host in VkLinks.hosts) {
                 val parsed = runCatching { VkLinks.parse(uri, value) }.getOrNull() ?: continue
                 return parsed
@@ -92,7 +103,8 @@ object Links {
 
     internal fun firstPasted(values: Sequence<CharSequence?>): SupportedLink? {
         for (text in values) if (text != null) {
-            firstSupported(text.take(INPUT_LIMIT).toString())?.let { return it }
+            val value = text.take(INPUT_LIMIT).toString()
+            (firstSupported(value) ?: officialMusic(value))?.let { return it }
         }
         return null
     }

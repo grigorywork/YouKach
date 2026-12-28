@@ -94,7 +94,7 @@ class TransferService : Service() {
                 scope.launch {
                     if (receiving && owner.isActive && workers[task.id] === owner && queue.report(task.id, value)) {
                         val now = android.os.SystemClock.elapsedRealtime()
-                        if (foregroundId == task.id && (now - lastUpdate > 650 || value.merging)) {
+                        if (foregroundId == task.id && (now - lastUpdate > 650 || value.merging || value.conversion.isNotEmpty())) {
                             lastUpdate = now
                             updateNotice(task)
                         }
@@ -188,6 +188,7 @@ class TransferService : Service() {
         val b=NotificationCompat.Builder(this,CHANNEL)
             .setPublicVersion(redacted)
             .setSmallIcon(R.drawable.ic_download).setContentTitle(t?.title ?: "YouKach")
+            .setSubText(t?.let { if (it.isAudio) "Аудио" else "Видео" })
             .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(t?.active!=false).setAutoCancel(t?.active==false)
@@ -227,14 +228,19 @@ class TransferService : Service() {
         fun cancelIntent(c: Context,id: String) = Intent(c,TransferService::class.java)
             .setAction(STOP).setData(Uri.fromParts("youkach", id, null)).putExtra("id",id)
 
-        internal fun dismissPause(context: Context, id: String?) {
+        internal fun dismissPause(context: Context, id: String?, resumed: List<Transfer>? = null) {
             runCatching {
                 val manager = context.getSystemService(NotificationManager::class.java)
                 if (id != null) manager.cancel(id, PAUSED_NOTICE)
                 else {
                     // Bound binder traffic by visible notices, never by playlist length.
-                    manager.activeNotifications.filter { it.id == PAUSED_NOTICE }
-                        .forEach { manager.cancel(it.tag, it.id) }
+                    val tags = manager.activeNotifications.asSequence().filter { it.id == PAUSED_NOTICE }
+                        .mapNotNull { it.tag }.toMutableSet()
+                    if (resumed == null) tags.forEach { manager.cancel(it, PAUSED_NOTICE) }
+                    else for (task in resumed) {
+                        if (tags.isEmpty()) break
+                        if (tags.remove(task.id)) manager.cancel(task.id, PAUSED_NOTICE)
+                    }
                 }
             }
         }

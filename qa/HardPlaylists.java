@@ -4,8 +4,71 @@ import java.util.Collections;
 import java.util.List;
 import org.json.JSONObject;
 
-/** Deterministic stress of the Kotlin parser and queue, not a simulator of the queue. */
+/** Synthetic playlist input for the production parser, task builder and queue. */
 public class HardPlaylists {
+    private static final String PLAYLIST = "https://www.youtube.com/playlist?list=PLyoukachQA";
+
+    // Both probes create the same kind of tasks as the app's selection and feed-follow code.
+    enum Format {
+        VIDEO("video", 0, "mp4", "auto"),
+        M4A("m4a", -1, "m4a", "audio"),
+        MP3("mp3", -2, "mp3", "audio_mp3");
+
+        final String label, extension, selector;
+        final int limit;
+
+        Format(String label, int limit, String extension, String selector) {
+            this.label = label;
+            this.limit = limit;
+            this.extension = extension;
+            this.selector = selector;
+        }
+
+        static Format selected() {
+            return switch (System.getenv().getOrDefault("AUDIO_FORMAT", "")) {
+                case "" -> VIDEO;
+                case "m4a" -> M4A;
+                case "mp3" -> MP3;
+                default -> throw new IllegalArgumentException("Expected AUDIO_FORMAT=m4a, mp3 or empty");
+            };
+        }
+
+        Transfer task(Entry entry) {
+            var job = entry.task(limit, "YouKachQA");
+            require(job.getUrl().equals(entry.getUrl()) && job.getTitle().equals(entry.getTitle()) &&
+                    job.getFolder().equals("YouKachQA") && job.getStage() == Stage.WAIT &&
+                    job.getExt().equals(extension) && job.isAudio() == (this != VIDEO) &&
+                    job.getSelector().equals(selector), "Wrong output for " + label);
+            return job;
+        }
+    }
+
+    static long usedHeap() {
+        var vm = Runtime.getRuntime();
+        return vm.totalMemory() - vm.freeMemory();
+    }
+
+    // Replayed URLs always have fresh job IDs. This exercises URL/format deduplication
+    // separately from the identical-ID replay below, in both single- and multi-item paths.
+    static int checkFormats() {
+        var entry = new Entry(Links.WATCH + id(0), "Тест 0", 30);
+        var single = new ArrayList<Transfer>();
+        var mixed = new ArrayList<Transfer>();
+        for (var format : Format.values()) {
+            var job = format.task(entry);
+            require(TransfersKt.queueAdditions(single, List.of(job)).equals(List.of(job)),
+                "A different format was suppressed");
+            single.add(job);
+            require(TransfersKt.queueAdditions(single, List.of(format.task(entry))).isEmpty(),
+                "A single request repeated the same format");
+            mixed.add(job);
+            mixed.add(format.task(entry));
+        }
+        require(TransfersKt.queueAdditions(List.of(), mixed).equals(single), "Mixed formats lost order");
+        require(TransfersKt.queueAdditions(single, mixed).isEmpty(), "Mixed replay added tasks");
+        return single.size();
+    }
+
     private static void require(boolean valid, String message) {
         if (!valid) throw new AssertionError(message);
     }
@@ -26,27 +89,31 @@ public class HardPlaylists {
         return i % 64 == 61;
     }
 
-    private static JSONObject playlist(int count, int batch) {
+    private static JSONObject playlist(int count, int batch, Format format) {
+        require(count > 0 && batch > 0, "Expected positive playlist length and page size");
+        require(Links.INSTANCE.collection(PLAYLIST), "Invalid playlist fixture");
+        int formats = checkFormats();
         long start = System.nanoTime();
         int duplicates = 0, rejected = 0, pages = 0;
         var jobs = new ArrayList<Transfer>(count);
         var page = new ArrayList<Transfer>(batch);
-        long maxPageNanos = 0;
+        long maxPageNanos = 0, sampledHeap = 0;
         for (int i = 0; i < count; i++) {
             int number = duplicate(i) ? i - 1 : i;
             String value = malformed(i) ? "{invalid" :
                 "{\"id\":\"" + id(number) + "\",\"title\":\"Тест " + number + "\",\"duration\":30" +
                     (hidden(i) ? ",\"availability\":\"private\"}" : "}");
-            var entry = CatalogKt.parseEntry(value);
+            var entry = CatalogKt.parseEntry(value, PLAYLIST);
             if (malformed(i) || hidden(i)) {
                 require(entry == null, "unavailable entry accepted");
                 rejected++;
             } else {
-                require(entry != null, "lost public row");
+                require(entry != null && entry.getFirst().equals("Плейлист"), "lost public playlist row");
                 var actual = entry.getSecond();
-                require(actual.getUrl().equals(Links.WATCH + id(number)), "unexpected canonical address");
+                require(actual.getUrl().equals(Links.WATCH + id(number)) &&
+                    actual.getTitle().equals("Тест " + number), "wrong address or title");
                 if (duplicate(i)) duplicates++;
-                page.add(new Transfer(actual.getUrl(), actual.getTitle(), "auto", 0, "mp4", 0L, id(i), Stage.WAIT));
+                page.add(format.task(actual));
             }
             if ((i + 1) % batch == 0 || i + 1 == count) {
                 long addStart = System.nanoTime();
@@ -55,6 +122,7 @@ public class HardPlaylists {
                 require(jobs.size() == i + 1 - duplicates - rejected, "unexpected size after page " + pages);
                 page.clear();
                 pages++;
+                sampledHeap = Math.max(sampledHeap, usedHeap());
             }
         }
         // Real history is newest first. The library must show the oldest waiting job first.
@@ -63,15 +131,33 @@ public class HardPlaylists {
         int next = 0;
         for (int i = 0; i < count; i++) {
             if (hidden(i) || malformed(i) || duplicate(i)) continue;
-            require(displayed.get(next++).getId().equals(id(i)), "wrong item at row " + i);
+            require(displayed.get(next++).getUrl().equals(Links.WATCH + id(i)), "wrong item at row " + i);
         }
         require(next == displayed.size(), "extra items at end");
         // Replay an already accepted page and collide on both job ids and links.
         require(TransfersKt.queueAdditions(jobs, displayed.subList(0, Math.min(256, next))).isEmpty(),
             "a replay inserted duplicate jobs");
-        return new JSONObject().put("rows", count).put("batch", batch).put("pages", pages)
+        // Force the large-queue, single-format page path for all three formats.
+        int replaySize = Math.min(256, next);
+        for (var target : Format.values()) {
+            page.clear();
+            for (var saved : displayed.subList(0, replaySize)) {
+                var entry = new Entry(saved.getUrl(), saved.getTitle(), 30);
+                page.add(target.task(entry));
+                page.add(target.task(entry));
+            }
+            var added = TransfersKt.queueAdditions(jobs, page);
+            require(added.size() == (target == format ? 0 : replaySize), "Wrong format replay count");
+            for (int i = 0; i < added.size(); i++)
+                require(added.get(i) == page.get(2 * i), "Reordered format replay");
+        }
+        return new JSONObject().put("source", "playlist").put("format", format.label)
+            .put("formats_per_url", formats).put("replayed_urls", replaySize)
+            .put("rows", count).put("batch", batch).put("pages", pages)
             .put("duplicates", duplicates).put("discarded", rejected).put("unique", next)
             .put("order_verified", true).put("repeat_insertions", 0)
+            .put("first_title", displayed.get(0).getTitle()).put("last_title", displayed.get(next - 1).getTitle())
+            .put("sampled_heap_bytes", Math.max(sampledHeap, usedHeap()))
             .put("elapsed_ms", (System.nanoTime() - start) / 1_000_000)
             .put("slowest_queue_page_ms", maxPageNanos / 1_000_000);
     }
@@ -114,7 +200,7 @@ public class HardPlaylists {
     public static void main(String[] args) {
         int count = Integer.parseInt(args[0]);
         int batch = Integer.parseInt(args[1]);
-        var report = playlist(count, batch).put("progress", largeFiles())
+        var report = playlist(count, batch, Format.selected()).put("progress", largeFiles())
             .put("heap_limit_bytes", Runtime.getRuntime().maxMemory());
         System.out.println(report.toString(2));
     }

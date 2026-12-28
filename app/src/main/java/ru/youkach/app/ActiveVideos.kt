@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,9 +78,17 @@ internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>, start: (
 }
 
 @Composable
+internal fun AudioMarker() {
+    Icon(painterResource(R.drawable.ic_track), "Аудио", Modifier.size(16.dp),
+        tint = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.width(5.dp))
+}
+
+@Composable
 private fun ActiveRow(task: Transfer, progress: DownloadProgress?, toggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (task.isAudio) AudioMarker()
             Text(task.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             progress?.speedLabel?.let {
@@ -89,6 +98,7 @@ private fun ActiveRow(task: Transfer, progress: DownloadProgress?, toggle: () ->
         }
         if (task.stage != Stage.PAUSED) TransferBar(progress)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            ConversionIndicator(progress)
             Note(progress?.sizeLabel ?: task.status, Modifier.weight(1f))
             progress?.percent?.takeIf { it >= 0 }?.let { Note("$it%") }
             if (task.stage != Stage.SAVING) TextButton(onClick = toggle) {

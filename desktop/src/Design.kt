@@ -5,7 +5,6 @@ import javafx.geometry.Pos
 import javafx.scene.Node
 import javafx.scene.control.*
 import javafx.scene.layout.*
-import javafx.scene.paint.Color
 import javafx.scene.shape.*
 import javafx.scene.canvas.Canvas
 import javafx.scene.paint.*
@@ -14,6 +13,7 @@ internal enum class Sign(val path: String) {
     DOWN("M12 3V15M6 9L12 15L18 9M3 15V20H21V15"),
     PAUSE("M8 5V19M16 5V19"),
     PLAY("M7 4L20 12L7 20Z"),
+    AUDIO("M9 18V6L21 3V15M9 10L21 7M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18M21 15A3 3 0 1 1 15 15A3 3 0 1 1 21 15"),
     LINK("M9 15L15 9M10 6L12 4A5.6 5.6 0 0 1 20 12L18 14M6 10L4 12A5.6 5.6 0 0 0 12 20L14 18"),
     FOLDER("M2 5H10L12 7H22V20H2ZM2 10H22"),
     PASTE("M8 5H4V22H20V5H16M8 3H16V8H8Z"),
@@ -27,7 +27,6 @@ internal enum class Sign(val path: String) {
     REPEAT("M3 4V10H9M4 10A8.5 8.5 0 1 1 5 17"),
     CLOCK("M12 7V12L16 14M3 12A9 9 0 1 1 21 12A9 9 0 1 1 3 12"),
     CHECK("M4 12L10 18L21 6"),
-    QUALITY("M2 5H22V19H2ZM9 9L15 12L9 15Z"),
     LIST("M3 6H6M10 6H21M3 12H6M10 12H21M3 18H6M10 18H21"),
     SEARCH("M4 10A7 7 0 1 0 18 10A7 7 0 1 0 4 10M16 15L22 21")
 }

@@ -2,11 +2,25 @@ package ru.youkach.app
 
 class UserProblem(message: String) : Exception(message)
 
+// A mode for a collection, kept separate from the user's positive video quality cap.
+internal const val AUDIO_LIMIT = -1
+internal const val AUDIO_SELECTOR = "audio"
+internal const val AUDIO_FILTER = "ba[ext=m4a]/ba/b"
+internal const val AUDIO_MP3_LIMIT = -2
+internal const val AUDIO_MP3_SELECTOR = "audio_mp3"
+internal const val AUDIO_MP3_FILTER = "ba/b"
+internal fun isAudioLimit(limit: Int) = limit == AUDIO_LIMIT || limit == AUDIO_MP3_LIMIT
+internal fun audioOption(bytes: Long = 0L, mp3: Boolean = false) =
+    if (mp3) Option(AUDIO_MP3_SELECTOR, 0, "mp3", bytes, false)
+    else Option(AUDIO_SELECTOR, 0, "m4a", bytes, false)
+
 data class Option(
     val selector: String, val quality: Int, val ext: String, val bytes: Long, val silent: Boolean,
     val portrait: Boolean = false
 ) {
+    val isAudio get() = ext == "m4a" || ext == "mp3"
     val label: String get() = when {
+        isAudio -> "Аудио " + ext.uppercase()
         quality <= 0 -> "Исходное"
         portrait -> "${quality}p"
         quality == 1080 -> "1080p · Full HD"
@@ -15,9 +29,14 @@ data class Option(
     }
 }
 
-data class Video(val url: String, val title: String, val cover: String?, val seconds: Int, val options: List<Option>) {
+data class Video(val url: String, val title: String, val cover: String?, val seconds: Int, val options: List<Option>, val audio: Option? = null) {
     val platform get() = platformName(url)
-    fun preferred(limit: Int) = if (limit == 0) options.first() else options.firstOrNull { it.quality in 1..limit } ?: options.last()
+    fun preferred(limit: Int): Option = when {
+        audio != null && limit == AUDIO_MP3_LIMIT -> audioOption(mp3 = true)
+        audio != null && (options.isEmpty() || limit == AUDIO_LIMIT) -> audio
+        limit <= 0 -> options.first()
+        else -> options.firstOrNull { it.quality in 1..limit } ?: options.last()
+    }
 }
 
 /** A selection is one or two opaque ids, never an expression or command option. */
@@ -54,6 +73,9 @@ private fun hiddenControl(c: Char): Boolean = c.isISOControl() || invisible(c)
 internal fun invisible(c: Char): Boolean = c in '\u202A'..'\u202E' ||
     c in '\u2066'..'\u2069' || c in '\u200E'..'\u200F' || c == '\uFEFF'
 
+/** Official handoff only. Never return this target from Links.extract or pass it to the downloader. */
+fun yandexMusicLink(text: String): String? = Links.officialMusic(text)?.canonical
+
 fun parseVideo(url: String, data: String): Video = VideoInfoReader.read(url, data)
 
 private const val NAME_LENGTH = 55
@@ -85,6 +107,7 @@ fun userError(ex: Exception): String {
         "no space" in msg || "enospc" in msg -> "Недостаточно места. Освободите память и повторите."
         "rate-limit" in msg || "429" in msg -> "Слишком много запросов. Попробуйте позже."
         "login" in msg || "log in" in msg || "sign in" in msg || "private" in msg || "cookies" in msg -> "Доступ ограничен или требуется вход в аккаунт."
+        "no audio" in msg || "no suitable audio" in msg -> "У этой записи нет доступной звуковой дорожки."
         "unsupported url" in msg || "no video" in msg -> "В этой публикации нет доступного видео."
         "403" in msg || "forbidden" in msg -> "Площадка отклонила запрос. Проверьте доступ к ролику или попробуйте позже."
         "unavailable" in msg || "not available" in msg || "404" in msg -> "Видео или выбранное качество недоступно. Проверьте ссылку заново."

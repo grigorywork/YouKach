@@ -17,6 +17,8 @@ internal sealed interface QuickShare {
 
     companion object {
         fun receive(link: Links.SupportedLink?, automatic: Boolean): QuickShare {
+            if (link != null && yandexMusicLink(link.canonical) != null)
+                return Problem("Для офлайн-прослушивания откройте ссылку в Яндекс Музыке.")
             val url = link?.canonical?.takeIf { Links.extract(it) == it } ?: return Problem("Нет ссылки на поддерживаемый ролик.")
             if (Links.collection(url)) {
                 return Problem("Для плейлиста или канала выберите «Поделиться» → YouKach. Быстрая отправка работает с одним роликом.")
@@ -28,7 +30,8 @@ internal sealed interface QuickShare {
 
 internal fun QuickShare.Prepare.task(limit: Int, folder: String): Transfer {
     require(!Links.collection(url) && Links.extract(url) == url)
-    return Transfer(url, "Видео · " + platformName(url), "auto", limit, "mp4", 0, folder = folder)
+    val kind = if (isAudioLimit(limit)) "Аудио" else "Видео"
+    return Entry(url, "$kind · " + platformName(url), 0).task(limit, folder)
 }
 
 internal fun QuickShare.Pending.canOffer(file: Transfer?): Boolean =

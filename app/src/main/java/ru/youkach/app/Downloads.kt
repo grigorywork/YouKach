@@ -1,21 +1,31 @@
 package ru.youkach.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -27,18 +37,24 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** A deletion always refers to a snapshot. Later completions must not be included. */
-private class Removal(val ids: Set<String>, val all: Boolean, val files: Int = 0)
+private class Removal(val ids: Set<String>, val all: Boolean, val type: DownloadFilter, val files: Int = 0)
+
+private val DownloadFilter.historyLabel
+    get() = if (this == DownloadFilter.ALL) "Очистить историю" else "Очистить историю ${label.lowercase()}"
 
 @Composable
-internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit, scroll: LazyListState) {
+internal fun Downloads(m: ScreenModel, allJobs: List<Transfer>, frames: VideoFrames, start: (Transfer?) -> Unit, scroll: LazyListState) {
     val queue = m.queue
-    val scanning by queue.scanning.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableStateOf(DownloadFilter.ALL) }
+    val jobs = remember(allJobs, filter) { filter.visible(allJobs) }
+    val totalScanning by queue.scanning.collectAsStateWithLifecycle()
+    val scanning = totalScanning > 0 && queue.hasFeeds(filter)
     val warning by queue.warning.collectAsStateWithLifecycle()
     val deleting by queue.removingFiles.collectAsStateWithLifecycle()
     val sorted = remember(jobs) { displayOrder(jobs) }
-    val selected = remember { mutableStateMapOf<String, Unit>() }
+    val selected = remember(filter) { mutableStateMapOf<String, Unit>() }
     val selecting = selected.isNotEmpty()
-    var removal by remember { mutableStateOf<Removal?>(null) }
+    var removal by remember(filter) { mutableStateOf<Removal?>(null) }
 
     fun toggle(id: String) {
         if (deleting) return
@@ -55,12 +71,17 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
                 close = { selected.clear() },
                 selectAll = { jobs.forEach { if (!it.reserved) selected[it.id] = Unit } },
                 delete = {
-                    val ids = selected.keys.toSet()
-                    val files = jobs.count { it.id in ids && it.stage == Stage.FINISHED }
-                    removal = Removal(ids, all = false, files = files)
+                    val rows = jobs.filter { !it.reserved && it.id in selected }
+                    val files = rows.filter { it.stage == Stage.FINISHED }
+                    val type = when {
+                        files.all { !it.isAudio } -> DownloadFilter.VIDEO
+                        files.all { it.isAudio } -> DownloadFilter.AUDIO
+                        else -> DownloadFilter.ALL
+                    }
+                    removal = Removal(rows.mapTo(hashSetOf()) { it.id }, all = false, type = type, files = files.size)
                 })
         } else {
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BoxWithConstraints(Modifier.weight(1f)) {
                     if (maxWidth.value >= 104 * LocalDensity.current.fontScale) {
                         Text("Загрузки", fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -69,46 +90,57 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
                     }
                 }
                 DownloadViewPicker(m.downloadView, m::chooseDownloadView)
-                if (!deleting && (jobs.isNotEmpty() || scanning > 0)) {
+                if (!deleting && (jobs.any { it.stage != Stage.SAVING } || scanning)) {
                     var expanded by remember { mutableStateOf(false) }
+                    val scope = filter.label.lowercase()
                     Box {
                         IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Действия с загрузками") }
                         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                             if (jobs.any { it.stage == Stage.WAIT || it.stage == Stage.FETCHING }) {
-                                DropdownMenuItem(text = { Text("Приостановить все") }, onClick = {
+                                DropdownMenuItem(text = { Text("Приостановить $scope") }, onClick = {
                                     expanded = false
-                                    queue.pauseAll()
+                                    queue.pauseAll(filter)
                                 })
                             }
                             if (jobs.any { it.stage == Stage.PAUSED }) {
-                                DropdownMenuItem(text = { Text("Продолжить все") }, onClick = {
+                                DropdownMenuItem(text = { Text("Продолжить $scope") }, onClick = {
                                     expanded = false
-                                    queue.resume()
+                                    queue.resume(filter = filter)
                                 })
                             }
-                            if (jobs.any { it.active } || scanning > 0) {
-                                DropdownMenuItem(text = { Text("Отменить все") }, onClick = {
+                            if (jobs.any { it.stage == Stage.WAIT || it.stage == Stage.FETCHING } || scanning) {
+                                DropdownMenuItem(text = { Text("Отменить $scope") }, onClick = {
                                     expanded = false
-                                    queue.stopAll()
+                                    queue.stopAll(filter)
                                 })
                             } else if (jobs.any { !it.reserved }) {
-                                DropdownMenuItem(text = { Text("Очистить историю") }, onClick = {
+                                DropdownMenuItem(text = { Text(filter.historyLabel) }, onClick = {
                                     expanded = false
-                                    removal = Removal(historyIds(jobs), all = true)
+                                    removal = Removal(historyIds(jobs), all = true, type = filter)
                                 })
                             }
                         }
                     }
                 }
             }
+            DownloadFilters(filter) { next ->
+                if (next != filter) {
+                    filter = next
+                    scroll.requestScrollToItem(0)
+                }
+            }
         }
-        if (deleting) Note("Удаляем видео…")
-        if (scanning > 0) Note("Добавляем ролики в очередь…")
+        if (deleting) Note("Удаляем файлы…")
+        if (scanning) Note("Добавляем файлы в очередь…")
         warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(if (m.downloadView == DownloadView.LIST) 0.dp else 11.dp)) {
             if (jobs.isEmpty()) item {
                 Panel {
-                    Text("Загрузок пока нет")
+                    Text(when (filter) {
+                        DownloadFilter.ALL -> "Загрузок пока нет"
+                        DownloadFilter.VIDEO -> "Загрузок видео пока нет"
+                        DownloadFilter.AUDIO -> "Загрузок аудио пока нет"
+                    })
                     TextButton(onClick = { m.route = Route.HOME }) { Text("Добавить ссылку") }
                 }
             }
@@ -128,6 +160,27 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
 }
 
 @Composable
+private fun DownloadFilters(current: DownloadFilter, choose: (DownloadFilter) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)
+        .background(colors.surfaceVariant.copy(alpha = .6f), CircleShape)
+        .padding(3.dp).selectableGroup()) {
+        DownloadFilter.entries.forEach { option ->
+            val selected = option == current
+            val background by animateColorAsState(
+                if (selected) colors.primaryContainer else Color.Transparent,
+                tween(REVEAL_MS), label = "Фильтр загрузок")
+            Box(Modifier.weight(1f).heightIn(min = 32.dp).clip(CircleShape).background(background)
+                .selectable(selected, role = Role.RadioButton, onClick = { choose(option) }),
+                contentAlignment = Alignment.Center) {
+                Text(option.label, style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
 private fun RemovalDialog(request: Removal, close: () -> Unit, remove: (Boolean) -> Unit) {
     var confirmFiles by remember(request) { mutableStateOf(false) }
     val canDelete = request.files > 0 && !request.all
@@ -142,15 +195,15 @@ private fun RemovalDialog(request: Removal, close: () -> Unit, remove: (Boolean)
                     OutlinedButton(onClick = { confirmFiles = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Из списка и с устройства", color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     }
-                    Note("В первом случае видео останутся на устройстве.")
+                    Note("В первом случае файлы останутся на устройстве.")
                 }
             },
             confirmButton = { TextButton(onClick = close) { Text("Отмена") } })
         return
     }
     val title = when {
-        confirmFiles -> "Удалить видео с устройства?"
-        request.all -> "Очистить историю?"
+        confirmFiles -> "Удалить ${if (request.type == DownloadFilter.ALL) "файлы" else request.type.label.lowercase()} с устройства?"
+        request.all -> "${request.type.historyLabel}?"
         else -> "Удалить из списка?"
     }
     AlertDialog(
@@ -158,7 +211,7 @@ private fun RemovalDialog(request: Removal, close: () -> Unit, remove: (Boolean)
         title = { Text(title) },
         text = {
             Text(if (confirmFiles) "Будет удалено файлов — ${request.files}. Восстановить их через YouKach не получится."
-                else "Записей к удалению — ${request.ids.size}. Видео останутся на устройстве.")
+                else "Записей к удалению — ${request.ids.size}. Файлы останутся на устройстве.")
         },
         confirmButton = {
             TextButton(onClick = { remove(confirmFiles) }) {
@@ -196,7 +249,7 @@ private fun DownloadCard(
             role = if (selecting) Role.Checkbox else Role.Button,
             onLongClickLabel = if (marked) "Снять выделение" else "Выбрать",
             onLongClick = toggle,
-            onClickLabel = if (selecting || !ready) null else "Открыть видео",
+            onClickLabel = if (selecting || !ready) null else task.openLabel,
             onClick = { if (selecting || !ready) toggle() else openVideo(ctx, task, false) }
         )
     if (view == DownloadView.LIST) {
@@ -209,6 +262,7 @@ private fun DownloadCard(
     }
     Panel(modifier, marked = marked) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (task.isAudio) AudioMarker()
             Text(task.title, Modifier.weight(1f), maxLines = 2,
                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
             if (selecting && !task.reserved) {
@@ -217,8 +271,8 @@ private fun DownloadCard(
             }
         }
         Note(listOfNotNull(platformName(task.url),
-            if (task.selector != "auto" && task.quality > 0) "${task.quality}p" else null,
-            task.ext.uppercase().takeIf { task.selector != "auto" },
+            if (!task.isAudio && task.selector != "auto" && task.quality > 0) "${task.quality}p" else null,
+            task.ext.uppercase().takeIf { task.isAudio || task.selector != "auto" },
             task.bytes.takeIf { it > 0 && task.stage != Stage.FETCHING && task.stage != Stage.PAUSED }?.let {
                 "≈ " + byteLabel(it)
             }).joinToString(" · "))
@@ -269,6 +323,18 @@ private fun DownloadStatus(queue: TransferQueue, task: Transfer) {
         TransferBar(progress)
     }
     val color = if (task.stage == Stage.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Text(progress?.label ?: task.status, fontSize = 14.sp, color = color)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ConversionIndicator(progress)
+        Text(progress?.label ?: task.status, fontSize = 14.sp, color = color)
+    }
     progress?.speedLabel?.let { Note("↓ $it") }
+}
+
+@Composable
+internal fun ConversionIndicator(progress: DownloadProgress?) {
+    if (progress == null || progress.conversion.isEmpty()) return
+    CircularProgressIndicator(modifier = Modifier.size(13.dp).semantics {
+        contentDescription = "Преобразование в " + progress.conversion
+    }, strokeWidth = 1.5.dp)
+    Spacer(Modifier.width(6.dp))
 }

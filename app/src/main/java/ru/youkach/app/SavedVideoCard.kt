@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
@@ -32,20 +33,36 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 @Composable
+private fun DownloadViewIcon(view: DownloadView, description: String?) {
+    when (view) {
+        DownloadView.CARDS -> Icon(painterResource(R.drawable.ic_cards), description, Modifier.size(21.dp))
+        DownloadView.COMPACT -> Icon(Icons.AutoMirrored.Filled.List, description)
+        DownloadView.LIST -> Icon(painterResource(R.drawable.ic_slim_list), description, Modifier.size(21.dp))
+    }
+}
+
+@Composable
 internal fun DownloadViewPicker(view: DownloadView, choose: (DownloadView) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val buttons = IconButtonDefaults.filledIconToggleButtonColors(
-        checkedContainerColor = colors.primaryContainer, checkedContentColor = colors.primary,
-        containerColor = Color.Transparent, contentColor = colors.onSurfaceVariant)
-    Row(Modifier.background(colors.surface, CircleShape)) {
-        FilledIconToggleButton(view == DownloadView.CARDS, { choose(DownloadView.CARDS) }, colors = buttons) {
-            Icon(painterResource(R.drawable.ic_cards), "Крупные карточки", Modifier.size(21.dp))
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 7.dp)) {
+            DownloadViewIcon(view, "Вид загрузок")
+            Icon(Icons.Default.ArrowDropDown, null, Modifier.size(19.dp))
         }
-        FilledIconToggleButton(view == DownloadView.COMPACT, { choose(DownloadView.COMPACT) }, colors = buttons) {
-            Icon(Icons.AutoMirrored.Filled.List, "Компактный список")
-        }
-        FilledIconToggleButton(view == DownloadView.LIST, { choose(DownloadView.LIST) }, colors = buttons) {
-            Icon(painterResource(R.drawable.ic_slim_list), "Тонкий список", Modifier.size(21.dp))
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (item in DownloadView.entries) {
+                val name = when (item) {
+                    DownloadView.CARDS -> "Крупные карточки"
+                    DownloadView.COMPACT -> "Компактный список"
+                    DownloadView.LIST -> "Тонкий список"
+                }
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    leadingIcon = { DownloadViewIcon(item, null) },
+                    trailingIcon = { if (view == item) Icon(Icons.Default.Check, "Выбрано") },
+                    onClick = { expanded = false; choose(item) }
+                )
+            }
         }
     }
 }
@@ -61,7 +78,8 @@ internal fun SavedVideoCard(
         if (!compact) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val tint = if (MaterialTheme.colorScheme.surface.luminance() > .5f) Color(0xff7143bb) else Color(0xffc7a4ff)
-                Icon(painterResource(R.drawable.ic_film), null, Modifier.size(23.dp), tint)
+                Icon(painterResource(if (task.isAudio) R.drawable.ic_track else R.drawable.ic_film),
+                    null, Modifier.size(23.dp), tint)
                 Spacer(Modifier.width(10.dp))
                 Title(task.title, Modifier.weight(1f), compact = false)
                 if (selecting) Checkbox(checked = marked, onCheckedChange = null)
@@ -69,7 +87,7 @@ internal fun SavedVideoCard(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val share = if (compact) .49f else .54f
-            Preview(info, Modifier.weight(share).aspectRatio(if (compact) 1.65f else 1.36f))
+            Preview(task, info, Modifier.weight(share).aspectRatio(if (compact) 1.65f else 1.36f))
             Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(Modifier.weight(1f - share), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 10.dp)) {
                 if (compact) Title(task.title, Modifier.fillMaxWidth(), compact = true)
@@ -78,7 +96,7 @@ internal fun SavedVideoCard(
                     lineHeight = if (compact) 16.sp else 21.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!selecting) {
-                    VideoActions { sharing -> openVideo(context, task, sharing) }
+                    VideoActions(task) { sharing -> openVideo(context, task, sharing) }
                 } else if (compact) {
                     Checkbox(checked = marked, onCheckedChange = null)
                 }
@@ -96,6 +114,7 @@ private fun Title(label: String, modifier: Modifier, compact: Boolean) {
 
 @Composable
 internal fun rememberVideoFrame(task: Transfer, frames: VideoFrames): VideoFrame? {
+    if (task.isAudio) return null
     val context = LocalContext.current
     var frame by remember(task.id, task.uri) { mutableStateOf(frames.cached(task)) }
     LaunchedEffect(task.id, task.uri) {
@@ -109,7 +128,23 @@ internal fun rememberVideoFrame(task: Transfer, frames: VideoFrames): VideoFrame
 }
 
 @Composable
-internal fun Preview(frame: VideoFrame?, modifier: Modifier) {
+internal fun AudioArtwork(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val gradient = Brush.linearGradient(listOf(colors.tertiaryContainer, colors.primaryContainer))
+    Box(modifier.clip(MaterialTheme.shapes.small).background(gradient), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight(.76f).aspectRatio(1f)
+            .background(colors.surface.copy(alpha = .8f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_track), "Аудио", Modifier.fillMaxSize(.58f), tint = colors.primary)
+        }
+    }
+}
+
+@Composable
+internal fun Preview(task: Transfer, frame: VideoFrame?, modifier: Modifier) {
+    if (task.isAudio) {
+        AudioArtwork(modifier)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Box(modifier.clip(MaterialTheme.shapes.small).background(colors.primaryContainer),
         contentAlignment = Alignment.Center) {
@@ -132,16 +167,16 @@ internal fun Preview(frame: VideoFrame?, modifier: Modifier) {
 }
 
 @Composable
-internal fun VideoActions(open: (Boolean) -> Unit) {
+internal fun VideoActions(task: Transfer, open: (Boolean) -> Unit) {
     val colors = IconButtonDefaults.filledIconButtonColors(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.primary)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         FilledIconButton(onClick = { open(false) }, colors = colors) {
-            Icon(Icons.Default.PlayArrow, "Открыть видео", Modifier.size(28.dp))
+            Icon(Icons.Default.PlayArrow, task.openLabel, Modifier.size(28.dp))
         }
         FilledIconButton(onClick = { open(true) }, colors = colors) {
-            Icon(Icons.Default.Share, "Поделиться видео", Modifier.size(21.dp))
+            Icon(Icons.Default.Share, task.shareLabel, Modifier.size(21.dp))
         }
     }
 }

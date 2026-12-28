@@ -1,4 +1,5 @@
 import ru.youkach.app.Catalog;
+import ru.youkach.app.Links;
 import ru.youkach.app.StorageKt;
 import java.io.*;
 import java.nio.file.Files;
@@ -10,21 +11,32 @@ import org.json.JSONObject;
 /** Use the actual bounded Kotlin catalog channel and pending-file publisher on the JVM. */
 public class HardCatalog {
     private int batches, largest, seen;
-    private long firstNanos, started;
+    private long firstNanos, started, sampledHeap;
     private final CompletableFuture<Void> end = new CompletableFuture<>();
 
-    private JSONObject stream(int unique) throws Exception {
+    private JSONObject stream(int unique, HardPlaylists.Format format) throws Exception {
+        if (unique < 1) throw new IllegalArgumentException("Expected a positive channel size");
         var feed = new Catalog("https://www.youtube.com/@sample");
+        if (!Links.INSTANCE.collection(feed.getUrl())) throw new AssertionError("Invalid channel fixture");
+        int formats = HardPlaylists.checkFormats();
         var executor = Executors.newSingleThreadExecutor();
         try (var ui = ExecutorsKt.from(executor)) {
             started = System.nanoTime();
             feed.follow(batch -> {
                 if (batches++ == 0) firstNanos = System.nanoTime() - started;
                 largest = Math.max(largest, batch.size());
-                for (var entry : batch) {
-                    if (!entry.getTitle().equals(Integer.toString(seen++))) {
-                        end.completeExceptionally(new AssertionError("Wrong order at " + seen));
+                try {
+                    for (var entry : batch) {
+                        var job = format.task(entry);
+                        if (!job.getTitle().equals(Integer.toString(seen)) ||
+                                !job.getUrl().equals(Links.WATCH + "qa" + (100_000_000 + seen))) {
+                            throw new AssertionError("Wrong channel task at row " + seen);
+                        }
+                        seen++;
                     }
+                    sampledHeap = Math.max(sampledHeap, HardPlaylists.usedHeap());
+                } catch (AssertionError | RuntimeException error) {
+                    end.completeExceptionally(error);
                 }
                 return Unit.INSTANCE;
             }, problem -> {
@@ -45,8 +57,12 @@ public class HardCatalog {
             if (seen != unique || result.getLoading() || result.getVideos().size() != unique || largest > 512) {
                 throw new AssertionError("Catalog lost, repeated or reordered entries");
             }
-            return new JSONObject().put("unique", seen).put("rows", unique + (unique + 4) / 5)
+            return new JSONObject().put("source", "channel").put("format", format.label)
+                .put("formats_per_url", formats).put("unique", seen).put("rows", unique + (unique + 4) / 5)
+                .put("duplicates", (unique + 4) / 5).put("first_title", result.getVideos().get(0).getTitle())
+                .put("last_title", result.getVideos().get(seen - 1).getTitle())
                 .put("batches", batches).put("max_batch", largest).put("order_verified", true)
+                .put("sampled_heap_bytes", Math.max(sampledHeap, HardPlaylists.usedHeap()))
                 .put("first_batch_ms", firstNanos / 1_000_000)
                 .put("elapsed_ms", (System.nanoTime() - started) / 1_000_000)
                 .put("heap_limit_bytes", Runtime.getRuntime().maxMemory());
@@ -98,7 +114,9 @@ public class HardCatalog {
     }
 
     public static void main(String[] args) throws Exception {
-        System.out.println(new JSONObject().put("catalog", new HardCatalog().stream(Integer.parseInt(args[0])))
+        var format = HardPlaylists.Format.selected();
+        System.out.println(new JSONObject().put("format", format.label)
+            .put("catalog", new HardCatalog().stream(Integer.parseInt(args[0]), format))
             .put("sparse_copy", largePublication()).toString(2));
     }
 }

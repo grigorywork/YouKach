@@ -8,6 +8,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.core.net.toUri
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.lazy.*
@@ -84,7 +88,8 @@ internal fun Home(
     val video=m.video
     val catalog=m.catalog
     val listing=catalog?.state?.collectAsStateWithLifecycle()?.value
-    val idle = video == null && listing == null && !m.loading
+    val official = m.official
+    val idle = video == null && listing == null && !m.loading && official == null
     val showLibrary = idle && !share && keyboardHidden && m.input.isBlank()
     val recent = remember(jobs, showLibrary, m.showAllRecent) {
         if (!showLibrary) emptyList() else recentVideos(jobs, m.showAllRecent)
@@ -153,10 +158,26 @@ internal fun Home(
                     Note("Видео, плейлист или канал")
                 }
             }
+            if (official != null) item(key = "official-music") {
+                Panel {
+                    Text("Яндекс Музыка", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Note("Для офлайн-прослушивания откройте запись в Яндекс Музыке. Сохранение зависит от подписки и доступности записи.")
+                    Button(onClick = {
+                        try {
+                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, official.toUri()))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            Toast.makeText(ctx, "Не найдено приложение для открытия ссылки", Toast.LENGTH_SHORT).show()
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        LabelIcon(R.drawable.ic_track)
+                        Text("Открыть в Яндекс Музыке")
+                    }
+                }
+            }
             if(playlist!=null && m.hasPlaylistChoice)item {TextButton(onClick={analyze(playlist)}){Text("Открыть весь плейлист")}}
             if(m.loading)item {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Line("Получаем видео…"){ TextButton(onClick={m.edit(m.input)}){Text("Отменить")} }
+                Line(if (m.audioMode) "Проверяем звук…" else "Получаем видео…"){ TextButton(onClick={m.edit(m.input)}){Text("Отменить")} }
             }
             m.problem?.let { problem->item {Text(problem,color=colors.error,fontSize=14.sp)} }
             if (idle) {
@@ -184,6 +205,12 @@ internal fun Home(
                     recentSection(recent, frames, m.showAllRecent) { m.showAllRecent = !m.showAllRecent }
                 }
             }
+            if (video != null || listing != null) item(key = "media-mode") {
+                MediaMode(m.audioMode, video == null || video.options.isNotEmpty(), m::chooseAudio)
+            }
+            if (video != null && selected == null && m.audioMode) item(key = "silent") {
+                Text("В записи нет доступной звуковой дорожки. Можно сохранить видео без звука.", color = colors.error)
+            }
             if(video!=null && selected!=null) item(key = "selected-video") {
                 val bitmap = key(video.cover) {
                     produceState<ImageBitmap?>(null) { value = video.cover?.let { fetchCover(it) } }.value
@@ -199,8 +226,10 @@ internal fun Home(
                     Note(listOfNotNull(video.platform,video.seconds.takeIf {it>0}?.let(::duration),selected.ext.uppercase(),
                         selected.bytes.takeIf {it>0}?.let {"≈ "+byteLabel(it)}).joinToString(" · "))
                     if(selected.silent)Text("Без звука · аудиодорожка недоступна",fontSize=13.sp,color=colors.error)
-                    HorizontalDivider()
-                    Line("Качество"){Picker(selected.label,video.options.map {it.label}){m.option=video.options[it]}}
+                    if (selected.isAudio) Note("Только звук") else {
+                        HorizontalDivider()
+                        Line("Качество"){Picker(selected.label,video.options.map {it.label}){m.option=video.options[it]}}
+                    }
                 }
             }
             if(listing!=null){
@@ -223,11 +252,51 @@ internal fun Home(
                 }
             }
         }
-        if(video!=null)Action("Скачать видео"){start(null)}
+        if (video != null && selected != null)
+            Action(if (selected.isAudio) "Скачать аудио" else "Скачать видео") { start(null) }
         if(listing!=null && values.isNotEmpty()) {
-            Line("Качество"){ Limit(m) }
-            val name=if(m.all && m.exceptions.isEmpty())if(listing.loading)"Скачать весь список" else "Скачать всё ($count)" else "Скачать ($count)"
+            if (m.audioMode) Note(m.audioLabel + " · Каждый файл отдельно")
+            else Line("Качество"){ Limit(m) }
+            val full = m.all && m.exceptions.isEmpty()
+            val name = when {
+                m.audioMode && full && listing.loading -> "Скачать весь список"
+                m.audioMode -> "Скачать аудио ($count)"
+                full && listing.loading -> "Скачать весь список"
+                full -> "Скачать всё ($count)"
+                else -> "Скачать ($count)"
+            }
             Action(name,count>0){start(null)}
+        }
+    }
+}
+
+@Composable
+private fun MediaMode(audio: Boolean, hasVideo: Boolean, select: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(26.dp)
+    Surface(color = colors.surface, shape = shape, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Row(Modifier.fillMaxWidth().padding(4.dp).selectableGroup()) {
+            for (sound in listOf(false, true)) {
+                val checked = sound == audio
+                val enabled = sound || hasVideo
+                val color = when {
+                    !enabled -> colors.onSurface.copy(alpha = .38f)
+                    checked -> colors.primary
+                    else -> colors.onSurface
+                }
+                val fill by androidx.compose.animation.animateColorAsState(
+                    if (checked) colors.primaryContainer else Color.Transparent, tween(REVEAL_MS), label = "format")
+                Row(Modifier.weight(1f).clip(shape).background(fill)
+                    .selectable(checked, enabled = enabled, role = Role.Tab) { select(sound) }
+                    .heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(if (sound) R.drawable.ic_track else R.drawable.ic_video),
+                        null, Modifier.size(20.dp), tint = color)
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (sound) "Аудио" else "Видео", color = color,
+                        fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
         }
     }
 }

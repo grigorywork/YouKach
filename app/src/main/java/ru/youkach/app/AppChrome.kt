@@ -189,7 +189,36 @@ internal fun LabelIcon(resource: Int, size: Int = 19) {
 val limits=listOf(0,2160,1080,720,480,360)
 val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
 @Composable fun Limit(m:ScreenModel) {
-    Picker(labels[limits.indexOf(m.limit)],labels){ m.limit=limits[it];m.rememberSettings() }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            if (m.audioMode) {
+                LabelIcon(R.drawable.ic_track, 18)
+                Text(m.audioLabel)
+            } else Text(labels[limits.indexOf(m.limit)])
+            Icon(Icons.Default.ArrowDropDown, "Выбрать")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (asMp3 in listOf(true, false)) {
+                DropdownMenuItem(text = { Text(if (asMp3) "Аудио MP3" else "Аудио M4A") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_track), null) },
+                    trailingIcon = { if (m.audioMode && asMp3 == m.mp3) Icon(Icons.Default.Check, "Выбрано") },
+                    onClick = { m.setAudioFormat(asMp3); expanded = false })
+            }
+            HorizontalDivider()
+            labels.forEachIndexed { index, title ->
+                DropdownMenuItem(text = { Text(title) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_video), null) },
+                    trailingIcon = { if (!m.audioMode && limits[index] == m.limit) Icon(Icons.Default.Check, "Выбрано") },
+                    onClick = {
+                        expanded = false
+                        m.limit = limits[index]
+                        m.chooseAudio(false)
+                        m.rememberSettings()
+                    })
+            }
+        }
+    }
 }
 @Composable fun Line(name:String,body:@Composable ()->Unit) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -228,7 +257,8 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
                 LabelIcon(R.drawable.ic_folder)
                 Text("Папка загрузки", fontWeight = FontWeight.Medium)
             }
-            Note(folders.current.name)
+            Note("Видео · " + folders.current.name)
+            Note("Аудио · " + folders.current.name + " / " + AUDIO_DIRECTORY)
             OutlinedButton(onClick = {
                 pickerError = false
                 try { folderPicker.launch(null) }
@@ -248,7 +278,7 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             Line("Быстрая отправка") {
                 Switch(checked = auto, onCheckedChange = { auto = it; m.quickAuto = it })
             }
-            Note("В меню «Поделиться» выберите «Скачать и отправить». При включённой настройке одиночный ролик скачается автоматически. Получателя выбираете вы.")
+            Note("В меню «Поделиться» выберите «Скачать и отправить». При автозапуске файл сохранится в выбранном режиме видео или аудио. Получателя выбираете вы.")
         }
         Panel {
             Text("Поддерживаемые площадки", fontWeight = FontWeight.Medium)
@@ -256,6 +286,6 @@ val labels=limits.map { if(it==0)"Лучшее" else "До ${it}p" }
             Note("Открытые каналы и плейлисты зависят от площадки. Если список не открывается, вставьте ссылку на отдельный ролик.")
         }
         Note("YouKach ${BuildConfig.VERSION_NAME} · MSS9LN\nyt-dlp ${Engine.VERSION} · FFmpeg · youtubedl-android 0.18.1")
-        Note("Сохраняйте только видео, на скачивание которых у вас есть разрешение.")
+        Note("Сохраняйте только материалы, на скачивание которых у вас есть разрешение.")
     }
 }

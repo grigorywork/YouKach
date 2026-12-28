@@ -6,8 +6,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class Destination(val folder: String, val quality: Int)
 internal fun location(home: Path): Path = home.resolve("Downloads").resolve("YouKach")
-internal fun prepareDirectory(folder: String): String {
-    val dir = Files.createDirectories(Path.of(folder)).toRealPath()
+internal const val AUDIO_FOLDER = "Аудио"
+internal fun prepareDirectory(folder: String, audio: Boolean = false): String {
+    val root = Files.createDirectories(Path.of(folder)).toRealPath()
+    val dir = if (audio) root.resolve(AUDIO_FOLDER) else root
+    if (audio) {
+        try { Files.createDirectory(dir) } catch (_: FileAlreadyExistsException) { /* validated below */ }
+        // Never follow a symlink or a Windows junction placed under the selected folder.
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS) || dir.toRealPath() != dir)
+            throw UserProblem("Папка «Аудио» недоступна или ведёт в другое место. Выберите другую папку загрузок.")
+    }
     if (!Files.isDirectory(dir) || !Files.isWritable(dir)) throw UserProblem("Выберите доступную папку для загрузок.")
     return dir.toString()
 }
@@ -62,7 +70,8 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     }
 
     fun inspect(url: String) {
-        require(Links.extract(url) == url)
+        val openOnly = yandexMusicLink(url) == url
+        require(openOnly || Links.extract(url) == url)
         cancelLookup()
         source = url
         library.clearCatalog()
@@ -70,6 +79,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         heading = ""
         problem = ""
         video = null
+        if (openOnly) return
         val stop = Stop()
         lookup = stop
         changed()
@@ -113,7 +123,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     }
     fun enqueueList(expected: String, folder: String, quality: Int, entries: List<Entry>? = null) {
         if (expected != source || !Links.collection(source)) return
-        val dest = Destination(prepareDirectory(folder), quality)
+        val dest = Destination(prepareDirectory(folder, isAudioLimit(quality)), quality)
         val count = if (entries == null) {
             cursor = 0
             if (inspecting) follow = dest
@@ -121,20 +131,27 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         } else {
             entries.count { library.enqueue(it.task(quality, dest.folder)) }.also { pump() }
         }
-        notify(if (count > 0) "Добавлено в очередь · $count" else "Эти видео уже в очереди")
+        notify(if (count > 0) "Добавлено в очередь · $count" else "Эти записи уже в очереди")
         changed()
     }
 
     fun enqueueVideo(v: Video, format: Option, folder: String) {
-        if (video != v || format !in v.options) return
+        if (video != v) return
+        if (format.isAudio) {
+            val mode = if (format.ext=="mp3") AUDIO_MP3_LIMIT else AUDIO_LIMIT
+            if (v.audio == null || format != v.preferred(mode)) return
+        } else if (format !in v.options) return
         val job = Transfer(v.url, v.title, format.selector, format.quality, format.ext,
-            format.bytes.coerceAtLeast(0), folder = prepareDirectory(folder))
-        notify(if (library.enqueue(job)) "Видео добавлено в очередь" else "Это видео уже в очереди")
+            format.bytes.coerceAtLeast(0), folder = prepareDirectory(folder, format.isAudio))
+        val media = if (job.isAudio) "Аудио" else "Видео"
+        notify(if (library.enqueue(job)) "$media добавлено в очередь" else "$media уже в очереди")
         pump()
         changed()
     }
 
     private fun partial(t: Transfer): Long = runCatching {
+        // The temporary encoder output is not additional downloaded data.
+        progress[t.id]?.takeIf { it.conversion.isNotEmpty() }?.let { return it.downloaded }
         val dir = workFolder(t)
         if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) Resume.bytes(dir.toFile()) else 0L
     }.getOrDefault(0)
@@ -146,15 +163,20 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         library.pause(id, partial(t), progress[id]?.total ?: 0L)
         changed()
     }
-    fun pauseAll() {
-        pauseIncoming = follow != null
-        library.pauseWaiting()
-        running.keys.toList().forEach { pause(it) }
+    private fun MediaFilter.includesFeed() = follow?.let { includes(isAudioLimit(it.quality)) } == true
+    private fun MediaFilter.workers() = running.keys.filter { id ->
+        this == MediaFilter.ALL || library.lookup(id)?.task?.let { includes(it.isAudio) } == true
+    }
+
+    fun pauseAll(filter: MediaFilter = MediaFilter.ALL) {
+        if (filter.includesFeed()) pauseIncoming = true
+        library.pauseWaiting(filter)
+        filter.workers().forEach(::pause)
         changed()
     }
-    fun resume(id: String? = null) {
-        if (id == null) pauseIncoming = false
-        library.resume(id)
+    fun resume(id: String? = null, filter: MediaFilter = MediaFilter.ALL) {
+        if (id == null && filter.includesFeed()) pauseIncoming = false
+        library.resume(id, filter)
         pump()
     }
     fun cancel(id: String) {
@@ -165,15 +187,15 @@ internal class Queue(val library: Library, private val tools: Tools, private val
         if (id !in running) clearParts(t)
         changed()
     }
-    fun cancelAll() {
-        if (follow != null) cancelLookup()
-        running.values.forEach { it.cancel() }
-        library.cancelAll(running.keys)
+    fun cancelAll(filter: MediaFilter = MediaFilter.ALL) {
+        if (filter.includesFeed()) cancelLookup()
+        filter.workers().forEach { running[it]?.cancel() }
+        library.cancelAll(running.keys, filter)
         changed()
     }
     fun retry(id: String) {
         if (id in running) { notify("Дождитесь остановки загрузки"); return }
-        if (!library.retry(id)) notify("Это видео уже в очереди")
+        if (!library.retry(id)) notify("Эта запись уже в очереди")
         pump()
         changed()
     }
@@ -194,7 +216,6 @@ internal class Queue(val library: Library, private val tools: Tools, private val
                 val result = runCatching { tools.download(t, stop) { progress[t.id] = it } }
                 action {
                     running.remove(t.id)
-                    progress.remove(t.id)
                     try {
                         val stage = library.lookup(t.id)?.task?.stage
                         if (stage == Stage.PAUSED) library.pause(t.id, partial(t), 0L)
@@ -204,11 +225,12 @@ internal class Queue(val library: Library, private val tools: Tools, private val
                             val path = publish(t, ready)
                             library.complete(t, path, ready.title)
                             clearParts(t)
-                            cover(t.id, path)
+                            if (!t.isAudio) cover(t.id, path)
                         }
                     } catch (e: Exception) {
                         library.fail(t.id, userError(e))
                     } finally {
+                        progress.remove(t.id)
                         changed()
                         pump()
                     }
@@ -239,5 +261,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
             library.close()
         }.get()
         serial.shutdown()
+        // Virtual worker threads are daemons. Finish subprocess teardown before JVM exit.
+        workers.awaitTermination(3,TimeUnit.SECONDS)
     }
 }

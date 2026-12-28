@@ -1,5 +1,6 @@
 package ru.youkach.app
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -15,6 +16,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 internal const val DEFAULT_FOLDER = "Загрузки / YouKach"
+internal const val AUDIO_DIRECTORY = "Аудио"
+private const val AUDIO_UNAVAILABLE = "Не удалось открыть подпапку «Аудио». Проверьте её название и доступ на запись."
 private const val FOLDER_UNAVAILABLE = "Нет доступа к папке. Выберите папку в настройках и повторите загрузку."
 private const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -83,6 +86,42 @@ internal fun checkFolder(context: Context, tree: String) {
 // Concurrent calls for the same display name can otherwise pick the same path.
 private val createDocumentLock = Any()
 
+// Directory IDs are opaque and may contain slashes. Query children using the original tree
+// grant, never append a path component to a document ID or request another grant.
+private fun audioDirectory(resolver: ContentResolver, root: Uri): Uri {
+    val parent = DocumentsContract.getDocumentId(root)
+    val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, parent)
+    val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+        Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
+    var match: String? = null
+    val rows = resolver.query(children, columns, null, null, null) ?: throw UserProblem(AUDIO_UNAVAILABLE)
+    rows.use {
+        // A cloud provider's incomplete listing cannot establish that the directory is absent.
+        if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) throw UserProblem(AUDIO_UNAVAILABLE)
+        while (it.moveToNext()) {
+            if (it.getString(1) != AUDIO_DIRECTORY) continue
+            val id = it.getString(0)
+            if (match != null || id.isNullOrBlank() || id == parent ||
+                it.getString(2) != Document.MIME_TYPE_DIR ||
+                it.getInt(3) and Document.FLAG_DIR_SUPPORTS_CREATE == 0) throw UserProblem(AUDIO_UNAVAILABLE)
+            match = id
+        }
+    }
+    match?.let { return DocumentsContract.buildDocumentUriUsingTree(root, it) }
+    val created = DocumentsContract.createDocument(resolver, root, Document.MIME_TYPE_DIR, AUDIO_DIRECTORY)
+        ?: throw UserProblem(AUDIO_UNAVAILABLE)
+    // Providers may silently rename on a name collision. Do not write to a different folder.
+    val id = DocumentsContract.getDocumentId(created)
+    if (id.isNullOrBlank() || id == parent || created != DocumentsContract.buildDocumentUriUsingTree(root, id)) {
+        throw UserProblem(AUDIO_UNAVAILABLE)
+    }
+    val exact = resolver.query(created, columns, null, null, null)?.use {
+        it.moveToFirst() && it.getString(1) == AUDIO_DIRECTORY && it.getString(2) == Document.MIME_TYPE_DIR
+    }
+    if (exact != true) throw UserProblem(AUDIO_UNAVAILABLE)
+    return created
+}
+
 internal fun saveInTree(
     context: Context, tree: String, source: File, length: Long, name: String, mime: String
 ): Uri {
@@ -92,7 +131,8 @@ internal fun saveInTree(
         val root = documentRoot(tree.toUri())
         // Ask the provider for a fresh document. Never open an existing child by display name.
         val destination = synchronized(createDocumentLock) {
-            DocumentsContract.createDocument(resolver, root, mime, name)
+            val parent = if (isAudioMime(mime)) audioDirectory(resolver, root) else root
+            DocumentsContract.createDocument(resolver, parent, mime, name)
         } ?: throw UserProblem(FOLDER_UNAVAILABLE)
         return writePending(source, length,
             open = { checkNotNull(resolver.openOutputStream(destination, "w")) },

@@ -12,6 +12,7 @@ import javafx.scene.input.ClipboardContent
 import javafx.scene.image.PixelFormat
 import java.awt.image.BufferedImage
 import java.nio.file.*
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
@@ -24,7 +25,9 @@ private lateinit var out: Path
 
 private class TestTools(bin: Path) : Tools(bin) {
     @Volatile var barrier: java.util.concurrent.CountDownLatch? = null
+    val sources = java.util.concurrent.atomic.AtomicInteger()
     override fun source(url: String): List<String> {
+        sources.incrementAndGet()
         barrier?.let { check(it.await(60,TimeUnit.SECONDS)) }
         val json = when {
             Links.collection(url) -> "list.json"
@@ -38,6 +41,11 @@ private class TestTools(bin: Path) : Tools(bin) {
 private fun <T> fx(block: () -> T): T {
     val result = FutureTask(block)
     Platform.runLater(result)
+    return result.get(15,TimeUnit.SECONDS)
+}
+internal fun <T> Queue.serialTest(task: Queue.() -> T): T {
+    val result = CompletableFuture<T>()
+    action { try { result.complete(task()) } catch (e: Throwable) { result.completeExceptionally(e) } }
     return result.get(15,TimeUnit.SECONDS)
 }
 private fun waitFor(label: String, valid: () -> Boolean) {
@@ -58,11 +66,12 @@ private fun capture(stage: StageFX, name: String) {
     }
 }
 
-private fun ui(tools: TestTools) {
+private fun ui(tools: TestTools, audio: Boolean) {
     Platform.startup {}
     Platform.setImplicitExit(false)
     val db = Library(dir.resolve("ui").also(Files::createDirectories))
     val target = Files.createDirectories(dir.resolve("YouKach"))
+    val music = target.resolve("Аудио")
     db.preference("folder",target.toString())
     db.preference("compact","true")
     val stage = fx { StageFX() }
@@ -70,6 +79,11 @@ private fun ui(tools: TestTools) {
     fun hit(id: String) = fx { (stage.scene.lookup("#$id") as Button).fire() }
     fun present(id: String) = fx { stage.scene.lookup("#$id") != null }
     fun layout() = stage.scene.lookup("#downloadLayout") as ComboBox<*>
+    fun format() = stage.scene.lookup("#quality") as ComboBox<*>
+    fun inspect(link: String) {
+        fx { (stage.scene.lookup("#link") as TextField).text = link }
+        hit("inspect")
+    }
     fun choose(mode: String) = fx {
         val picker = layout()
         val index = picker.items.indexOfFirst { it == mode }
@@ -147,6 +161,76 @@ private fun ui(tools: TestTools) {
         waitFor("playlist in list mode") {
             fx { stage.scene.root.lookupAll(".download-line").size == 4 && stage.scene.lookup(".cover") == null }
         }
+        fun filter(id: String, n: Int, expectAudio: Boolean? = null) {
+            hit(id)
+            waitFor(id) {
+                fx {
+                    val lines = stage.scene.root.lookupAll(".download-line")
+                    lines.size == n && "pill" in stage.scene.lookup("#$id").styleClass &&
+                        lines.all {
+                            val text = (it.lookup(".small") as Label).text
+                            (expectAudio == null || ("M4A" in text || "MP3" in text) == expectAudio) &&
+                                (it.lookup(".check-box") as? CheckBox)?.isSelected == false
+                        }
+                }
+            }
+        }
+        fx { (stage.scene.lookup(".download-line .check-box") as CheckBox).fire() }
+        filter("filterAudio",0)
+        filter("filterVideo",4,false)
+        filter("filterAll",4)
+        hit("back")
+        waitFor("playlist restored") { present("downloadAll") }
+        fun audioPicker(type: String) = fx {
+            val index = format().items.indexOfFirst { it == "Аудио $type" }
+            check(index>=0)
+            format().selectionModel.select(index)
+            check((stage.scene.lookup("#folder") as Button).tooltip.text==music.toString())
+        }
+        fun audioFiles(ext: String, n: Int) = waitFor("$n $ext") {
+            Files.isDirectory(music) && Files.list(music).use { it.filter { p -> p.toString().endsWith(".$ext") }.count()==n.toLong() }
+        }
+        if (audio) {
+            audioPicker("M4A")
+            fx {
+                check((stage.scene.lookup("#downloadAll") as Button).text=="Скачать всё аудио")
+            }
+            hit("downloadAll")
+            audioFiles("m4a",3)
+            audioPicker("MP3")
+            hit("downloadAll")
+            audioFiles("mp3",3)
+            hit("downloads")
+            waitFor("mixed history") { fx { stage.scene.root.lookupAll(".download-line").size == 10 } }
+            filter("filterAudio",6,true)
+            capture(stage,"audioDownloads")
+            action("Скопировать файл для отправки")
+            waitFor("copy audio") { fx { Clipboard.getSystemClipboard().files.singleOrNull()?.extension=="mp3" } }
+            fx { (stage.scene.lookup(".download-line .check-box") as CheckBox).fire() }
+            filter("filterVideo",4,false)
+            filter("filterAll",10)
+            hit("back")
+        }
+        val sources = tools.sources.get()
+        inspect("https://music.yandex.ru/album/1/track/1?from=share")
+        waitFor("official handoff only") { present("openMusic") }
+        check(!present("download") && !present("downloadAll") && !present("noAudio"))
+        check(tools.sources.get()==sources)
+        if (audio) {
+            inspect(video)
+            waitFor("no sound warning") { present("noAudio") }
+            check(!present("download"))
+            inspect(Links.WATCH+"qa000000004")
+            waitFor("single audio") { present("download") }
+            check(fx { (stage.scene.lookup("#download") as Button).text=="Скачать аудио" })
+            audioPicker("M4A")
+            hit("download")
+            audioFiles("m4a",4)
+            audioPicker("MP3")
+            capture(stage,"audio")
+            hit("download")
+            audioFiles("mp3",4)
+        }
     } finally {
         fx { screen.close();stage.close() }
     }
@@ -159,6 +243,7 @@ private fun ui(tools: TestTools) {
     val restored = fx { WindowView(stage,reopened,tools).apply { open() } }
     try {
         fx { stage.width = stage.minWidth }
+        if (audio) check(fx { format().value=="Аудио MP3" })
         hit("downloads")
         waitFor("saved list mode") { fx { stage.scene.lookup(".download-line .progress-bar") != null } }
         capture(stage,"list")
@@ -175,6 +260,153 @@ private fun ui(tools: TestTools) {
         }
     } finally {
         fx { restored.close();stage.close() }
+    }
+}
+
+private fun mediaLibrary() {
+    val path = Files.createDirectories(dir.resolve("old-library"))
+    val dest = path.toString()
+    val sub = path.resolve("Аудио")
+    Files.writeString(sub, "preserve")
+    check(runCatching { prepareDirectory(dest,true) }.exceptionOrNull() is UserProblem && Files.readString(sub)=="preserve")
+    Files.delete(sub)
+    if (!windows) {
+        Files.createSymbolicLink(sub,dir)
+        check(runCatching { prepareDirectory(dest,true) }.exceptionOrNull() is UserProblem)
+        Files.delete(sub)
+    }
+    check(Path.of(prepareDirectory(dest,true))==sub && prepareDirectory(dest)==dest)
+    val first = Entry(video, "Ролик",2)
+    val old = first.task(1080,dest)
+    Library(path).use { db ->
+        check(db.enqueue(old))
+        db.pause(old.id,70,100)
+    }
+    // Simulate the former reservation index on the URL alone.
+    java.sql.DriverManager.getConnection("jdbc:sqlite:" + path.resolve("library.db")).use { conn ->
+        conn.createStatement().use { sql ->
+            sql.execute("DROP INDEX reserved_formats")
+            sql.execute("CREATE UNIQUE INDEX reserved ON jobs(url) WHERE stage IN ('WAIT','FETCHING','PAUSED')")
+        }
+    }
+    val n = PAGE_SIZE + 9
+    val audio = first.task(AUDIO_LIMIT,dest)
+    Library(path).use { db ->
+        check(db.lookup(old.id)?.task?.partialBytes==70L)
+        check(db.enqueue(audio) && !db.enqueue(first.task(AUDIO_LIMIT,dest)) && !db.enqueue(first.task(360,dest)))
+        db.append((0 until n).map { Entry(Links.WATCH + "qa" + (200_000_000 + it), "Парный $it",13) })
+        check(db.enqueueAll(dest,720)==n && db.enqueueAll(dest,AUDIO_LIMIT)==n && db.enqueueAll(dest,AUDIO_LIMIT)==0)
+        val tracks = db.shelf(1,MediaFilter.AUDIO)
+        check(tracks.active==n+1 && tracks.history.count==n+1 && tracks.history.rows.size==10)
+        check(tracks.history.rows.all { it.task.isAudio && it.task.selector==AUDIO_SELECTOR && it.task.quality==0 })
+        val mp3 = first.task(AUDIO_MP3_LIMIT,dest)
+        check(db.enqueue(mp3) && !db.enqueue(first.task(AUDIO_MP3_LIMIT,dest)))
+        check(db.enqueueAll(dest,AUDIO_MP3_LIMIT)==n && db.enqueueAll(dest,AUDIO_MP3_LIMIT)==0)
+        val both = 2*(n+1)
+        check(db.shelf(2,MediaFilter.AUDIO).history.rows.all { it.task.isMp3 && it.task.selector==AUDIO_MP3_SELECTOR })
+        check(db.pauseWaiting(MediaFilter.AUDIO)==both && db.shelf(0).active==n)
+        check(db.resume(null,MediaFilter.VIDEO)==1 && db.shelf(0).paused==both)
+        check(db.resume(null,MediaFilter.AUDIO)==both)
+        db.cancelAll(filter=MediaFilter.AUDIO)
+        check(db.shelf(0,MediaFilter.AUDIO).active==0 && db.shelf(0,MediaFilter.VIDEO).active==n+1)
+        check(db.shelf(1,MediaFilter.VIDEO).history.rows.none { it.task.isAudio })
+        check(db.forget(setOf(audio.id),false)==0 && db.lookup(old.id)?.task?.active==true)
+        check(db.shelf(0).history.count==3*n+2)
+    }
+}
+
+private fun mixedQueue(tools: TestTools) {
+    val home = Files.createDirectories(dir.resolve("mixed-queue"))
+    val clip = Entry(video,"Общий адрес",2)
+    val movie = clip.task(720,home.toString())
+    val audio = clip.task(AUDIO_MP3_LIMIT,prepareDirectory(home.toString(),true))
+    val barrier = java.util.concurrent.CountDownLatch(1)
+    tools.barrier = barrier
+    try {
+        Queue(Library(home),tools,{},{}).use { queue ->
+            queue.serialTest {
+                fun stage(t: Transfer) = checkNotNull(library.lookup(t.id)).task.stage
+                check(library.enqueue(movie) && library.enqueue(audio))
+                pump()
+                check(stage(movie)==Stage.FETCHING && stage(audio)==Stage.FETCHING)
+                pauseAll(MediaFilter.AUDIO)
+                check(stage(audio)==Stage.PAUSED && stage(movie)==Stage.FETCHING)
+                resume(filter=MediaFilter.AUDIO)
+                pauseAll(MediaFilter.VIDEO)
+                check(stage(audio)==Stage.WAIT && stage(movie)==Stage.PAUSED)
+                cancelAll(MediaFilter.AUDIO)
+                check(stage(audio)==Stage.CANCELED && stage(movie)==Stage.PAUSED)
+            }
+        }
+    } finally {
+        tools.barrier = null
+        barrier.countDown()
+    }
+}
+
+private fun audioEngine(tools: TestTools) {
+    val folder = Files.createDirectories(dir.resolve("audio")).toRealPath()
+    fun fixture(n: Int, limit: Int = AUDIO_LIMIT) =
+        Entry(Links.WATCH + "qa00000000$n","Образец $n",2).task(limit,folder.toString())
+    for (n in listOf(4,1,5)) {
+        val task = fixture(n)
+        val info = tools.inspect(task.url,dir,Stop())
+        check(info.preferred(AUDIO_LIMIT).isAudio && info.audio?.ext=="m4a")
+        check(info.preferred(AUDIO_MP3_LIMIT).ext=="mp3")
+        check(info.options.isEmpty()==(n==5))
+        check(info.preferred(720).isAudio==(n==5))
+        val records = mutableListOf<DownloadProgress>()
+        val result = tools.download(task, Stop()) { records.add(it) }
+        check(records.any { it.downloaded>0 })
+        val saved = publish(task,result)
+        check(saved.fileName.toString().endsWith(".m4a"))
+        if (n==4) check(Files.mismatch(saved, dir.resolve("tone.m4a")) == -1L)
+        else check(records.last().conversion=="M4A")
+        Library(folder).use { db ->
+            check(db.enqueue(task))
+            db.complete(checkNotNull(db.claim()),saved,info.title)
+            val item = checkNotNull(db.lookup(task.id))
+            check(verifiedFile(item)==saved)
+            check(runCatching { verifiedFile(item.copy(task=item.task.copy(ext="mp4"))) }.isFailure)
+            check(db.forget(setOf(task.id),false)==0 && Files.exists(saved))
+        }
+        clearParts(task)
+    }
+    for (n in listOf(4,1,5,7,8,9)) {
+        val mp3 = fixture(n,AUDIO_MP3_LIMIT)
+        val work = workFolder(mp3)
+        val output = work.resolve("clip.audio.mp3")
+        if (n==1) {
+            val stop = Stop()
+            val error = runCatching { tools.download(mp3,stop) { if (it.conversion=="MP3") stop.cancel() } }.exceptionOrNull()
+            check(error is InterruptedException && !Files.exists(output))
+            check(Files.mismatch(work.resolve("clip.mp4"),dir.resolve("mixed-aac.mp4")) == -1L)
+            Files.writeString(output,"stale conversion")
+        }
+        val records = mutableListOf<DownloadProgress>()
+        val converted = tools.download(mp3,Stop()) { records.add(it) }
+        if (n==7) {
+            check(records.none { it.conversion.isNotEmpty() })
+            check(Files.mismatch(publish(mp3,converted),dir.resolve("tone.mp3")) == -1L)
+            clearParts(mp3)
+            continue
+        }
+        val status = records.last()
+        check(status.conversion=="MP3" && status.percent<0 && "Аудио MP3" in status.label)
+        check(converted.file==output)
+        val original = Files.list(work).use { files ->
+            files.filter { it.fileName.toString() in setOf("clip.m4a","clip.webm","clip.mp4") }.toList().single()
+        }
+        if (n!=1 && n!=8) check(!original.toString().endsWith(".mp4"))
+        val savedMp3 = publish(mp3,converted)
+        check(Files.exists(original) && savedMp3.fileName.toString().endsWith(".mp3"))
+        clearParts(mp3)
+        check(!Files.exists(work) && Files.size(savedMp3)>1000)
+    }
+    for (silent in listOf(fixture(6),fixture(6).copy(url=video))) {
+        val failure = runCatching { tools.download(silent,Stop()) {} }.exceptionOrNull()
+        check(failure is UserProblem && "аудиодорожк" in failure.message.orEmpty()) { "Silent source: $failure" }
+        clearParts(silent)
     }
 }
 
@@ -289,6 +521,7 @@ fun main(args: Array<String>) {
     dir = Path.of(args[0]).toRealPath()
     out = Path.of(args[1]).toAbsolutePath()
     val tools = TestTools(Path.of("bin").toAbsolutePath())
+    val audio = args.getOrNull(4) == "audio"
     val report = JSONObject().put("system",System.getProperty("os.name"))
     for (name in listOf("SSL_CERT_FILE", "SSL_CERT_DIR")) {
         val custom = mutableMapOf(name to "custom")
@@ -312,13 +545,23 @@ fun main(args: Array<String>) {
         check(Links.extract(url)==null)
     report.put("links",links.size)
     report.put("database",database(args[2].toInt()))
+    mediaLibrary()
+    report.put("media_filters",true)
     println("Queue and library PASS")
     engine(tools)
     report.put("download",true).put("preview",true).put("cleanup",true)
     println("Media PASS")
+    if (audio) {
+        mixedQueue(tools)
+        audioEngine(tools)
+        report.put("m4a",true).put("mp3",true).put("mp3_copy",true).put("interrupted_mp3",true).put("mixed_queue",true)
+            .put("aac_copy",true).put("opus_conversion",true).put("silent_rejected",true)
+        println("Audio PASS")
+    }
     if (args[3] == "ui") {
-        try { ui(tools) } finally { Platform.exit() }
-        report.put("ui",true).put("pause_ui",true).put("list_ui",true)
+        try { ui(tools,audio) } finally { Platform.exit() }
+        report.put("ui",true).put("pause_ui",true).put("list_ui",true).put("filters_ui",true).put("music_handoff",true)
+        if (audio) report.put("audio_ui",true).put("audio_playlist",true).put("copy_audio",true)
         println("GUI PASS")
     }
     Files.writeString(out.resolve("checks.json"), report.toString(2) + "\n")

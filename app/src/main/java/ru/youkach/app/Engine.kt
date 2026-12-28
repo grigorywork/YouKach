@@ -75,8 +75,12 @@ object Engine {
         withContext(Dispatchers.IO) {
             warm(context)
             checkFolder(context, t.folder)
-            checkCapacity(context, dir, t.bytes, Resume.bytes(dir))
-            val json = if (t.selector == "auto" || Resume.bytes(dir) > 0) null else cache.take(t.url)
+            val partial = Resume.bytes(dir)
+            checkCapacity(context, dir, t.bytes, partial)
+            if (t.isAudio) AudioSource.cached(dir)?.let { source ->
+                return@withContext AudioConversion.finish(context, t, source, report)
+            }
+            val json = if (t.selector == "auto" || partial > 0) null else cache.take(t.url)
             val metadata = json?.let { File(dir, "metadata.json") }
             try {
                 if (metadata != null) metadata.writeText(requireNotNull(json))
@@ -88,7 +92,8 @@ object Engine {
             } finally {
                 metadata?.delete()
             }
-            DownloadRequests.output(dir)
+            if (t.isAudio) AudioConversion.finish(context, t, AudioSource.complete(dir), report)
+            else DownloadRequests.output(dir)
         }
 
     internal suspend fun fetch(t: Transfer, dir: File, metadata: File?, report: (DownloadProgress) -> Unit) {

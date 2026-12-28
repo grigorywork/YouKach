@@ -11,11 +11,18 @@ data class Transfer @JvmOverloads constructor(
     val uri: String = "", val error: String = "", val folder: String = "",
     val partialBytes: Long = 0L
 ) {
+    val isMp3 get() = ext == "mp3"
+    val isAudio get() = ext == "m4a" || isMp3
+    internal val mediaKind get() = when (ext) {
+        "mp3" -> AUDIO_MP3_LIMIT
+        "m4a" -> AUDIO_LIMIT
+        else -> 0
+    }
     val active get() = stage==Stage.WAIT || stage==Stage.FETCHING || stage==Stage.SAVING
     val reserved get() = active || stage == Stage.PAUSED
     val status get() = when(stage) {
         Stage.WAIT -> "В очереди"
-        Stage.FETCHING -> "Получаем видео…"
+        Stage.FETCHING -> if (isAudio) "Получаем аудио…" else "Получаем видео…"
         Stage.SAVING -> "Сохраняем…"
         Stage.FINISHED -> if (folder.isBlank()) "Сохранено в «Загрузки»" else "Сохранено в выбранной папке"
         Stage.FAILED -> error
@@ -48,16 +55,18 @@ internal fun queueAdditions(existing: List<Transfer>, tasks: List<Transfer>): Li
     if (tasks.size == 1) {
         val next = tasks.first()
         val repeated = existing.any { it.reserved && (it.id == next.id ||
-            it.url == next.url && (it.selector == "auto" || next.selector == "auto" || it.selector == next.selector)) }
+            it.url == next.url && it.mediaKind == next.mediaKind && (it.selector == "auto" || next.selector == "auto" || it.selector == next.selector)) }
         return if (repeated) emptyList() else tasks
     }
-    if (tasks.all { it.selector == "auto" }) return catalogAdditions(existing, tasks)
+    val kind = tasks.first().mediaKind
+    if (tasks.all { it.mediaKind == kind && (kind != 0 || it.selector == "auto") })
+        return catalogAdditions(existing, tasks, kind)
     return explicitAdditions(existing, tasks)
 }
 
 // A channel can contain thousands of automatic jobs. Track only the ids and URLs
 // of the incoming page, irrespective of how much history is already on screen.
-private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
+private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>, kind: Int): List<Transfer> {
     val capacity = tasks.size + tasks.size / 3 + 1
     val availableIds = tasks.mapTo(HashSet(capacity)) { it.id }
     val availableUrls = tasks.mapTo(HashSet(capacity)) { it.url }
@@ -72,12 +81,12 @@ private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>): L
         }
         for (job in existing) if (job.reserved) {
             if (possible[job.id.hashCode() and mask]) availableIds.remove(job.id)
-            if (possible[job.url.hashCode() and mask]) availableUrls.remove(job.url)
+            if (possible[job.url.hashCode() and mask] && job.mediaKind == kind) availableUrls.remove(job.url)
         }
     } else {
         for (job in existing) if (job.reserved) {
             availableIds.remove(job.id)
-            availableUrls.remove(job.url)
+            if (job.mediaKind == kind) availableUrls.remove(job.url)
         }
     }
     return tasks.filter { job ->
@@ -90,11 +99,16 @@ private fun catalogAdditions(existing: List<Transfer>, tasks: List<Transfer>): L
 private fun explicitAdditions(existing: List<Transfer>, tasks: List<Transfer>): List<Transfer> {
     val ids = HashSet<String>()
     val urls = HashSet<String>()
+    val audioUrls = HashSet<Pair<String,Int>>()
     val automatic = HashSet<String>()
     val exact = HashSet<Pair<String,String>>()
 
     fun record(t: Transfer) {
         ids.add(t.id)
+        if (t.isAudio) {
+            audioUrls.add(t.url to t.mediaKind)
+            return
+        }
         urls.add(t.url)
         if (t.selector == "auto") automatic.add(t.url) else exact.add(t.url to t.selector)
     }
@@ -106,8 +120,12 @@ private fun explicitAdditions(existing: List<Transfer>, tasks: List<Transfer>): 
         existing.forEach { if (it.reserved) record(it) }
     }
     return tasks.filter { task ->
-        val repeated = task.id in ids || task.url in automatic ||
-            (if (task.selector == "auto") task.url in urls else (task.url to task.selector) in exact)
+        val repeated = task.id in ids || when {
+            task.isAudio -> (task.url to task.mediaKind) in audioUrls
+            task.url in automatic -> true
+            task.selector == "auto" -> task.url in urls
+            else -> (task.url to task.selector) in exact
+        }
         if (!repeated) record(task)
         !repeated
     }

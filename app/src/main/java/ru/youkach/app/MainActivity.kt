@@ -31,6 +31,35 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     var accent by mutableIntStateOf(pref.getInt("accent",2).coerceIn(0, 2))
     var glass by mutableStateOf(pref.getBoolean("glass",true))
     var limit by mutableIntStateOf(pref.getInt("limit",0).takeIf { it in limits } ?: 0)
+    var audioMode by mutableStateOf(pref.getBoolean("audioMode", false))
+        private set
+    var mp3 by mutableStateOf(pref.getBoolean("mp3", false))
+        private set
+    val downloadLimit get() = if (!audioMode) limit else if (mp3) AUDIO_MP3_LIMIT else AUDIO_LIMIT
+    val audioLabel get() = if (mp3) "Аудио MP3" else "Аудио M4A"
+    fun setAudioFormat(asMp3: Boolean) {
+        mp3 = asMp3
+        pref.edit { putBoolean("mp3", mp3) }
+        if (!audioMode) chooseAudio(true) else {
+            permissionRequest.inputChanged()
+            option = video?.takeIf { it.audio != null }?.preferred(downloadLimit)
+        }
+    }
+    var official by mutableStateOf<String?>(null)
+        private set
+    private var videoChoice: Option? = null
+
+    fun chooseAudio(value: Boolean) {
+        if (value == audioMode) return
+        val current = video
+        if (!value && current != null && current.options.isEmpty()) return
+        if (value) videoChoice = option?.takeUnless { it.isAudio }
+        audioMode = value
+        pref.edit { putBoolean("audioMode", value) }
+        option = if (value) current?.takeIf { it.audio != null }?.preferred(downloadLimit) else videoChoice ?: current?.preferred(limit)
+        permissionRequest.inputChanged()
+    }
+
     internal var downloadView by mutableStateOf(
         DownloadView.restore(pref.getString("downloadView", null), pref.getBoolean("compactDownloads", false))
     )
@@ -86,6 +115,9 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         video = null
         problem = null
         option = null
+        videoChoice = null
+        official = if (link == null || link.canonical.startsWith("https://music.yandex.ru/"))
+            yandexMusicLink(value) else null
         input = value
         if (value.isNotBlank()) showAllRecent = false
         parsed = link
@@ -99,6 +131,7 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     }
 
     private fun inspectCurrent() {
+        if (official != null) return
         val link = parsed?.canonical
         if(link==null){ problem="Вставьте ссылку на видео, плейлист или канал.";return }
         if(Links.collection(link)){
@@ -109,7 +142,9 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
         request=viewModelScope.launch {
             try {
                 val v=Engine.inspect(getApplication(),link)
-                video=v;option=v.preferred(limit)
+                video = v
+                if (v.options.isEmpty()) audioMode = true
+                option = if (audioMode && v.audio == null) null else v.preferred(downloadLimit)
             } catch(e:CancellationException){throw e}
             catch(e:Exception){problem=userError(e)}
             finally { if(isActive) loading=false }
@@ -178,10 +213,10 @@ open class MainActivity: ComponentActivity() {
         val catalog=model.catalog
         val destination = model.folders.current.tree
         val allTasks=if(v!=null && op!=null) listOf(Transfer(v.url,v.title,op.selector,op.quality,op.ext,op.bytes,folder=destination))
-        else catalog?.state?.value?.videos.orEmpty().filter { model.marked(it.url) }.map { it.task(model.limit, destination) }
+        else catalog?.state?.value?.videos.orEmpty().filter { model.marked(it.url) }.map { it.task(model.downloadLimit, destination) }
         val follow=catalog?.takeIf { model.all && model.exceptions.isEmpty() && it.state.value.loading }
         if(allTasks.isEmpty())return
-        if (!reportSubmission(model.queue.start(allTasks, follow, model.limit))) return
+        if (!reportSubmission(model.queue.start(allTasks, follow, model.downloadLimit))) return
         model.edit("")
         if(share) { toast("Добавлено в загрузки");finish() }
     }

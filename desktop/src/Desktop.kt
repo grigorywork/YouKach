@@ -64,9 +64,11 @@ private enum class DownloadLayout(val label: String) {
         }
     }
 }
-private val qualities = listOf(0,4320,2160,1440,1080,720,480,360)
+private val qualities = listOf(0,AUDIO_LIMIT,AUDIO_MP3_LIMIT,4320,2160,1440,1080,720,480,360)
 private fun qualityName(value: Int) = when(value) {
     0 -> "Лучшее"
+    AUDIO_LIMIT -> audioOption().label
+    AUDIO_MP3_LIMIT -> audioOption(mp3=true).label
     4320 -> "8K · 4320p"
     2160 -> "4K · 2160p"
     else -> "${value}p"
@@ -95,6 +97,8 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private var beforeSettings = View.HOME
     private var tableOffset = 0.0
     private var historyPage = 0
+    private var historyFilter = MediaFilter.ALL
+    private val visibleFilter get() = if (current == View.DOWNLOADS) historyFilter else MediaFilter.ALL
     private var catalogPage = 0
     private var folder = db.preference("folder") ?: location(Path.of(System.getProperty("user.home"))).toString()
     private var quality = db.preference("quality")?.toIntOrNull()?.takeIf { it in qualities } ?: 0
@@ -115,6 +119,12 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         }
     }
     private val results = VBox(10.0)
+    private val destination = button("", Sign.FOLDER) { chooseFolder() }.apply {
+        minWidth=60.0
+        maxWidth=194.0
+        textOverrun=OverrunStyle.LEADING_ELLIPSIS
+        id="folder"
+    }
     private val downloads = button("Загрузки", Sign.DOWN, "pill") { navigate(View.DOWNLOADS) }.apply { id="downloads" }
     private var currentVideo: Video? = null
     private var option: Option? = null
@@ -154,12 +164,12 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             e.consume()
         }
         scene.setOnDragDropped { e ->
-            val link = Links.extract(e.dragboard.url ?: e.dragboard.string.orEmpty())
-            if (link != null && modal == null) { navigate(View.HOME);input.text = link; e.isDropCompleted = true }
+            val link = Links.firstPasted(sequenceOf(e.dragboard.url,e.dragboard.string))
+            if (link != null && modal == null) { navigate(View.HOME);input.text = link.original; e.isDropCompleted = true }
             e.consume()
         }
         theme()
-        Links.firstSupported(value)?.let { input.text = it.original }
+        Links.firstPasted(sequenceOf(value))?.let { input.text = it.original }
         input.setOnAction { checkInput() }
         layout()
         stage.show()
@@ -181,11 +191,13 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private fun refresh() {
         dirty.set(false)
         val hp = if (current == View.DOWNLOADS) historyPage else 0
+        val filter = visibleFilter
         val cp = catalogPage
         queue.action {
             try {
-                val data = Snapshot(library.shelf(hp), library.catalog(cp), source, heading, inspecting, subscribed, video, problem)
+                val data = Snapshot(library.shelf(hp, filter), library.catalog(cp), source, heading, inspecting, subscribed, video, problem)
                 Platform.runLater {
+                    if (filter != visibleFilter) return@runLater
                     last = data
                     paint(data)
                 }
@@ -260,13 +272,13 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         layout()
     }
 
-    private fun folderButton() = button(Path.of(folder).fileName?.toString() ?: folder, Sign.FOLDER) {
-        chooseFolder()
-    }.apply {
-        tooltip=Tooltip(folder)
-        minWidth=60.0
-        maxWidth=194.0
-        id="folder"
+    private fun updateFolder(audio: Boolean) {
+        val base = Path.of(folder)
+        val path = if (audio) base.resolve(AUDIO_FOLDER) else base
+        if (destination.tooltip?.text == path.toString()) return
+        destination.text = (base.parent?.relativize(path) ?: path).toString()
+        destination.accessibleText = "Папка загрузки · $path"
+        destination.tooltip = Tooltip(path.toString())
     }
 
     private fun form(): Node {
@@ -275,13 +287,17 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         clear.visibleProperty().bind(input.textProperty().isNotEmpty)
         clear.managedProperty().bind(clear.visibleProperty())
         val field = row(icon(Sign.LINK),input.grow(),clear,paste,gap=10.0).styled("entry")
+        updateFolder(isAudioLimit(quality))
         val picker = ComboBox<String>().apply {
             items.addAll(qualities.map(::qualityName))
             selectionModel.select(qualities.indexOf(quality))
-            accessibleText="Качество"
-            setOnAction {
-                quality = qualities[selectionModel.selectedIndex]
+            id="quality"
+            accessibleText="Качество видео или аудио M4A, MP3"
+            minWidth=Region.USE_PREF_SIZE
+            selectionModel.selectedIndexProperty().addListener { _, _, index ->
+                quality = qualities.getOrNull(index.toInt()) ?: return@addListener
                 preference("quality", quality)
+                updateFolder(isAudioLimit(quality))
                 option = currentVideo?.preferred(quality)
                 last?.let(::paint)
             }
@@ -291,7 +307,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             textProperty().bind(javafx.beans.binding.Bindings.`when`(input.textProperty().isEmpty)
                 .then("Вставить и проверить").otherwise("Проверить ссылку"))
         }
-        val options = row(icon(Sign.TUNE), label("Качество","meta"),picker,space(),folderButton(),check,gap=10.0)
+        val options = row(icon(Sign.TUNE), label("Формат","meta"),picker,space(),destination,check,gap=10.0)
         return column(field, options, gap=16.0).styled("panel")
     }
     private fun paste() {
@@ -305,8 +321,8 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private fun checkInput() {
         if (input.text.isBlank()) paste()
         if (input.text.isBlank()) return
-        val link = Links.firstSupported(input.text)
-        if (link == null) { message("Не удалось распознать ссылку на видео или подборку");return }
+        val link = Links.firstPasted(sequenceOf(input.text))
+        if (link == null) { message("Не удалось распознать ссылку на запись или подборку");return }
         fun check() {
             marked.clear()
             catalogPage = 0
@@ -320,6 +336,8 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
 
     private fun paint(data: Snapshot) {
         val shelf = data.shelf
+        if (shelf.filter != visibleFilter) return
+        results.isDisable = false
         downloads.text = if (shelf.active > 0) "Загрузки   ${shelf.active}" else "Загрузки"
         // Keep the open picker attached while a fast playlist invalidates the history.
         if (current == View.SETTINGS || choosingLayout) return
@@ -329,6 +347,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         if (current == View.DOWNLOADS) {
             nodes += history(data)
         } else {
+            updateFolder(isAudioLimit(quality) || data.video?.options?.isEmpty()==true)
             if (data.source.isNotEmpty()) nodes += inspection(data)
             if (shelf.waiting.isNotEmpty()) {
                 nodes += row(label(if (shelf.active > 0) "Скачиваются" else "На паузе","section"),space(),button("Все загрузки",Sign.NEXT,"link") { navigate(View.DOWNLOADS) })
@@ -358,13 +377,24 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private fun inspection(data: Snapshot): Node {
         val content = VBox(13.0).styled("panel")
         val url = data.source
+        if (yandexMusicLink(url) == url) {
+            val open = button("Открыть в браузере",Sign.NEXT,"pill") {
+                queue.action {
+                    if (windows) java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+                    else openLinux(url)
+                }
+            }.apply { id="openMusic"; tooltip=Tooltip(url) }
+            content.children.addAll(row(icon(Sign.AUDIO),label("Яндекс Музыка","section"),space(),open),
+                label("Для прослушивания без интернета сохраните запись в официальном приложении Яндекс Музыки.","meta").apply { isWrapText=true })
+            return content
+        }
         val playlist = Links.firstSupported(input.text)?.takeIf { it.canonical == url }?.playlist
         if (playlist != null && playlist != url) {
             content.children.add(button("Открыть плейлист",Sign.LIST,"link") { input.text=playlist;checkInput() })
         }
         if (data.busy) {
             content.children.add(row(ProgressIndicator().apply { setMaxSize(20.0,20.0) },
-                label(if (data.following) "Добавляем новые ролики в очередь…" else if (Links.collection(url))
+                label(if (data.following) "Добавляем новые записи в очередь…" else if (Links.collection(url))
                     "Читаем список…" else "Получаем варианты качества…","meta"),space(),
                 button("Остановить", Sign.STOP) { queue.action { cancelLookup() } }))
         }
@@ -377,7 +407,18 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 currentVideo = video
                 option = video.preferred(quality)
             }
-            val choice = ComboBox<String>().apply {
+            content.children.add(label(video.title,"section").apply { isWrapText=true })
+            val audio = isAudioLimit(quality) || video.options.isEmpty()
+            if (audio && video.audio == null) {
+                content.children.add(label("У этой записи нет доступной аудиодорожки. Выберите формат видео.","bad").apply {
+                    id="noAudio"; isWrapText=true
+                })
+                return@let
+            }
+            val track = if (audio) video.preferred(quality) else null
+            val choice = if (track != null) {
+                row(icon(Sign.AUDIO), label(track.label + (if (track.bytes>0) " · ≈ " + byteLabel(track.bytes) else ""),"tag"))
+            } else ComboBox<String>().apply {
                 items.addAll(video.options.map {
                     it.label + " · " + it.ext.uppercase() + (if (it.bytes>0) " · ≈ " + byteLabel(it.bytes) else "") +
                         if (it.silent) " · Без звука" else ""
@@ -387,9 +428,9 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 maxWidth = 390.0
                 accessibleText="Доступные форматы"
             }
-            content.children.addAll(label(video.title,"section").apply { isWrapText=true },
-                row(label(video.platform,"meta"),choice,space(),button("Скачать",Sign.DOWN,"primary") {
-                    val chosen = option ?: return@button
+            content.children.add(row(label(video.platform,"meta"),choice,space(),
+                button(if (audio) "Скачать аудио" else "Скачать",Sign.DOWN,"primary") {
+                    val chosen = track ?: option?.takeUnless { it.isAudio } ?: return@button
                     val path = folder
                     queue.action { enqueueVideo(video, chosen, path) }
                 }.apply { id="download" }))
@@ -405,8 +446,8 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             }
             chosen.show(marked.isNotEmpty())
             content.children.add(row(label(data.heading.ifBlank { collectionTitle(url) },"section").grow(),
-                label("${page.count} видео","count"),chosen,
-                button("Скачать весь список",Sign.DOWN,"primary") {
+                label(page.count.toString(),"count"),chosen,
+                button(if (isAudioLimit(quality)) "Скачать всё аудио" else "Скачать весь список",Sign.DOWN,"primary") {
                     val path = folder
                     val q = quality
                     queue.action { enqueueList(url,path,q) }
@@ -459,31 +500,59 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         }
     }
 
+    private fun filterPicker() = row(gap=2.0).apply {
+        style = "-fx-background-color: -surface; -fx-background-radius: 24; -fx-padding: 3;"
+        for (next in MediaFilter.entries) {
+            val chosen = historyFilter == next
+            children.add(button(next.label,kind=if (chosen) "pill" else "quiet") {
+                if (historyFilter == next) return@button
+                historyFilter = next
+                selected.clear()
+                historyPage = 0
+                scroll.vvalue = 0.0
+                // Never expose old rows/actions under the new filter while the DB reloads.
+                results.isDisable = true
+                dirty.set(true)
+                if (loading.compareAndSet(false,true)) refresh()
+            }.apply {
+                id = "filter" + next.name.lowercase().replaceFirstChar { it.uppercase() }
+                accessibleText = next.label + if (chosen) ", выбрано" else ""
+                style = "-fx-background-radius: 20; -fx-padding: 6 15; -fx-font-size: 14px;"
+            })
+        }
+    }
+
     private fun history(data: Snapshot): List<Node> {
         val page = data.shelf.history
+        val filter = data.shelf.filter
+        val scope = if (filter == MediaFilter.ALL) "" else " · " + filter.label
         val content = mutableListOf<Node>()
         val header = row(label("Загрузки","heading"),label(page.count.toString(),"count"),space(),gap=10.0)
-        if (data.shelf.paused > 0) header.children.add(tool("Продолжить все",Sign.PLAY) {
-            queue.action { resume() }
+        if (data.shelf.paused > 0) header.children.add(tool("Продолжить все" + scope,Sign.PLAY) {
+            queue.action { resume(filter=filter) }
         })
-        if (data.shelf.active > 0) header.children.add(tool("Приостановить все",Sign.PAUSE) {
-            queue.action { pauseAll() }
+        if (data.shelf.active > 0) header.children.add(tool("Приостановить все" + scope,Sign.PAUSE) {
+            queue.action { pauseAll(filter) }
         })
-        if (data.shelf.active > 0) header.children.add(tool("Отменить все",Sign.STOP) {
-            confirm("Отменить все загрузки?", "Готовые файлы останутся на устройстве.", "Отменить загрузки") {
-                queue.action { cancelAll() }
+        if (data.shelf.active > 0) header.children.add(tool("Отменить все" + scope,Sign.STOP) {
+            val subject = if (filter == MediaFilter.ALL) "" else " в разделе «${filter.label}»"
+            confirm("Отменить активные загрузки$subject?", "Готовые файлы останутся на устройстве.", "Отменить загрузки") {
+                queue.action { cancelAll(filter) }
             }
         })
         header.children.add(layoutPicker())
-        header.children.add(tool("Открыть папку",Sign.FOLDER) { openDirectory() })
-        header.margin(12.0,10.0)
+        val audio = filter == MediaFilter.AUDIO
+        header.children.add(tool(if (audio) "Открыть папку «Аудио»" else "Открыть папку",Sign.FOLDER) { openDirectory(audio) })
+        header.margin(8.0)
         content += header
+        val actions = row(filterPicker(),space()).apply { margin(0.0,8.0) }
         if (selected.isNotEmpty()) {
-            content += row(space(),button("Удалить · ${selected.size}",Sign.CLEAR,"danger") { remove(selected.toSet()) },
+            actions.children.addAll(button("Удалить · ${selected.size}",Sign.CLEAR,"danger") { remove(selected.toSet()) },
                 tool("Снять выделение",Sign.STOP) { selected.clear(); paint(data) })
         }
+        content += actions
         if (page.count == 0) {
-            content += column(emblem(),label("Загрузок пока нет","section"),
+            content += column(emblem(),label(if (filter==MediaFilter.ALL) "Загрузок пока нет" else "${filter.label} пока нет","section"),
                 label("Вставьте ссылку на главном экране","meta"),
                 button("На главную",Sign.BACK,"pill") { back() },gap=16.0).apply {
                 alignment=Pos.CENTER; padding=Insets(40.0)
@@ -502,12 +571,12 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val finished = t.stage == Stage.FINISHED
         val width = if (wide) 148.0 else 96.0
         val height = width * 9.0 / 16.0
-        val thumb = StackPane(icon(if (finished) Sign.PLAY else Sign.DOWN)).styled("cover").apply {
+        val thumb = StackPane(icon(if (t.isAudio) Sign.AUDIO else if (finished) Sign.PLAY else Sign.DOWN)).styled("cover").apply {
             setMinSize(width,height);setMaxSize(width,height)
             clip = Rectangle(width,height).apply { arcWidth=20.0; arcHeight=20.0 }
         }
         val image = queue.cache.resolve(t.id+".jpg")
-        if (finished && Files.isRegularFile(image)) {
+        if (finished && !t.isAudio && Files.isRegularFile(image)) {
             val picture = thumbnails.getOrPut(t.id) { Image(image.toUri().toString(),true) }
             thumb.children.add(ImageView(picture).apply { fitWidth=width;fitHeight=height })
         }
@@ -567,7 +636,9 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             minWidth = 0.0
             maxWidth = Double.MAX_VALUE
         }
-        val sub = label(platformName(t.url) + "   ·   " + when(t.stage) {
+        if (t.isAudio && thin) title.graphic = icon(Sign.AUDIO)
+        val source = platformName(t.url) + if (t.isAudio) " · " + t.ext.uppercase() else ""
+        val sub = label(source + "   ·   " + when(t.stage) {
             Stage.FINISHED -> byteLabel(t.bytes)
             Stage.FAILED -> item.error
             Stage.CANCELED -> "Отменено"
@@ -610,7 +681,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 nodes.children.add(discardButton(t))
             }
             t.stage == Stage.FINISHED -> {
-                nodes.children.addAll(tool("Открыть видео",Sign.PLAY) { openFile(item) },
+                nodes.children.addAll(tool(if (t.isAudio) "Открыть аудио" else "Открыть видео",Sign.PLAY) { openFile(item) },
                     tool("Скопировать файл для отправки",Sign.SHARE) { openFile(item, true) })
             }
             else -> nodes.children.add(tool("Повторить",Sign.REPEAT) { queue.action { retry(t.id) } })
@@ -638,24 +709,26 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         }
     }
 
-    private fun openDirectory() {
+    private fun openDirectory(audio: Boolean) {
         val target = folder
-        queue.action { openPath(Path.of(prepareDirectory(target))) }
+        queue.action { openPath(Path.of(prepareDirectory(target,audio))) }
     }
 
     private fun openPath(file: Path) {
         if (windows) java.awt.Desktop.getDesktop().open(file.toFile())
-        else {
-            val opener = Path.of("/usr/bin/xdg-open")
-            if (!Files.isExecutable(opener)) throw UserProblem("Установите xdg-utils для открытия файлов.")
-            ProcessBuilder(opener.toString(), file.toString()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        }
+        else openLinux(file.toString())
+    }
+
+    private fun openLinux(target: String) {
+        val opener = Path.of("/usr/bin/xdg-open")
+        if (!Files.isExecutable(opener)) throw UserProblem("Для открытия файлов и ссылок установите xdg-utils.")
+        ProcessBuilder(opener.toString(), target).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
     }
 
     private fun remove(ids: Set<String>) {
         val check = CheckBox("Удалить также файлы с устройства")
-        confirm("Удалить записи · ${ids.size}?", "По умолчанию видео останутся в папке загрузок.", "Удалить",check) {
+        confirm("Удалить записи · ${ids.size}?", "По умолчанию файлы останутся в папке загрузок.", "Удалить",check) {
             val delete = check.isSelected
             selected.removeAll(ids)
             queue.action { remove(ids, delete) }
@@ -690,7 +763,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             button("Изменить",Sign.FOLDER,"pill") { chooseFolder() }),
             label("Новая папка применяется к следующим загрузкам.","small"),
             Separator(),
-            toggle("Загружать два видео одновременно","parallel",parallel) {
+            toggle("Загружать два файла одновременно","parallel",parallel) {
                 parallel=it
                 val count=if(it) 2 else 1
                 queue.action { setParallel(count) }

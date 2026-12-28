@@ -137,7 +137,7 @@ class LibraryProbe : Instrumentation() {
             check(findText("Видео в телефоне") == null && findText("MSS9LN") == null)
             check(findText("Поделиться видео") != null)
             tap(checkNotNull(findText("Все", exact = true)))
-            until("all") { findText("Свернуть", exact = true) != null && findText("Крупные карточки") == null }
+            until("all") { findText("Свернуть", exact = true) != null && findText("Вид загрузок") == null }
             check(findText("Видео, плейлист или канал") != null)
             result.putString("inlineLibrary", "PASS")
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -162,7 +162,7 @@ class LibraryProbe : Instrumentation() {
             until("expanded") { findText("8,4 МБ/с") != null }
             result.putString("liveSpeed", "PASS")
             tap(checkNotNull(findText("Загрузки")))
-            until("downloads") { findText("Крупные карточки") != null }
+            until("downloads") { findText("Вид загрузок") != null }
             runOnMainSync { queue.report(recentTask.id, null); queue.change(recentTask, persist = false) }
             result.putString("downloadButton","PASS")
             until("button") { home.hasWindowFocus() && findText("Открыть видео")!=null }
@@ -194,14 +194,20 @@ class LibraryProbe : Instrumentation() {
             checkActions("cardActions")
             capture("downloads")
             val y = checkNotNull(findText("Открыть видео")).centerY()
-            tap(checkNotNull(findText("Компактный список")))
+            fun chooseView(name: String) {
+                tap(checkNotNull(findText("Вид загрузок")))
+                until("viewMenu") { findText(name) != null }
+                tap(checkNotNull(findText(name)))
+                until("viewDismissed") { home.hasWindowFocus() && findText(name) == null }
+            }
+            chooseView("Компактный список")
             until("compact") {
                 prefs.getString("downloadView", null) == DownloadView.COMPACT.name && findText("Открыть видео")?.let { it.centerY() < y } == true
             }
             checkActions("listActions")
             capture("compact")
             val compactY = checkNotNull(findText("Открыть видео")).centerY()
-            tap(checkNotNull(findText("Тонкий список")))
+            chooseView("Тонкий список")
             until("slim") {
                 prefs.getString("downloadView", null) == DownloadView.LIST.name &&
                     findText("Открыть видео")?.let { it.centerY() < compactY } == true && findText("Кадр из видео") == null
@@ -219,13 +225,28 @@ class LibraryProbe : Instrumentation() {
             }
             capture("slim")
             runOnMainSync {
+                queue.change(saved[0].copy(selector = AUDIO_MP3_SELECTOR, ext = "mp3", stage = Stage.FETCHING, uri = ""), persist = false)
+                queue.report(saved[0].id, DownloadProgress(24_600_000, conversion = "MP3"))
+                queue.change(saved[1].copy(selector = AUDIO_SELECTOR, ext = "m4a", stage = Stage.PAUSED, uri = "",
+                    bytes = 120_000_000, partialBytes = 70_000_000), persist = false)
+            }
+            until("audioReady") { findText("Аудио MP3") != null }
+            tap(checkNotNull(findText("Аудио", exact = true)))
+            until("audioFilter") { findText("Аудио MP3") != null && findText("Открыть видео") == null }
+            capture("encoding")
+            tap(checkNotNull(findText("Видео", exact = true)))
+            until("videoFilter") { findText("Аудио MP3") == null && findText("Открыть видео") != null }
+            tap(checkNotNull(findText("Все", exact = true)))
+            until("mixed") { findText("Аудио MP3") != null && findText("Открыть видео") != null }
+            result.putString("filters","PASS")
+            runOnMainSync {
                 queue.report(saved[0].id, null)
                 for (entry in saved) queue.change(entry, persist = false)
             }
             until("slimRestored") { findText("Продолжить") == null }
             result.putString("slim","PASS")
             result.putString("equalActions","PASS")
-            tap(checkNotNull(findText("Крупные карточки")))
+            chooseView("Крупные карточки")
             until("cards") {
                 prefs.getString("downloadView", null) == DownloadView.CARDS.name && findText("Открыть видео")?.centerY() == y
             }

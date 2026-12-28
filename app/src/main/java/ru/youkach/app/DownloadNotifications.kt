@@ -52,7 +52,7 @@ internal fun Context.bannerAccess(): BannerAccess = try {
 
 // An accepted share is a single event. Progress, retries, playlist entries and completion
 // stay on the existing quiet service channel. No video title or source URL is exposed.
-internal fun Context.announceQuickDownload(id: String): BannerAccess {
+internal fun Context.announceQuickDownload(id: String, audio: Boolean = false): BannerAccess {
     if (Build.VERSION.SDK_INT >= 33 &&
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         return BannerAccess.APP_DISABLED
@@ -73,7 +73,7 @@ internal fun Context.announceQuickDownload(id: String): BannerAccess {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val banner = NotificationCompat.Builder(this, START_CHANNEL)
             .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle("Видео добавлено в загрузки")
+            .setContentTitle(if (audio) "Аудио добавлено в загрузки" else "Видео добавлено в загрузки")
             .setContentText("Нажмите, чтобы посмотреть ход загрузки")
             .setContentIntent(tap)
             // Keep the system from automatically grouping the start event with the quiet

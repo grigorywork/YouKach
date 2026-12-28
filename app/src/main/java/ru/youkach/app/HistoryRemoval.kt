@@ -36,6 +36,13 @@ internal fun removeSelectedFiles(
     return RemovalResult(removedIds, failures)
 }
 
+/** Accept known aliases only for the corresponding audio format. */
+internal fun Transfer.matchesSavedType(type: String?): Boolean = when {
+    isMp3 -> type == MP3_MIME || type == "audio/mp3"
+    isAudio -> type == M4A_MIME || type == "audio/m4a" || type == "audio/x-m4a"
+    else -> type?.startsWith("video/") == true
+}
+
 /** Called only after a separate device deletion confirmation, on the IO dispatcher. */
 internal fun deleteSavedVideo(context: Context, task: Transfer): Boolean {
     val uri = savedDocument(context.packageName, task) ?: return false
@@ -46,9 +53,9 @@ internal fun deleteSavedVideo(context: Context, task: Transfer): Boolean {
         if (!DocumentsContract.isDocumentUri(context, uri)) return false
     }
     // Never delete a directory, a collection, or a replaced document of another size.
-    if (resolver.getType(uri)?.startsWith("video/") != true) return false
+    if (!task.matchesSavedType(resolver.getType(uri))) return false
     val media = uri.authority == MediaStore.AUTHORITY
-    if (media && (Build.VERSION.SDK_INT < 29 || !ownsMedia(context, uri))) return false
+    if (media && (Build.VERSION.SDK_INT < 29 || !ownsMedia(context, uri, task))) return false
     val matches = resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
         it.count == 1 && it.moveToFirst() && !it.isNull(0) && it.getLong(0) == task.bytes
     } ?: false
@@ -57,11 +64,16 @@ internal fun deleteSavedVideo(context: Context, task: Transfer): Boolean {
     else resolver.delete(uri, null, null) == 1
 }
 
+internal fun Transfer.matchesMediaFolder(downloads: String, relativePath: String?): Boolean {
+    val folder = relativePath?.trimEnd('/') ?: return false
+    return folder == mediaFolder(downloads, audio = false) || (isAudio && folder == mediaFolder(downloads, audio = true))
+}
+
 @androidx.annotation.RequiresApi(29)
-private fun ownsMedia(context: Context, uri: Uri): Boolean {
+private fun ownsMedia(context: Context, uri: Uri, task: Transfer): Boolean {
     val columns = arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
     return context.contentResolver.query(uri, columns, null, null, null)?.use {
         it.count == 1 && it.moveToFirst() && it.getString(0) == context.packageName &&
-            it.getString(1)?.trimEnd('/') == "${Environment.DIRECTORY_DOWNLOADS}/YouKach"
+            task.matchesMediaFolder(Environment.DIRECTORY_DOWNLOADS, it.getString(1))
     } ?: false
 }

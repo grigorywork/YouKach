@@ -7,6 +7,18 @@ class RecentVideosTest {
     private fun saved(id: Int) = Transfer("https://vkvideo.ru/video-9_$id", "Видео $id", "auto", 0,
         "mp4", 197L, id = "$id", stage = Stage.FINISHED, uri = "content://media/external/downloads/$id")
 
+    @Test fun audioSurvivesHistoryRestoreAndAppearsBesideSavedVideo() {
+        val audio = saved(2).copy(ext = "m4a", selector = AUDIO_SELECTOR)
+        val restored = Transfer.restore(audio.json())
+        assertEquals(audio, restored)
+        assertTrue(restored.isAudio)
+        val mp3 = saved(3).copy(ext = "mp3", selector = AUDIO_MP3_SELECTOR)
+        assertEquals(mp3, Transfer.restore(mp3.json()))
+        assertTrue(mp3.isAudio && mp3.isMp3)
+        val paused = audio.copy(id = "4", stage = Stage.PAUSED)
+        assertEquals(listOf(mp3, audio, saved(1)), recentVideos(listOf(paused, mp3, restored, saved(1))))
+    }
+
     @Test fun onlyFinishedFilesAppear() {
         val records = Stage.entries.map { saved(it.ordinal + 1).copy(stage = it) }
         assertEquals(listOf(saved(Stage.FINISHED.ordinal + 1)), recentVideos(records))
