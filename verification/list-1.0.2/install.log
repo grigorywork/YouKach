@@ -1,0 +1,12 @@
+Android user unlocked
+Before update: 14
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 17940 ms
+After update: 15
+Starting: Intent { cmp=ru.youkach.app/.MainActivity }
+  mCurrentFocus=Window{796ebe0 u0 ru.youkach.app/ru.youkach.app.MainActivity}
+    versionName=1.0.2
+Update and launch PASS

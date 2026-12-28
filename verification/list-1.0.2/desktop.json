@@ -1,0 +1,14 @@
+{
+  "YouKach-1.0.2-r13-linux-x64.tar.gz": {
+    "sha256": "de35880a869e94599cf5a4e4cb7dc33a535c71ad8073bd212e6263d8c523343a",
+    "jar": "ec0c02284f4f0fc72c862a233e3d55e6cf5f357e4a81a96f3016d3b4050d603d",
+    "bytes": 355535980,
+    "files": 426
+  },
+  "YouKach-1.0.2-r13-windows-x64.zip": {
+    "sha256": "755b0b75474a03c55ba6c890e5196254ba4f93d989bff415160c6af8629d6d2b",
+    "jar": "ec0c02284f4f0fc72c862a233e3d55e6cf5f357e4a81a96f3016d3b4050d603d",
+    "bytes": 319733529,
+    "files": 444
+  }
+}

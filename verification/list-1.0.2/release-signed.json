@@ -1,0 +1,92 @@
+{
+  "YouKach-1.0.2-r13.apk": {
+    "bytes": 152807521,
+    "sha256": "15a2851643978bc8a2cb5f6929f34f512e305e50ca33cfaf6c3d519647011f6a",
+    "arch": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 15,
+    "debuggable": false,
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "manifest": {
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "writeThroughApi": 28,
+      "public": [
+        "ru.youkach.app.MainActivity",
+        "ru.youkach.app.QuickShareActivity",
+        "ru.youkach.app.ShareActivity"
+      ],
+      "systemProtected": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "private": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider",
+        "ru.youkach.app.PlayerActivity",
+        "ru.youkach.app.TransferService"
+      ],
+      "backup": false,
+      "cleartext": false
+    },
+    "launcher": {
+      "variants": [
+        "anydpi"
+      ],
+      "scale": 1.0038,
+      "themed": true
+    }
+  },
+  "YouKach-1.0.2-r13-arm64.apk": {
+    "bytes": 56165452,
+    "sha256": "5f1b7e01eb4848ad23888a081adaad18fce9f8dfeb537ad1b47af2e304acc262",
+    "arch": [
+      "arm64-v8a"
+    ],
+    "engine": "2026.12.12",
+    "versionCode": 15,
+    "debuggable": false,
+    "signer": "1f0214acd1e0e00f58da147ae247ae3e63d34f1a303524159483bce2329a75fc",
+    "manifest": {
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "writeThroughApi": 28,
+      "public": [
+        "ru.youkach.app.MainActivity",
+        "ru.youkach.app.QuickShareActivity",
+        "ru.youkach.app.ShareActivity"
+      ],
+      "systemProtected": [
+        "androidx.profileinstaller.ProfileInstallReceiver"
+      ],
+      "private": [
+        "androidx.core.content.FileProvider",
+        "androidx.startup.InitializationProvider",
+        "ru.youkach.app.PlayerActivity",
+        "ru.youkach.app.TransferService"
+      ],
+      "backup": false,
+      "cleartext": false
+    },
+    "launcher": {
+      "variants": [
+        "anydpi"
+      ],
+      "scale": 1.0038,
+      "themed": true
+    }
+  }
+}
