@@ -140,6 +140,15 @@ class EngineProbe: Instrumentation() {
                 val source = AudioSource.complete(dir)
                 check(AudioSource.cached(dir) == source)
                 if (json == tracks) check(source.readBytes().contentEquals(audio))
+                if (name == "aac") {
+                    val parser = MediaExtractor()
+                    try {
+                        parser.setDataSource(source.absolutePath)
+                        parser.selectTrack(0)
+                        check(parser.sampleTrackIndex == 0)
+                        result.putString("firstFrame", "${source.extension} ${parser.sampleTime}us")
+                    } finally { parser.release() }
+                }
                 val output = AudioConversion.finish(app, task, source) {
                     result.putString("encoding", it.conversion)
                     samples.add(it)
