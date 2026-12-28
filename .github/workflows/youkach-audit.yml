@@ -21,12 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            target: linux
-          - os: windows-2022
-            target: windows
-    runs-on: ${{ matrix.os }}
+        target: ${{ fromJSON(contains(github.event.head_commit.message, '[windows-only]') && '["windows"]' || '["linux","windows"]') }}
+    runs-on: ${{ matrix.target == 'windows' && 'windows-2022' || 'ubuntu-24.04' }}
     timeout-minutes: 315
     env:
       PYTHONUTF8: '1'
@@ -46,6 +42,7 @@ jobs:
         shell: pwsh
         run: ./desktop/windows/smoke.ps1
       - name: Time queue, media, resume and UI checks
+        shell: bash
         run: python -u qa/two_hour.py ${{ matrix.target }} --hours "$AUDIT_HOURS"
   metadata:
     if: contains(github.event.head_commit.message, '[metadata-check]')
