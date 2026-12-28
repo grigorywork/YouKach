@@ -134,6 +134,7 @@ class QueueProbe : Instrumentation() {
     }
 
     private suspend fun exercise(app: TestApp) {
+        if (Build.VERSION.SDK_INT < 29) error("This test requires an API 29+ emulator")
         val key = UUID.randomUUID().toString().take(6)
         val tasks=(1..4).map { n ->
             val entry = requireNotNull(parseEntry("""{"id":"-900_$n","title":"YouKach-$key"}""", source = VkLinks.PLAYLIST)).second
@@ -200,13 +201,17 @@ class QueueProbe : Instrumentation() {
             check(finished.size==2 && result.getInt("unique_uris")==2)
             val names = mutableSetOf<String>()
             for (record in finished) {
-                val fields=arrayOf(MediaStore.MediaColumns.DISPLAY_NAME)
+                val fields=arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.IS_PENDING)
                 app.contentResolver.query(record.uri.toUri(),fields,null,null,null)!!.use { cursor ->
                     check(cursor.moveToFirst())
                     val name=cursor.getString(0)
+                    result.putString("phase", "publishedName")
                     check(name.startsWith("YouKach-$key") && name.endsWith(".mp4"))
+                    result.putString("phase", "publishedVisibility")
+                    check(cursor.getInt(1) == 0)
                     names.add(name)
                 }
+                result.putString("phase", "publishedBytes")
                 val read=app.contentResolver.openInputStream(record.uri.toUri())!!.use { it.readBytes() }
                 check(expected(record.id).contentEquals(read))
             }

@@ -11,6 +11,29 @@ import org.junit.rules.TemporaryFolder
 class StorageTest {
     @get:Rule val folder=TemporaryFolder()
 
+    @Test fun pendingNamesAreUniqueAcrossWorkersAndReleasedAfterFailure() {
+        val names = PendingNames()
+        val ready = java.util.concurrent.CyclicBarrier(2)
+        val workers = Executors.newFixedThreadPool(2)
+        try {
+            val namesUsed = List(2) { workers.submit<String> {
+                names.use("Эпизод.1.mp4") {
+                    ready.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    it
+                }
+            } }.map { it.get() }
+            assertEquals(setOf("Эпизод.1.mp4", "Эпизод.1 (1).mp4"), namesUsed.toSet())
+        } finally { workers.shutdownNow() }
+        assertThrows(java.io.IOException::class.java) {
+            names.use("Эпизод.1.mp4") { throw java.io.IOException() }
+        }
+        names.use("Эпизод.1.mp4") { first ->
+            assertEquals("Эпизод.1.mp4", first)
+            names.use("эпизод.1.mp4") { assertEquals("эпизод.1 (1).mp4", it) }
+            names.use("Эпизод.1.m4a") { assertEquals("Эпизод.1.m4a", it) }
+        }
+    }
+
     @Test fun audioUsesOneDirectoryWhenTwoWorkersStartTogether() {
         val downloads = folder.newFolder("Download")
         val pool = Executors.newFixedThreadPool(2)

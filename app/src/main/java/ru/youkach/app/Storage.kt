@@ -21,7 +21,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.Files
-import java.util.UUID
+import java.util.TreeSet
 
 internal const val M4A_MIME = "audio/mp4"
 internal const val MP3_MIME = "audio/mpeg"
@@ -102,34 +102,56 @@ internal fun <T> writePending(
     }
 }
 
+// Keep pending names distinct even before MediaStore has opened the first file.
+// Completed files and collisions with other apps are handled by MediaStore.
+internal class PendingNames {
+    private val active = TreeSet(String.CASE_INSENSITIVE_ORDER)
+
+    fun <T> use(name: String, write: (String) -> T): T {
+        val reserved = synchronized(active) {
+            var candidate = name
+            var index = 0
+            while (!active.add(candidate)) {
+                candidate = "${name.substringBeforeLast('.')} (${++index}).${name.substringAfterLast('.')}"
+            }
+            candidate
+        }
+        try {
+            return write(reserved)
+        } finally {
+            synchronized(active) { active.remove(reserved) }
+        }
+    }
+}
+
+private val pendingNames = PendingNames()
 private val publicationLock = Any()
 
 @RequiresApi(29)
-private fun saveToDownloads(c: Context, file: File, length: Long, name: String, type: String): Uri {
-    val resolver = c.contentResolver
-    val content = ContentValues().apply {
-        // Some Android 11 providers return the same pending row on simultaneous
-        // inserts with identical display names. Never open that row for a second writer.
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "YouKach-${UUID.randomUUID()}.${name.substringAfterLast('.')}")
-        put(MediaStore.MediaColumns.MIME_TYPE, type)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, mediaFolder(Environment.DIRECTORY_DOWNLOADS, isAudioMime(type)))
-        put(MediaStore.MediaColumns.IS_PENDING, 1)
-    }
-    val destination = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, content))
-    return writePending(file, length,
-        open = { checkNotNull(resolver.openOutputStream(destination)) },
-        rollback = { resolver.delete(destination, null, null) }
-    ) {
-        content.clear()
-        content.put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-        content.put(MediaStore.MediaColumns.IS_PENDING, 0)
-        // The large writes run concurrently. Only the final name assignment is serialized.
-        synchronized(publicationLock) {
-            check(resolver.update(destination, content, null, null) == 1)
+private fun saveToDownloads(c: Context, file: File, length: Long, name: String, type: String): Uri =
+    pendingNames.use(name) { displayName ->
+        val resolver = c.contentResolver
+        // The user-visible name is present from the start. Never publish a temporary UUID.
+        val content = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, mediaFolder(Environment.DIRECTORY_DOWNLOADS, isAudioMime(type)))
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        destination
+        val destination = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, content))
+        writePending(file, length,
+            open = { checkNotNull(resolver.openOutputStream(destination)) },
+            rollback = { resolver.delete(destination, null, null) }
+        ) {
+            content.clear()
+            content.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            // Do not serialize large copies. Only the final publish needs mutual exclusion.
+            synchronized(publicationLock) {
+                check(resolver.update(destination, content, null, null) == 1)
+            }
+            destination
+        }
     }
-}
 
 @Suppress("DEPRECATION")
 private fun saveToLegacyFolder(
