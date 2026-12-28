@@ -243,7 +243,10 @@ class LibraryProbe : Instrumentation() {
             }
             checkActions("cardActions")
             capture("downloads")
-            val y = checkNotNull(findText("Открыть видео")).centerY()
+            // Rows can move vertically when a filter changes the scroll anchor.
+            // Compare preview widths and action sizes, independent of which row is first.
+            val cardWidth = checkNotNull(findText("Кадр из видео")).width()
+            result.putInt("cardWidth", cardWidth)
             fun chooseView(name: String) {
                 tap(checkNotNull(findText("Вид загрузок")))
                 until("viewMenu") { findText(name) != null }
@@ -252,15 +255,15 @@ class LibraryProbe : Instrumentation() {
             }
             chooseView("Компактный список")
             until("compact") {
-                prefs.getString("downloadView", null) == DownloadView.COMPACT.name && findText("Открыть видео")?.let { it.centerY() < y } == true
+                prefs.getString("downloadView", null) == DownloadView.COMPACT.name && findText("Кадр из видео")?.let { it.width() in 1 until cardWidth } == true
             }
             checkActions("listActions")
             capture("compact")
-            val compactY = checkNotNull(findText("Открыть видео")).centerY()
+            result.putInt("compactWidth", checkNotNull(findText("Кадр из видео")).width())
             chooseView("Тонкий список")
             until("slim") {
                 prefs.getString("downloadView", null) == DownloadView.LIST.name &&
-                    findText("Открыть видео")?.let { it.centerY() < compactY } == true && findText("Кадр из видео") == null
+                    findText("Открыть видео") != null && findText("Кадр из видео") == null
             }
             checkActions("slimActions")
             val saved = queue.items.value.take(2)
@@ -298,8 +301,11 @@ class LibraryProbe : Instrumentation() {
             result.putString("equalActions","PASS")
             chooseView("Крупные карточки")
             until("cards") {
-                prefs.getString("downloadView", null) == DownloadView.CARDS.name && findText("Открыть видео")?.centerY() == y
+                val restored = findText("Кадр из видео")?.width() ?: 0
+                result.putInt("restoredWidth", restored)
+                prefs.getString("downloadView", null) == DownloadView.CARDS.name && restored == cardWidth
             }
+            checkActions("restoredActions")
             result.putString("switch","PASS")
             val screen = openPlayer("Открыть видео")
             until("video") {
