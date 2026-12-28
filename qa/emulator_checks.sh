@@ -38,8 +38,14 @@ adb shell run-as "$package" mkdir -p shared_prefs
 printf '%s\n' '<map><string name="name">YouKachQA</string></map>' | adb shell -T "run-as $package sh -c 'cat > shared_prefs/download_location.xml'"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 python3 -u qa/notice_probe.py
+PYTHONPATH=qa python3 -u - <<'PYTEST'
+from two_hour import execute
+import json
+for name in ('QueueProbe','LibraryProbe'):
+    print("YKPreflight "+json.dumps(execute('android', name),separators=(',',':')),flush=True)
+PYTEST
 if [[ "${MOTION_AUDIT:-false}" == true ]]; then
   python3 -u qa/two_hour.py android --motion-audit
 elif [[ "${FULL_CHECK:-false}" == true ]]; then
-  python3 -u qa/two_hour.py android
+  python3 -u qa/two_hour.py android --hours "$AUDIT_HOURS"
 fi

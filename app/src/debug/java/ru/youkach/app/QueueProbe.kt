@@ -1,6 +1,9 @@
 package ru.youkach.app
 
 import android.app.Instrumentation
+import android.app.Notification
+import android.app.NotificationManager
+import android.os.Build
 import androidx.core.net.toUri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -20,16 +23,114 @@ class TestApp : YouKach() {
 
 class QueueProbe : Instrumentation() {
     private val result = Bundle()
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var managed = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        managed = arguments?.getString("managed") == "yes"
+        start()
+    }
     override fun onStart() {
         try {
-            runBlocking { withTimeout(300_000) { exercise(targetContext.applicationContext as TestApp) } }
+            runBlocking {
+                withTimeout(300_000) {
+                    val app = targetContext.applicationContext as TestApp
+                    if (managed) pauseChecks(app)
+                    exercise(app)
+                }
+            }
             result.putString("check","PASS")
         } catch (e: Exception) {
             result.putString("check","FAILED ${e.javaClass.simpleName}")
             result.putString("line",e.stackTrace.firstOrNull { it.fileName=="QueueProbe.kt" }.toString())
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
+    }
+
+    /** Two local transfers and their real notification actions on the disposable CI emulator. */
+    private suspend fun pauseChecks(app: TestApp) {
+        check(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
+        val queue = app.queue
+        queue.loaded.await()
+        check(app.folders.current.name == "YouKachQA" && queue.items.value.isEmpty())
+        val manager = app.getSystemService(NotificationManager::class.java)
+        check(manager.areNotificationsEnabled())
+        val key = UUID.randomUUID().toString()
+        val tasks = listOf("Aa", "BB").mapIndexed { i, suffix ->
+            Transfer("https://vkvideo.ru/video-900_${10+i}", "Проверка $suffix", "auto", 720, "mp4", 10000,
+                id = key + suffix)
+        }
+        val (one, two) = tasks
+        check(one.id.hashCode() == two.id.hashCode())
+        val attempts = tasks.associate { it.id to AtomicInteger() }
+        val gate = CompletableDeferred<Unit>()
+        suspend fun until(phase: String, ready: () -> Boolean) {
+            result.putString("phase", phase)
+            withTimeout(25_000) { while (!ready()) delay(100) }
+        }
+        fun notice(task: Transfer) = manager.activeNotifications.firstOrNull { it.tag == task.id }?.notification
+        fun stage(task: Transfer) = queue.items.value.first { it.id == task.id }.stage
+        app.testFetch = { task, dir, report ->
+            val n = attempts.getValue(task.id).incrementAndGet()
+            withContext(Dispatchers.IO) {
+                val part = File(dir, "clip.mp4.part")
+                if (n == 1) part.writeBytes(ByteArray(4096))
+                else check(part.length() == 4096L)
+            }
+            report(DownloadProgress(4096, 10000))
+            try { awaitCancellation() } finally {
+                if (n == 1) withContext(NonCancellable) { gate.await() }
+            }
+        }
+        try {
+            withContext(Dispatchers.Main) { check(queue.start(tasks) == Submission.ADDED) }
+            until("beforePause") { queue.progress.value.size == 2 }
+            withContext(Dispatchers.Main) {
+                queue.pauseAll()
+                check(queue.resume() == Submission.ADDED)
+            }
+            gate.complete(Unit)
+            until("quickResume") {
+                attempts.values.all { it.get() == 2 } && queue.progress.value.size == 2
+            }
+            check(tasks.all { notice(it) == null })
+            withContext(Dispatchers.Main) { queue.pauseAll() }
+            until("bothNotices") { tasks.all { stage(it) == Stage.PAUSED && notice(it) != null } }
+            val resume = tasks.map { task ->
+                val n = checkNotNull(notice(task))
+                check(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("На паузе"))
+                check(queue.items.value.single { it.id == task.id }.partialBytes == 4096L)
+                checkNotNull(n.actions.single { it.title.toString() == "Продолжить" }.actionIntent)
+            }
+            check(resume[0] != resume[1])
+            resume.first().send()
+            until("resumeFromNotice") {
+                queue.progress.value.containsKey(one.id) && notice(one) == null
+            }
+            check(stage(two) == Stage.PAUSED && notice(two) != null)
+            withContext(Dispatchers.Main) {
+                queue.cancel(two)
+                queue.pause(one)
+            }
+            until("cancelOnePause") { notice(two) == null && notice(one) != null }
+            withContext(Dispatchers.Main) { check(queue.resume(one.id) == Submission.ADDED) }
+            until("resumeFromApp") { notice(one) == null && queue.progress.value.containsKey(one.id) }
+            withContext(Dispatchers.Main) { queue.cancel(one) }
+            until("partsRemoved") { tasks.all { stage(it) == Stage.CANCELED && !partialFolder(app, it.id).exists() } }
+            result.putString("quickResume", "PASS")
+            result.putString("pauseNotices", "PASS")
+        } finally {
+            gate.complete(Unit)
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) { tasks.forEach(queue::cancel) }
+                withTimeout(20_000) { queue.items.first { it.none(Transfer::active) } }
+                withContext(Dispatchers.Main) {
+                    tasks.forEach(queue::cancel)
+                    queue.removeHistory(attempts.keys, includeFiles = false)
+                }
+                queue.awaitWrites()
+                app.testFetch = null
+            }
+        }
     }
 
     private suspend fun exercise(app: TestApp) {

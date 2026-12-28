@@ -5,6 +5,7 @@ import android.app.*
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -18,6 +19,7 @@ class TransferService : Service() {
     private val discarding = mutableSetOf<String>()
     private val manager get() = getSystemService(NotificationManager::class.java)
     private var lastUpdate = 0L
+    private var foregroundId: String? = null
     private val redacted by lazy {
         NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_download)
             .setContentTitle("YouKach").setContentText("Загрузки").build()
@@ -37,8 +39,11 @@ class TransferService : Service() {
             scope.launch {
                 queue.loaded.await()
                 if (id == null || queue.resume(id) != Submission.ADDED) {
+                    if (id != null && queue.items.value.none { it.id == id && it.stage == Stage.PAUSED }) {
+                        dismissPause(this@TransferService, id)
+                    }
                     if (loop?.isActive != true) stopSelfResult(startId)
-                } else manager.cancel(2)
+                }
             }
             return START_NOT_STICKY
         }
@@ -63,6 +68,7 @@ class TransferService : Service() {
                     work.invokeOnCompletion {
                         workers.remove(next.id)
                         discarding.remove(next.id)
+                        queue.finishPause(next.id)
                         queue.wake.trySend(Unit)
                     }
                     work.start()
@@ -88,7 +94,7 @@ class TransferService : Service() {
                 scope.launch {
                     if (receiving && owner.isActive && workers[task.id] === owner && queue.report(task.id, value)) {
                         val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastUpdate > 650 || value.merging) {
+                        if (foregroundId == task.id && (now - lastUpdate > 650 || value.merging)) {
                             lastUpdate = now
                             updateNotice(task)
                         }
@@ -110,39 +116,66 @@ class TransferService : Service() {
             }
         } catch (e: Exception) {
             receiving = false
-            val cancelled = task.id in discarding
             val interrupted = e is CancellationException || !currentCoroutineContext().isActive
-            discard = cancelled
             // Keep the entire commit alive, including the return from IO to Main.
             // Switching back into a cancelled worker would drop the result of the size check.
             withContext(NonCancellable) {
-                val count = if (cancelled) 0L else withContext(Dispatchers.IO) { Resume.bytes(dir) }
+                val count = if (task.id in discarding) 0L else withContext(Dispatchers.IO) { Resume.bytes(dir) }
+                // A user can still cancel or resume all while the IO dispatcher is measuring.
+                discard = task.id in discarding
+                val restart = queue.finishPause(task.id) && scope.isActive
                 val total = queue.progress.value[task.id]?.total?.takeIf { it > 0 } ?: task.bytes
                 val state = when {
-                    cancelled -> Stage.CANCELED
+                    discard -> Stage.CANCELED
+                    interrupted && restart -> Stage.WAIT
                     interrupted -> Stage.PAUSED
                     else -> Stage.FAILED
                 }
                 val latest = queue.items.value.find { it.id == task.id }
-                if (latest?.stage == Stage.FETCHING || latest?.stage == Stage.SAVING) {
-                    val stopped = task.copy(stage = state, bytes = total, partialBytes = count,
+                // Android's timeout marks the queue paused before the worker closes the file.
+                if (latest?.stage == Stage.FETCHING || latest?.stage == Stage.SAVING ||
+                    (interrupted && latest?.stage == Stage.PAUSED)) {
+                    val stopped = task.copy(stage = state, bytes = total, partialBytes = if (discard) 0L else count,
                         error = if (state == Stage.FAILED) userError(e) else "")
+                    queue.report(task.id, null)
                     queue.change(stopped)
+                    releaseForeground(task.id)
                     queue.awaitWrites()
-                    if (!cancelled) updateNotice(stopped)
+                    if (!discard && !stopped.active && queue.items.value.any { it == stopped }) updateNotice(stopped)
                 }
             }
             if (e is CancellationException) throw e
         } finally {
             receiving = false
             queue.report(task.id, null)
+            releaseForeground(task.id)
             if (discard) withContext(NonCancellable+Dispatchers.IO) { dir.deleteRecursively() }
         }
     }
 
-    private fun updateNotice(t: Transfer) {
+    // Keep pause and cancel pointed at one stable job while both workers report progress.
+    private fun releaseForeground(id: String) {
+        if (foregroundId != id) return
+        foregroundId = null
+        val next = queue.items.value.firstOrNull {
+            it.id != id && (it.stage == Stage.FETCHING || it.stage == Stage.SAVING)
+        }
+        if (next != null || queue.scanning.value > 0) updateNotice(next)
+    }
+
+    private fun updateNotice(t: Transfer?) {
+        if (t?.active == true) {
+            if (foregroundId != null && t.id != foregroundId) return
+            foregroundId = t.id
+        }
         if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED) {
-            runCatching { manager.notify(if (t.active) 1 else 2, notice(t)) }
+            runCatching {
+                when {
+                    t == null || t.active -> manager.notify(1, notice(t))
+                    t.stage == Stage.PAUSED -> manager.notify(t.id, PAUSED_NOTICE, notice(t))
+                    else -> manager.notify(2, notice(t))
+                }
+            }
         }
     }
 
@@ -150,7 +183,7 @@ class TransferService : Service() {
         val open=Intent(this,MainActivity::class.java).putExtra("downloads",true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val flag=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val progress = t?.let { queue.progress.value[it.id] }
+        val progress = t?.takeIf { it.stage == Stage.FETCHING }?.let { queue.progress.value[it.id] }
         val text = progress?.label ?: t?.status ?: "Подготовка загрузки…"
         val b=NotificationCompat.Builder(this,CHANNEL)
             .setPublicVersion(redacted)
@@ -159,6 +192,7 @@ class TransferService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(t?.active!=false).setAutoCancel(t?.active==false)
             .setContentIntent(PendingIntent.getActivity(this,0,open,flag))
+        if (t?.active != false) b.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         if (t?.stage==Stage.FETCHING) {
             val percent = progress?.percent ?: -1
             b.setProgress(100, percent.coerceAtLeast(0), percent < 0)
@@ -185,9 +219,24 @@ class TransferService : Service() {
 
     companion object {
         const val CHANNEL="video"
+        private const val PAUSED_NOTICE = 4
         private const val PAUSE="ru.youkach.app.PAUSE"
         private const val RESUME="ru.youkach.app.RESUME"
         const val STOP="ru.youkach.app.CANCEL"
-        fun cancelIntent(c: Context,id: String) = Intent(c,TransferService::class.java).setAction(STOP).putExtra("id",id)
+        // Extras alone do not distinguish PendingIntents for two IDs with the same hash.
+        fun cancelIntent(c: Context,id: String) = Intent(c,TransferService::class.java)
+            .setAction(STOP).setData(Uri.fromParts("youkach", id, null)).putExtra("id",id)
+
+        internal fun dismissPause(context: Context, id: String?) {
+            runCatching {
+                val manager = context.getSystemService(NotificationManager::class.java)
+                if (id != null) manager.cancel(id, PAUSED_NOTICE)
+                else {
+                    // Bound binder traffic by visible notices, never by playlist length.
+                    manager.activeNotifications.filter { it.id == PAUSED_NOTICE }
+                        .forEach { manager.cancel(it.tag, it.id) }
+                }
+            }
+        }
     }
 }

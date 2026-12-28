@@ -22,12 +22,12 @@ class LibraryProbe : Instrumentation() {
 
     override fun onStart() {
         val prefs = targetContext.getSharedPreferences("options", android.content.Context.MODE_PRIVATE)
-        val oldView = prefs.getBoolean("compactDownloads", false)
+        val oldView = prefs.getString("downloadView", null)
         try {
             TransferDatabase(targetContext).use { db ->
                 val app = targetContext.applicationContext as YouKach
                 check(app.folders.current.name == "YouKachQA" && db.load().isEmpty())
-                prefs.edit { putBoolean("compactDownloads", false) }
+                prefs.edit { putString("downloadView", DownloadView.CARDS.name) }
                 val file = File.createTempFile("test", ".mp4", app.cacheDir)
                 try {
                     file.writeBytes(app.assets.open("check.mp4").use { it.readBytes() })
@@ -62,7 +62,7 @@ class LibraryProbe : Instrumentation() {
             result.putString("check", "FAILED " + e.javaClass.simpleName)
             result.putString("line", e.stackTrace.firstOrNull { it.fileName == "LibraryProbe.kt" }.toString())
         } finally {
-            prefs.edit { putBoolean("compactDownloads", oldView) }
+            prefs.edit(commit = true) { putString("downloadView", oldView) }
         }
         finish(if (result.getString("check") == "PASS") -1 else 1, result)
     }
@@ -196,14 +196,38 @@ class LibraryProbe : Instrumentation() {
             val y = checkNotNull(findText("Открыть видео")).centerY()
             tap(checkNotNull(findText("Компактный список")))
             until("compact") {
-                prefs.getBoolean("compactDownloads", false) && findText("Открыть видео")?.let { it.centerY() < y } == true
+                prefs.getString("downloadView", null) == DownloadView.COMPACT.name && findText("Открыть видео")?.let { it.centerY() < y } == true
             }
             checkActions("listActions")
             capture("compact")
+            val compactY = checkNotNull(findText("Открыть видео")).centerY()
+            tap(checkNotNull(findText("Тонкий список")))
+            until("slim") {
+                prefs.getString("downloadView", null) == DownloadView.LIST.name &&
+                    findText("Открыть видео")?.let { it.centerY() < compactY } == true && findText("Кадр из видео") == null
+            }
+            checkActions("slimActions")
+            val saved = queue.items.value.take(2)
+            runOnMainSync {
+                queue.change(saved[0].copy(stage = Stage.FETCHING, uri = ""), persist = false)
+                queue.report(saved[0].id, DownloadProgress(24_600_000, 120_000_000, bytesPerSecond = 2_500_000))
+                queue.change(saved[1].copy(stage = Stage.PAUSED, uri = "", bytes = 120_000_000, partialBytes = 70_000_000), persist = false)
+            }
+            until("slimControls") {
+                findText("Пауза") != null && findText("Продолжить") != null &&
+                    findText("На паузе") != null && findText("2,5 МБ/с") != null
+            }
+            capture("slim")
+            runOnMainSync {
+                queue.report(saved[0].id, null)
+                for (entry in saved) queue.change(entry, persist = false)
+            }
+            until("slimRestored") { findText("Продолжить") == null }
+            result.putString("slim","PASS")
             result.putString("equalActions","PASS")
             tap(checkNotNull(findText("Крупные карточки")))
             until("cards") {
-                !prefs.getBoolean("compactDownloads", true) && findText("Открыть видео")?.centerY() == y
+                prefs.getString("downloadView", null) == DownloadView.CARDS.name && findText("Открыть видео")?.centerY() == y
             }
             result.putString("switch","PASS")
             val screen = openPlayer("Открыть видео")

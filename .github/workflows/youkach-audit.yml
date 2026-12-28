@@ -13,6 +13,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  AUDIT_HOURS: ${{ contains(github.event.head_commit.message, '[four-hours]') && '4' || '2' }}
 jobs:
   desktop:
     if: contains(github.event.head_commit.message, '[full-check]')
@@ -25,7 +27,7 @@ jobs:
           - os: windows-2022
             target: windows
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 175
+    timeout-minutes: 315
     env:
       PYTHONUTF8: '1'
     steps:
@@ -43,8 +45,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./desktop/windows/smoke.ps1
-      - name: Two hours of queue, media, resume and UI checks
-        run: python -u qa/two_hour.py ${{ matrix.target }}
+      - name: Time queue, media, resume and UI checks
+        run: python -u qa/two_hour.py ${{ matrix.target }} --hours "$AUDIT_HOURS"
   metadata:
     if: contains(github.event.head_commit.message, '[metadata-check]')
     runs-on: ubuntu-24.04
@@ -103,7 +105,7 @@ jobs:
   android:
     if: "!contains(github.event.head_commit.message, '[desktop-check]') && !contains(github.event.head_commit.message, '[desktop-metadata]')"
     runs-on: ubuntu-24.04
-    timeout-minutes: 175
+    timeout-minutes: 315
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -148,6 +150,6 @@ jobs:
           from launcher import launcher_report
           print(collect('release'))
           apk=Path('app/build/outputs/apk/release/app-release-unsigned.apk')
-          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',14),
-                manifest=manifest_report(apk,14),launcher=launcher_report(apk))))
+          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',15),
+                manifest=manifest_report(apk,15),launcher=launcher_report(apk))))
           PY

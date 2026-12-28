@@ -28,7 +28,7 @@ class ResumeTest {
         assertEquals(listOf(job),removeFromHistory(listOf(history,job),setOf("done",job.id)).first)
         assertTrue(queueAdditions(listOf(job),listOf(next)).isEmpty())
         assertTrue(queueAdditions(listOf(job),listOf(next,next.copy(id="another"))).isEmpty())
-        assertEquals(listOf(next,job,history),displayOrder(listOf(history,job,next)))
+        assertEquals(listOf(job,next,history),displayOrder(listOf(history,job,next)))
     }
 
     @Test fun refreshPinsBothTracksAndDoesNotEvictOldData() {

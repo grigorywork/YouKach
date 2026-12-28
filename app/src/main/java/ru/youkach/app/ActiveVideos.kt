@@ -31,12 +31,12 @@ internal fun taskProgress(queue: TransferQueue, task: Transfer): DownloadProgres
 }
 
 @Composable
-internal fun TransferBar(progress: DownloadProgress?) {
+internal fun TransferBar(progress: DownloadProgress?, modifier: Modifier = Modifier) {
     val percent = progress?.percent ?: -1
     if (percent >= 0) {
         val fraction by animateFloatAsState(percent / 100f, tween(REVEAL_MS, easing = LinearEasing), label = "Загружено")
-        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-    } else LinearProgressIndicator(Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { fraction }, modifier = modifier.fillMaxWidth(), drawStopIndicator = {})
+    } else LinearProgressIndicator(modifier.fillMaxWidth())
 }
 
 @Composable
@@ -46,7 +46,12 @@ internal fun ActiveVideos(queue: TransferQueue, active: List<Transfer>, start: (
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(onClickLabel = if (expanded) "Свернуть" else "Развернуть") { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (active.firstOrNull()?.stage == Stage.PAUSED) "На паузе" else "Скачиваются", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            val title = when {
+                active.all { it.stage == Stage.PAUSED } -> "На паузе"
+                active.any { it.stage == Stage.PAUSED } -> "Загрузки и паузы"
+                else -> "Скачиваются"
+            }
+            Text(title, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 FoldArrow(expanded)
             }

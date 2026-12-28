@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -60,8 +61,14 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
                 })
         } else {
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Загрузки", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                DownloadViewPicker(m.compactDownloads, m::chooseDownloadView)
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    if (maxWidth.value >= 104 * LocalDensity.current.fontScale) {
+                        Text("Загрузки", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        LabelIcon(R.drawable.ic_download, 23)
+                    }
+                }
+                DownloadViewPicker(m.downloadView, m::chooseDownloadView)
                 if (!deleting && (jobs.isNotEmpty() || scanning > 0)) {
                     var expanded by remember { mutableStateOf(false) }
                     Box {
@@ -98,7 +105,7 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
         if (deleting) Note("Удаляем видео…")
         if (scanning > 0) Note("Добавляем ролики в очередь…")
         warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(if (m.downloadView == DownloadView.LIST) 0.dp else 11.dp)) {
             if (jobs.isEmpty()) item {
                 Panel {
                     Text("Загрузок пока нет")
@@ -106,7 +113,7 @@ internal fun Downloads(m: ScreenModel, jobs: List<Transfer>, frames: VideoFrames
                 }
             }
             items(sorted, key = { it.id }) { task ->
-                DownloadCard(queue, task, frames, m.compactDownloads, selecting, task.id in selected, { toggle(task.id) }, start)
+                DownloadCard(queue, task, frames, m.downloadView, selecting, task.id in selected, { toggle(task.id) }, start)
             }
         }
     }
@@ -177,7 +184,7 @@ private fun SelectionBar(count: Int, close: () -> Unit, selectAll: () -> Unit, d
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadCard(
-    queue: TransferQueue, task: Transfer, frames: VideoFrames, compact: Boolean,
+    queue: TransferQueue, task: Transfer, frames: VideoFrames, view: DownloadView,
     selecting: Boolean, marked: Boolean,
     toggle: () -> Unit, start: (Transfer?) -> Unit
 ) {
@@ -192,15 +199,19 @@ private fun DownloadCard(
             onClickLabel = if (selecting || !ready) null else "Открыть видео",
             onClick = { if (selecting || !ready) toggle() else openVideo(ctx, task, false) }
         )
+    if (view == DownloadView.LIST) {
+        SlimDownloadRow(queue, task, selecting, marked, modifier) { start(task) }
+        return
+    }
     if (ready) {
-        SavedVideoCard(task, frames, compact, selecting, marked, modifier)
+        SavedVideoCard(task, frames, view == DownloadView.COMPACT, selecting, marked, modifier)
         return
     }
     Panel(modifier, marked = marked) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(task.title, Modifier.weight(1f), maxLines = 2,
                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-            if (selecting && !task.active) {
+            if (selecting && !task.reserved) {
                 Spacer(Modifier.width(10.dp))
                 Checkbox(checked = marked, onCheckedChange = null)
             }
@@ -227,14 +238,21 @@ private fun DownloadCard(
 @Composable
 internal fun TransferActions(queue: TransferQueue, task: Transfer, resume: () -> Unit) {
     val paused = task.stage == Stage.PAUSED
-    var confirm by remember(task.id, task.stage) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { if (paused) resume() else queue.pause(task) }) {
             Text(if (paused) "Продолжить" else "Пауза")
         }
-        TextButton(onClick = {
-            if (task.partialBytes > 0 || task.stage == Stage.FETCHING) confirm = true else queue.cancel(task)
-        }) { Text("Отменить") }
+        CancelDownload(queue, task) { cancel ->
+            TextButton(onClick = cancel) { Text("Отменить") }
+        }
+    }
+}
+
+@Composable
+internal fun CancelDownload(queue: TransferQueue, task: Transfer, button: @Composable (() -> Unit) -> Unit) {
+    var confirm by remember(task.id, task.stage) { mutableStateOf(false) }
+    button {
+        if (task.partialBytes > 0 || task.stage == Stage.FETCHING) confirm = true else queue.cancel(task)
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },

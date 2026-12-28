@@ -49,8 +49,8 @@ class BatchRegressionTest {
             }
             assertEquals(expected, queueAdditions(past, batch))
             val ordered = past.filter { it.active && it.stage != Stage.WAIT } +
-                past.filter { it.stage == Stage.WAIT }.asReversed() +
                 past.filter { it.stage == Stage.PAUSED }.asReversed() +
+                past.filter { it.stage == Stage.WAIT }.asReversed() +
                 past.filterNot { it.active || it.stage == Stage.PAUSED }
             assertEquals(ordered, displayOrder(past))
         }

@@ -32,17 +32,20 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun DownloadViewPicker(compact: Boolean, choose: (Boolean) -> Unit) {
+internal fun DownloadViewPicker(view: DownloadView, choose: (DownloadView) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val buttons = IconButtonDefaults.filledIconToggleButtonColors(
         checkedContainerColor = colors.primaryContainer, checkedContentColor = colors.primary,
         containerColor = Color.Transparent, contentColor = colors.onSurfaceVariant)
     Row(Modifier.background(colors.surface, CircleShape)) {
-        FilledIconToggleButton(!compact, { choose(false) }, colors = buttons) {
+        FilledIconToggleButton(view == DownloadView.CARDS, { choose(DownloadView.CARDS) }, colors = buttons) {
             Icon(painterResource(R.drawable.ic_cards), "Крупные карточки", Modifier.size(21.dp))
         }
-        FilledIconToggleButton(compact, { choose(true) }, colors = buttons) {
+        FilledIconToggleButton(view == DownloadView.COMPACT, { choose(DownloadView.COMPACT) }, colors = buttons) {
             Icon(Icons.AutoMirrored.Filled.List, "Компактный список")
+        }
+        FilledIconToggleButton(view == DownloadView.LIST, { choose(DownloadView.LIST) }, colors = buttons) {
+            Icon(painterResource(R.drawable.ic_slim_list), "Тонкий список", Modifier.size(21.dp))
         }
     }
 }

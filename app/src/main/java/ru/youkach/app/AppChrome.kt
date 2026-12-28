@@ -82,7 +82,7 @@ internal fun Screen(m: ScreenModel, share: Boolean, close: () -> Unit, start: (T
                 when (route) {
                     Route.HOME_SETTINGS, Route.DOWNLOAD_SETTINGS -> Settings(m, layout.stackedSettings)
                     Route.DOWNLOADS -> Downloads(m, jobs, frames, start, downloadsScroll)
-                    Route.HOME -> Home(m, jobs, overview.running.ifEmpty { overview.paused }, frames, start, layout, homeScroll, share)
+                    Route.HOME -> Home(m, jobs, overview.visible, frames, start, layout, homeScroll, share)
                 }
             }
         }

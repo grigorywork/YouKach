@@ -53,6 +53,17 @@ class Desktop : Application() {
 
 internal typealias StageFX = javafx.stage.Stage
 internal enum class View { HOME, DOWNLOADS, SETTINGS }
+private enum class DownloadLayout(val label: String) {
+    CARDS("Карточки"), COMPACT("Компактно"), LIST("Список");
+
+    companion object {
+        fun load(db: Library): DownloadLayout {
+            val saved = db.preference("downloadLayout")
+            return entries.find { it.name == saved }
+                ?: if (db.preference("compact") == "true") COMPACT else CARDS
+        }
+    }
+}
 private val qualities = listOf(0,4320,2160,1440,1080,720,480,360)
 private fun qualityName(value: Int) = when(value) {
     0 -> "Лучшее"
@@ -89,7 +100,8 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private var quality = db.preference("quality")?.toIntOrNull()?.takeIf { it in qualities } ?: 0
     private var light = db.preference("light") == "true"
     private var motion = db.preference("motion") != "false"
-    private var compact = db.preference("compact") == "true"
+    private var downloadLayout = DownloadLayout.load(db)
+    private var choosingLayout = false
     private var parallel = db.preference("parallel") != "1"
     private val selected = mutableSetOf<String>()
     private val marked = linkedMapOf<String, Entry>()
@@ -309,7 +321,9 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private fun paint(data: Snapshot) {
         val shelf = data.shelf
         downloads.text = if (shelf.active > 0) "Загрузки   ${shelf.active}" else "Загрузки"
-        if (current == View.SETTINGS) return
+        // Keep the open picker attached while a fast playlist invalidates the history.
+        if (current == View.SETTINGS || choosingLayout) return
+        results.spacing = if (current == View.DOWNLOADS && downloadLayout == DownloadLayout.LIST) 4.0 else 10.0
         meters.clear()
         val nodes = mutableListOf<Node>()
         if (current == View.DOWNLOADS) {
@@ -424,6 +438,27 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         label("${page.index+1} из ${(page.count+PAGE_SIZE-1)/PAGE_SIZE}","meta"),
         tool("Следующая страница",Sign.NEXT) { move(page.index + 1) }.apply { isDisable=!page.hasNext },space())
 
+    private fun layoutPicker() = ComboBox<String>().apply {
+        id = "downloadLayout"
+        accessibleText = "Вид загрузок"
+        items.addAll(DownloadLayout.entries.map { it.label })
+        selectionModel.select(downloadLayout.ordinal)
+        minWidth = Region.USE_PREF_SIZE
+        setOnShowing { choosingLayout = true }
+        setOnHidden {
+            choosingLayout = false
+            if (current == View.DOWNLOADS) dirty.set(true)
+        }
+        selectionModel.selectedIndexProperty().addListener { _, _, index ->
+            val next = DownloadLayout.entries.getOrNull(index.toInt()) ?: return@addListener
+            if (next != downloadLayout) {
+                downloadLayout = next
+                preference("downloadLayout", next.name)
+                if (current == View.DOWNLOADS) last?.let(::paint)
+            }
+        }
+    }
+
     private fun history(data: Snapshot): List<Node> {
         val page = data.shelf.history
         val content = mutableListOf<Node>()
@@ -439,17 +474,14 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 queue.action { cancelAll() }
             }
         })
-        if (selected.isNotEmpty()) {
-            header.children.add(button("Удалить · ${selected.size}",Sign.CLEAR,"danger") { remove(selected.toSet()) })
-            header.children.add(tool("Снять выделение",Sign.STOP) { selected.clear(); paint(data) })
-        }
-        header.children.add(tool(if(compact) "Крупные карточки" else "Компактный список",
-            if (compact) Sign.GRID else Sign.LIST) {
-            compact = !compact; preference("compact",compact);paint(data)
-        })
+        header.children.add(layoutPicker())
         header.children.add(tool("Открыть папку",Sign.FOLDER) { openDirectory() })
         header.margin(12.0,10.0)
         content += header
+        if (selected.isNotEmpty()) {
+            content += row(space(),button("Удалить · ${selected.size}",Sign.CLEAR,"danger") { remove(selected.toSet()) },
+                tool("Снять выделение",Sign.STOP) { selected.clear(); paint(data) })
+        }
         if (page.count == 0) {
             content += column(emblem(),label("Загрузок пока нет","section"),
                 label("Вставьте ссылку на главном экране","meta"),
@@ -465,21 +497,9 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private val thumbnails = object: LinkedHashMap<String,Image>(48,0.75f,true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String,Image>?) = size > 48
     }
-    private fun card(item: Item, full: Boolean): Node {
+    private fun thumbnail(item: Item, wide: Boolean): Node {
         val t = item.task
         val finished = t.stage == Stage.FINISHED
-        val nodes = row(gap=14.0).styled("card")
-        if (full && !t.reserved) {
-            nodes.children.add(CheckBox().apply {
-                isSelected = t.id in selected
-                accessibleText="Выбрать " + t.title
-                setOnAction {
-                    if (isSelected) selected.add(t.id) else selected.remove(t.id)
-                    last?.let(::paint)
-                }
-            })
-        }
-        val wide = full && !compact
         val width = if (wide) 148.0 else 96.0
         val height = width * 9.0 / 16.0
         val thumb = StackPane(icon(if (finished) Sign.PLAY else Sign.DOWN)).styled("cover").apply {
@@ -495,38 +515,101 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
             thumb.cursor=Cursor.HAND
             thumb.setOnMouseClicked { openFile(item) }
         }
-        val title = label(t.title,"value").apply { tooltip=Tooltip(t.title);maxWidth=Double.MAX_VALUE }
+        return thumb
+    }
+
+    private fun meter(t: Transfer, sub: Label, thin: Boolean): ProgressBar {
+        val saved = if (t.bytes > 0) (t.partialBytes.toDouble() / t.bytes).coerceIn(0.0, 1.0) else 0.0
+        val bar = ProgressBar(saved).apply {
+            maxWidth = Double.MAX_VALUE
+            accessibleText = "Ход загрузки · " + t.title
+            if (thin) {
+                minHeight = 3.0
+                prefHeight = 3.0
+                maxHeight = 3.0
+            }
+        }
+        if (t.stage == Stage.FETCHING) {
+            val update = {
+                queue.progress[t.id]?.let { p ->
+                    sub.text = listOfNotNull(p.label, p.speedLabel).joinToString("   ·   ")
+                    bar.progress = if (p.percent < 0) ProgressBar.INDETERMINATE_PROGRESS else p.percent / 100.0
+                }
+                Unit
+            }
+            meters[t.id] = update
+            update()
+        }
+        return bar
+    }
+
+    private fun card(item: Item, full: Boolean): Node {
+        val t = item.task
+        val thin = full && downloadLayout == DownloadLayout.LIST
+        val nodes = row(gap = if (thin) 8.0 else 14.0).styled("card")
+        if (thin) {
+            nodes.styleClass.add("download-line")
+            nodes.style = "-fx-padding: 2 10; -fx-background-radius: 9;"
+        }
+        if (full && !t.reserved) {
+            nodes.children.add(CheckBox().apply {
+                isSelected = t.id in selected
+                accessibleText="Выбрать " + t.title
+                setOnAction {
+                    if (isSelected) selected.add(t.id) else selected.remove(t.id)
+                    last?.let(::paint)
+                }
+            })
+        }
+        if (!thin) nodes.children.add(thumbnail(item, full && downloadLayout == DownloadLayout.CARDS))
+        val title = label(t.title,"value").apply {
+            tooltip = Tooltip(t.title).apply { isWrapText = true; maxWidth = 540.0 }
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+        }
         val sub = label(platformName(t.url) + "   ·   " + when(t.stage) {
             Stage.FINISHED -> byteLabel(t.bytes)
             Stage.FAILED -> item.error
             Stage.CANCELED -> "Отменено"
             else -> t.status
-        }, if (t.stage==Stage.FAILED) "bad" else "small").apply { isWrapText = t.stage==Stage.FAILED }
-        val texts = column(title,sub,gap=6.0).grow().apply { minWidth=0.0 }
-        nodes.children.addAll(thumb,texts)
+        }, if (t.stage==Stage.FAILED) "bad" else "small").apply {
+            isWrapText = !thin && t.stage == Stage.FAILED
+            if (thin) {
+                // Reserve the byte counter even when a title is much wider than the window.
+                minWidth = when (t.stage) {
+                    Stage.FETCHING -> 300.0
+                    Stage.PAUSED -> 270.0
+                    else -> 150.0
+                }
+                maxWidth = 320.0
+                alignment = Pos.CENTER_RIGHT
+                tooltip = Tooltip().also { it.textProperty().bind(textProperty()) }
+            }
+        }
+        val details = if (thin) column(row(title.grow(),sub),gap=4.0) else column(title,sub,gap=6.0)
+        val texts = details.grow().apply {
+            minWidth = 0.0
+            if (thin) alignment = Pos.CENTER_LEFT
+        }
+        if (t.stage == Stage.FETCHING || thin && t.stage == Stage.PAUSED) {
+            texts.children.add(meter(t, sub, thin))
+        }
+        nodes.children.add(texts)
+        fun transferAction(text: String, sign: Sign, action: () -> Unit) =
+            (if (thin) button(text,sign,"link",action) else tool(text,sign,action)).apply {
+                accessibleText = text
+                accessibleHelp = t.title
+            }
         when {
             t.active -> {
-                if (t.stage == Stage.FETCHING) {
-                    val bar = ProgressBar(0.0).apply { maxWidth=Double.MAX_VALUE }
-                    texts.children.add(bar)
-                    val meter = {
-                        queue.progress[t.id]?.let { p ->
-                            sub.text=listOfNotNull(p.label,p.speedLabel).joinToString("   ·   ")
-                            bar.progress=if (p.percent<0) ProgressBar.INDETERMINATE_PROGRESS else p.percent/100.0
-                        }
-                        Unit
-                    }
-                    meters[t.id] = meter
-                    meter()
-                }
-                nodes.children.add(tool("Пауза",Sign.PAUSE) { queue.action { pause(t.id) } })
+                nodes.children.add(transferAction("Пауза",Sign.PAUSE) { queue.action { pause(t.id) } })
                 nodes.children.add(discardButton(t))
             }
             t.stage == Stage.PAUSED -> {
-                nodes.children.add(tool("Продолжить",Sign.PLAY) { queue.action { resume(t.id) } })
+                nodes.children.add(transferAction("Продолжить",Sign.PLAY) { queue.action { resume(t.id) } })
                 nodes.children.add(discardButton(t))
             }
-            finished -> {
+            t.stage == Stage.FINISHED -> {
                 nodes.children.addAll(tool("Открыть видео",Sign.PLAY) { openFile(item) },
                     tool("Скопировать файл для отправки",Sign.SHARE) { openFile(item, true) })
             }
@@ -612,7 +695,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 val count=if(it) 2 else 1
                 queue.action { setParallel(count) }
             },
-            toggle("Компактный список загрузок","compact",compact) { compact=it },
+            row(label("Вид загрузок"),space(),layoutPicker()),
             toggle("Плавные переходы","motion",motion) { motion=it },
             toggle("Светлая тема","light",light) { light=it;theme() },
             Separator(), label("Ctrl+L   Перейти к ссылке      ·      Ctrl+J   Открыть загрузки      ·      Esc   Назад","small"),

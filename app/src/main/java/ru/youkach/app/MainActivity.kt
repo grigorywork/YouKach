@@ -5,6 +5,7 @@ import android.content.*
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.core.content.edit
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,18 +25,20 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     private val pref=app.getSharedPreferences("options",Context.MODE_PRIVATE)
     var quickAuto: Boolean
         get() = pref.getBoolean("quick_share_auto", false)
-        set(value) { pref.edit().putBoolean("quick_share_auto", value).apply() }
+        set(value) { pref.edit { putBoolean("quick_share_auto", value) } }
 
     var theme by mutableIntStateOf(pref.getInt("theme",0).coerceIn(0, 2))
     var accent by mutableIntStateOf(pref.getInt("accent",2).coerceIn(0, 2))
     var glass by mutableStateOf(pref.getBoolean("glass",true))
     var limit by mutableIntStateOf(pref.getInt("limit",0).takeIf { it in limits } ?: 0)
-    var compactDownloads by mutableStateOf(pref.getBoolean("compactDownloads", false))
+    internal var downloadView by mutableStateOf(
+        DownloadView.restore(pref.getString("downloadView", null), pref.getBoolean("compactDownloads", false))
+    )
         private set
-    fun chooseDownloadView(compact: Boolean) {
-        if (compactDownloads == compact) return
-        compactDownloads = compact
-        pref.edit().putBoolean("compactDownloads", compact).apply()
+    internal fun chooseDownloadView(view: DownloadView) {
+        if (downloadView == view) return
+        downloadView = view
+        pref.edit { putString("downloadView", view.name) }
     }
     internal var route by mutableStateOf(Route.HOME)
     internal val permissionRequest = DownloadPermission()
@@ -57,7 +60,12 @@ class ScreenModel(app:Application): AndroidViewModel(app) {
     // Engine.list, inspect and download initialize the runtime on the IO dispatcher.
     // Opening the library or receiving a share needs neither yt-dlp nor FFmpeg.
     fun rememberSettings() {
-        pref.edit().putInt("theme",theme).putInt("accent",accent).putBoolean("glass",glass).putInt("limit",limit).apply()
+        pref.edit {
+            putInt("theme", theme)
+            putInt("accent", accent)
+            putBoolean("glass", glass)
+            putInt("limit", limit)
+        }
     }
     fun edit(value: String) {
         val bounded = value.take(Links.INPUT_LIMIT)

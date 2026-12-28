@@ -118,7 +118,7 @@ internal fun nextPending(items: List<Transfer>, running: Set<String>): Transfer?
 
 internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
     if (tasks.size < 2) return tasks
-    // Database order is newest first. Only the waiting section runs oldest first.
+    // Database order is newest first. Paused and waiting sections each run oldest first.
     if (tasks.none { it.reserved }) return tasks
     val ordered = arrayOfNulls<Transfer>(tasks.size)
     val running = ArrayList<Transfer>(2)
@@ -138,10 +138,12 @@ internal fun displayOrder(tasks: List<Transfer>): List<Transfer> {
             else -> ordered[--historyStart] = task
         }
     }
-    paused?.forEach { ordered[waitEnd++] = it }
-    if (running.isNotEmpty()) {
-        ordered.copyInto(ordered, destinationOffset = running.size, endIndex = waitEnd)
+    // Keep resume controls reachable even with a million waiting entries.
+    val prefix = running.size + (paused?.size ?: 0)
+    if (prefix > 0) {
+        ordered.copyInto(ordered, destinationOffset = prefix, endIndex = waitEnd)
         for (i in running.indices) ordered[i] = running[running.lastIndex - i]
+        paused?.forEachIndexed { index, task -> ordered[running.size + index] = task }
     }
     return ordered.requireNoNulls().asList()
 }
@@ -173,6 +175,7 @@ internal class QueueOverview(jobs: List<Transfer>) {
     val count: Int
     val running: List<Transfer>
     val paused: List<Transfer>
+    val visible: List<Transfer>
 
     init {
         var active = 0
@@ -187,5 +190,6 @@ internal class QueueOverview(jobs: List<Transfer>) {
         count = active
         running = rows
         paused = held
+        visible = if (held.isEmpty()) rows else rows + held
     }
 }

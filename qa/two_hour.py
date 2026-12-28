@@ -1,4 +1,4 @@
-"""Two hours of measured successful tests. Local fixtures only, no accounts or signing keys."""
+"""Timed successful tests, two hours by default. Local fixtures only, no accounts or signing keys."""
 import argparse
 from collections import Counter
 import json
@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from post_ports import PY, ROOT, android, desktop, run
 
-TARGET = 7200000
+HOUR_MS = 3600000
 PACKAGE = 'ru.youkach.app.debug'
 START = ['ui-10000','resume','resume8k','ui-1000000','8k-large']
 DESKTOP = ['ui-25000','ui-50000','resume','ui-100000','8k-small','ui-10000']
@@ -29,6 +29,10 @@ def execute(system,name):
     if system=='android':
         if name.endswith('Probe'):
             data=probe(name)
+            if name=='QueueProbe':
+                assert data['pauseNotices']==data['quickResume']=='PASS'
+            if name=='LibraryProbe':
+                assert data['slim']=='PASS' and data['equalActions']=='PASS'
             if name=='QuickShareProbe':
                 assert data['startAlerts']=='1' and data['privateOneShot']=='PASS'
                 assert data['progressImportance']=='2'
@@ -52,7 +56,7 @@ def execute(system,name):
     data=desktop(name,system)
     if name.startswith('ui-'):
         assert data['pause_ui'] and data['preview'] and data['database']['order']
-        assert data['database']['cancel_cleanup'] and data['trust']
+        assert data['database']['cancel_cleanup'] and data['trust'] and data['list_ui']
     return data
 
 
@@ -61,9 +65,10 @@ def main():
         raise RuntimeError('Assertions required')
     parser=argparse.ArgumentParser()
     parser.add_argument('system', choices=['windows','linux','android'])
+    parser.add_argument('--hours', type=int, default=2, choices=[2,4])
     parser.add_argument('--motion-audit',action='store_true',help='Ten additional minutes of Android navigation stress')
     args=parser.parse_args()
-    target=600000 if args.motion_audit else TARGET
+    target=600000 if args.motion_audit else args.hours * HOUR_MS
     if args.motion_audit and args.system!='android':
         parser.error('Motion audit requires Android')
     system=args.system

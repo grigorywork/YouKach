@@ -2,6 +2,10 @@ package ru.youkach.app
 
 import javafx.application.Platform
 import javafx.scene.control.Button
+import javafx.scene.control.CheckBox
+import javafx.scene.control.ComboBox
+import javafx.scene.control.Label
+import javafx.scene.control.ProgressBar
 import javafx.scene.control.TextField
 import javafx.scene.input.Clipboard
 import javafx.scene.input.ClipboardContent
@@ -60,10 +64,19 @@ private fun ui(tools: TestTools) {
     val db = Library(dir.resolve("ui").also(Files::createDirectories))
     val target = Files.createDirectories(dir.resolve("YouKach"))
     db.preference("folder",target.toString())
+    db.preference("compact","true")
     val stage = fx { StageFX() }
     val screen = fx { WindowView(stage,db,tools).apply { open() } }
     fun hit(id: String) = fx { (stage.scene.lookup("#$id") as Button).fire() }
     fun present(id: String) = fx { stage.scene.lookup("#$id") != null }
+    fun layout() = stage.scene.lookup("#downloadLayout") as ComboBox<*>
+    fun choose(mode: String) = fx {
+        val picker = layout()
+        val index = picker.items.indexOfFirst { it == mode }
+        check(index >= 0)
+        picker.selectionModel.select(index)
+        check(layout().value == mode)
+    }
     try {
         capture(stage,"home")
         fx {
@@ -92,6 +105,14 @@ private fun ui(tools: TestTools) {
             waitFor("paused") { fx { stage.scene.root.lookupAll(".button").any { it.accessibleText == "Продолжить" } } }
             hit("downloads")
             capture(stage,"paused")
+            check(fx { layout().value == "Компактно" })
+            choose("Список")
+            waitFor("thin paused row") {
+                fx { stage.scene.lookup(".download-line .progress-bar") != null &&
+                    stage.scene.root.lookupAll(".button").filterIsInstance<Button>().any { it.text == "Продолжить" } }
+            }
+            action("Продолжить")
+            action("Пауза")
             action("Продолжить")
             hit("back")
         } finally {
@@ -101,11 +122,17 @@ private fun ui(tools: TestTools) {
         waitFor("download") { Files.list(target).use { it.anyMatch { p -> p.toString().endsWith(".mp4") } } }
         hit("downloads")
         Thread.sleep(1100)
+        check(fx { layout().value == "Список" })
+        fx { (stage.scene.lookup(".download-line .check-box") as CheckBox).fire() }
+        choose("Карточки")
+        check(fx { stage.scene.lookup(".cover") != null && (stage.scene.lookup(".card .check-box") as CheckBox).isSelected })
+        action("Снять выделение")
         capture(stage,"history")
         repeat(5) { hit("back");hit("downloads") }
         hit("back")
         check(fx { (stage.scene.lookup("#link") as TextField).text == video })
         hit("settings")
+        choose("Список")
         capture(stage,"settings")
         hit("back")
         fx { (stage.scene.lookup("#link") as TextField).text = playlist }
@@ -116,11 +143,38 @@ private fun ui(tools: TestTools) {
         hit("downloadAll")
         waitFor("downloadAll") { Files.list(target).use { it.filter { p -> p.toString().endsWith(".mp4") }.count() == 4L } }
         hit("downloads")
-        Thread.sleep(1200)
         capture(stage,"multiple")
+        waitFor("playlist in list mode") {
+            fx { stage.scene.root.lookupAll(".download-line").size == 4 && stage.scene.lookup(".cover") == null }
+        }
     } finally {
         fx { screen.close();stage.close() }
-        Platform.exit()
+    }
+    // Reopen the same library to verify the persistent mode and a resumed large transfer.
+    val reopened = Library(dir.resolve("ui"))
+    val long = "Путешествие по Камчатке · Осенняя экспедиция · 8K · ".repeat(20)
+    val held = Transfer(Links.WATCH + "abcdefghijl",long,"auto",4320,"mp4",10_000_000_000L,folder=target.toString())
+    check(reopened.enqueue(held))
+    reopened.pause(held.id,4_500_000_000L,held.bytes)
+    val restored = fx { WindowView(stage,reopened,tools).apply { open() } }
+    try {
+        fx { stage.width = stage.minWidth }
+        hit("downloads")
+        waitFor("saved list mode") { fx { stage.scene.lookup(".download-line .progress-bar") != null } }
+        capture(stage,"list")
+        fx {
+            val line = checkNotNull(stage.scene.lookup(".download-line"))
+            val sub = line.lookup(".small") as Label
+            val title = line.lookup(".value") as Label
+            val bar = line.lookup(".progress-bar") as ProgressBar
+            check(layout().value == "Список" && title.tooltip.text == long)
+            check(line.layoutBounds.height <= 52 && title.width > 0 && sub.width >= 250 && sub.text.contains("На паузе"))
+            check(bar.progress == 0.45 && bar.height in 1.0..4.0)
+            val resume = line.lookupAll(".button").filterIsInstance<Button>().first { it.text == "Продолжить" }
+            check(resume.localToScene(resume.boundsInLocal).maxX <= stage.scene.width)
+        }
+    } finally {
+        fx { restored.close();stage.close() }
     }
 }
 
@@ -264,7 +318,7 @@ fun main(args: Array<String>) {
     println("Media PASS")
     if (args[3] == "ui") {
         try { ui(tools) } finally { Platform.exit() }
-        report.put("ui",true).put("pause_ui",true)
+        report.put("ui",true).put("pause_ui",true).put("list_ui",true)
         println("GUI PASS")
     }
     Files.writeString(out.resolve("checks.json"), report.toString(2) + "\n")

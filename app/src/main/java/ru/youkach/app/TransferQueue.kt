@@ -43,6 +43,22 @@ class TransferQueue(private val app: Application) {
     internal var pauseDownload: ((String) -> Unit)? = null
     internal val loaded = CompletableDeferred<Unit>()
     private var pauseIncoming = false
+    // Pausing closes the downloader asynchronously. Keep a later "resume all" even if
+    // the worker is still measuring its partial and the durable PAUSED row isn't ready.
+    private val pausing = mutableSetOf<String>()
+    private val restartAfterPause = mutableSetOf<String>()
+
+    private fun pauseWorker(id: String) {
+        val stop = pauseDownload ?: return
+        pausing.add(id)
+        restartAfterPause.remove(id)
+        stop(id)
+    }
+
+    internal fun finishPause(id: String): Boolean {
+        pausing.remove(id)
+        return restartAfterPause.remove(id)
+    }
 
     internal suspend fun awaitWrites() = withContext(io) { Unit }
 
@@ -149,7 +165,7 @@ class TransferQueue(private val app: Application) {
         val task = state.value.find { it.id == t.id } ?: return
         when (task.stage) {
             Stage.WAIT -> change(task.copy(stage = Stage.PAUSED))
-            Stage.FETCHING -> pauseDownload?.invoke(task.id)
+            Stage.FETCHING -> pauseWorker(task.id)
             else -> return
         }
         wake.trySend(Unit)
@@ -158,19 +174,26 @@ class TransferQueue(private val app: Application) {
     internal fun pauseAll() {
         pauseIncoming = feeds.isNotEmpty()
         updateBatch({ it.stage == Stage.WAIT }) { it.copy(stage = Stage.PAUSED) }
-        state.value.filter { it.stage == Stage.FETCHING }.forEach { pauseDownload?.invoke(it.id) }
+        state.value.filter { it.stage == Stage.FETCHING }.forEach { pauseWorker(it.id) }
         wake.trySend(Unit)
     }
 
     internal fun resume(id: String? = null): Submission {
         val tasks = state.value.filter { it.stage == Stage.PAUSED && (id == null || it.id == id) }
-        if (tasks.isEmpty()) return Submission.DUPLICATE
-        if (id == null) pauseIncoming = false
+        if (id == null) {
+            pauseIncoming = false
+            restartAfterPause.addAll(pausing)
+        }
+        if (tasks.isEmpty()) {
+            return if (id == null && pausing.isNotEmpty()) Submission.ADDED else Submission.DUPLICATE
+        }
         updateBatch({ it.stage == Stage.PAUSED && (id == null || it.id == id) }) {
             it.copy(stage = Stage.WAIT, error = "")
         }
         wake.trySend(Unit)
-        return launch(tasks, null)
+        val result = launch(tasks, null)
+        if (result == Submission.ADDED) TransferService.dismissPause(app, id)
+        return result
     }
 
     private fun launch(added: List<Transfer>, feed: Catalog?): Submission {
@@ -209,6 +232,8 @@ class TransferQueue(private val app: Application) {
 
     fun interrupt() {
         stopFeeds()
+        restartAfterPause.clear()
+        pausing.clear()
         updateBatch({ it.stage == Stage.WAIT || it.stage == Stage.FETCHING }) {
             it.copy(stage = Stage.PAUSED)
         }
@@ -227,6 +252,7 @@ class TransferQueue(private val app: Application) {
             Stage.WAIT, Stage.PAUSED, Stage.FAILED -> {
                 discard(current.id)
                 change(current.copy(stage = Stage.CANCELED, partialBytes = 0, error = ""))
+                if (current.stage == Stage.PAUSED) TransferService.dismissPause(app, current.id)
                 wake.trySend(Unit)
             }
             Stage.FETCHING -> cancelDownload?.invoke(current.id)
