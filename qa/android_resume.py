@@ -9,7 +9,7 @@ def check():
     def shell(*args, timeout=90):
         return sp.check_output(['adb','shell',*args],timeout=timeout,text=True)
     assert shell('getprop','ro.kernel.qemu').strip()=='1'
-    assert re.search(r'\bversionCode=(13|14|15|16|17) ', shell('dumpsys','package',package))
+    assert re.search(r'\bversionCode=(13|14|15|16|17|18) ', shell('dumpsys','package',package))
     cases = []
     for hours in (48,72):
         phases = []

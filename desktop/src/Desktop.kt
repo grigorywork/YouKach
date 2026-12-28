@@ -107,7 +107,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private var motion = db.preference("motion") != "false"
     private var downloadLayout = DownloadLayout.load(db)
     private var choosingLayout = false
-    private var parallel = db.preference("parallel") != "1"
+    private var parallel = db.parallelLimit() == 2
     private val selected = mutableSetOf<String>()
     private val marked = linkedMapOf<String, Entry>()
     private val queue = Queue(db, tools, { dirty.set(true) }, ::message)
@@ -247,7 +247,6 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         center.children.clear()
         results.children.clear()
         meters.clear()
-        input.onKeyReleased = null
         if (current == View.HOME) {
             center.children.addAll(hero(), form(), results)
         } else if (current == View.SETTINGS) {
@@ -763,26 +762,26 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     }
 
     private fun settingsPanel(): Node {
-        fun toggle(title: String, key: String, value: Boolean, update: (Boolean) -> Unit) =
+        fun toggle(title: String, value: Boolean, update: (Boolean) -> Unit) =
             CheckBox(title).apply {
                 isSelected=value
-                setOnAction { update(isSelected);preference(key,isSelected) }
+                setOnAction { update(isSelected) }
             }
         return column(label("Папка загрузок","section"),row(
             label(folder,"meta").grow().apply { tooltip=Tooltip(folder) },
             button("Изменить",Sign.FOLDER,"pill") { chooseFolder() }),
             label("Новая папка применяется к следующим загрузкам.","small"),
             Separator(),
-            toggle("Загружать два файла одновременно","parallel",parallel) {
+            toggle("Загружать два файла одновременно",parallel) {
                 parallel=it
                 val count=if(it) 2 else 1
                 queue.action { setParallel(count) }
-            },
+            }.apply { id="parallel" },
             row(label("Вид загрузок"),space(),layoutPicker()),
-            toggle("Плавные переходы","motion",motion) { motion=it },
-            toggle("Светлая тема","light",light) { light=it;theme() },
+            toggle("Плавные переходы",motion) { motion=it; preference("motion",it) },
+            toggle("Светлая тема",light) { light=it; preference("light",it); theme() },
             Separator(), label("Ctrl+L   Перейти к ссылке      ·      Ctrl+J   Открыть загрузки      ·      Esc   Назад","small"),
-            label("YouKach 1.0.2   ·   " + if (windows) "Windows x64" else "Linux x64","meta"),
+            label("YouKach 1.0   ·   " + if (windows) "Windows x64" else "Linux x64","meta"),
             gap=17.0).styled("panel")
     }
     fun close() { tick.stop();queue.close() }

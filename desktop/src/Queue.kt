@@ -29,7 +29,7 @@ internal class Queue(val library: Library, private val tools: Tools, private val
     private val previews = Executors.newSingleThreadExecutor()
     private val previewStop = Stop()
     private val closed = AtomicBoolean()
-    private var limit = library.preference("parallel")?.toIntOrNull()?.coerceIn(1,2) ?: 2
+    private var limit = library.parallelLimit()
     private var lookup: Stop? = null
     private var pending: Future<*>? = null
     private var follow: Destination? = null

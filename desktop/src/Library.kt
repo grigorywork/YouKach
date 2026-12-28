@@ -78,6 +78,11 @@ internal class Library(val home: Path) : AutoCloseable {
     fun preference(key: String, value: String) {
         update("INSERT OR REPLACE INTO settings VALUES(?,?)", key, value)
     }
+    // Older checkboxes overwrote the numeric limit with a boolean.
+    fun parallelLimit() = when (preference("parallel")) {
+        "1", "false" -> 1
+        else -> 2
+    }
 
     fun enqueue(t: Transfer): Boolean {
         require(Links.extract(t.url) == t.url && !Links.collection(t.url) && t.validOutput())

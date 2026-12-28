@@ -57,8 +57,9 @@ def inspect_payload(apk, expected, version, code):
                 arch=sorted(abis),engine='2026.12.12',versionCode=code,debuggable=False)
 
 def verify(folder):
-    version = '1.0.2' if (folder / 'YouKach-1.0.2.apk').is_file() else '1.0.1'
-    code = {'1.0.1':2, '1.0.2':3}[version]
+    versions = {'1.0': 18, '1.0.2': 3, '1.0.1': 2}
+    version, = [v for v in versions if (folder / f'YouKach-{v}.apk').is_file()]
+    code = versions[version]
     packs={}
     for suffix in ('','-arm64'):
         file=folder/f'YouKach-{version}{suffix}.apk'

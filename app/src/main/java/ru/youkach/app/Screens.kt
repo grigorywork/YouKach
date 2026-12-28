@@ -292,9 +292,8 @@ internal fun Home(
             else Line("Качество"){ Limit(m) }
             val full = m.all && m.exceptions.isEmpty()
             val name = when {
-                m.audioMode && full && listing.loading -> "Скачать весь список"
-                m.audioMode -> "Скачать аудио ($count)"
                 full && listing.loading -> "Скачать весь список"
+                m.audioMode -> "Скачать аудио ($count)"
                 full -> "Скачать всё ($count)"
                 else -> "Скачать ($count)"
             }

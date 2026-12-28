@@ -79,12 +79,19 @@ private fun ui(tools: TestTools, audio: Boolean) {
     val music = target.resolve("Аудио")
     db.preference("folder",target.toString())
     db.preference("compact","true")
+    db.preference("parallel","false")
     val stage = fx { StageFX() }
     val screen = fx { WindowView(stage,db,tools).apply { open() } }
     fun hit(id: String) = fx { (stage.scene.lookup("#$id") as Button).fire() }
     fun present(id: String) = fx { stage.scene.lookup("#$id") != null }
     fun layout() = stage.scene.lookup("#downloadLayout") as ComboBox<*>
     fun format() = stage.scene.lookup("#quality") as ComboBox<*>
+    fun changeParallel(enabled: Boolean) = fx {
+        val toggle = stage.scene.lookup("#parallel") as CheckBox
+        check(toggle.isSelected != enabled)
+        toggle.fire()
+        check(toggle.isSelected == enabled)
+    }
     fun inspect(link: String) {
         fx { (stage.scene.lookup("#link") as TextField).text = link }
         hit("inspect")
@@ -151,6 +158,7 @@ private fun ui(tools: TestTools, audio: Boolean) {
         hit("back")
         check(fx { (stage.scene.lookup("#link") as TextField).text == video })
         hit("settings")
+        changeParallel(true)
         choose("Список")
         capture(stage,"settings")
         hit("back")
@@ -277,6 +285,7 @@ private fun ui(tools: TestTools, audio: Boolean) {
     }
     // Reopen the same library to verify the persistent mode and a resumed large transfer.
     val reopened = Library(dir.resolve("ui"))
+    check(reopened.preference("parallel") == "2" && reopened.parallelLimit() == 2)
     val long = "Путешествие по Камчатке · Осенняя экспедиция · 8K · ".repeat(20)
     val held = Transfer(Links.WATCH + "abcdefghijl",long,"auto",4320,"mp4",10_000_000_000L,folder=target.toString())
     check(reopened.enqueue(held))
@@ -285,6 +294,9 @@ private fun ui(tools: TestTools, audio: Boolean) {
     try {
         fx { stage.width = stage.minWidth }
         if (audio) check(fx { format().value=="Аудио MP3" })
+        hit("settings")
+        changeParallel(false)
+        hit("back")
         hit("downloads")
         waitFor("saved list mode") { fx { stage.scene.lookup(".download-line .progress-bar") != null } }
         capture(stage,"list")
@@ -301,6 +313,9 @@ private fun ui(tools: TestTools, audio: Boolean) {
         }
     } finally {
         fx { restored.close();stage.close() }
+    }
+    Library(dir.resolve("ui")).use {
+        check(it.preference("parallel") == "1" && it.parallelLimit() == 1)
     }
 }
 
@@ -369,11 +384,16 @@ private fun mixedQueue(tools: TestTools) {
     val barrier = java.util.concurrent.CountDownLatch(1)
     tools.barrier = barrier
     try {
-        Queue(Library(home),tools,{},{}).use { queue ->
+        val db = Library(home)
+        check(db.parallelLimit() == 2)
+        db.preference("parallel","false")
+        Queue(db,tools,{},{}).use { queue ->
             queue.serialTest {
                 fun stage(t: Transfer) = checkNotNull(library.lookup(t.id)).task.stage
                 check(library.enqueue(movie) && library.enqueue(audio))
                 pump()
+                check(stage(movie)==Stage.FETCHING && stage(audio)==Stage.WAIT)
+                setParallel(2)
                 check(stage(movie)==Stage.FETCHING && stage(audio)==Stage.FETCHING)
                 pauseAll(MediaFilter.AUDIO)
                 check(stage(audio)==Stage.PAUSED && stage(movie)==Stage.FETCHING)
@@ -614,6 +634,7 @@ fun main(args: Array<String>) {
         try { ui(tools,audio) } finally { Platform.exit() }
         report.put("ui",true).put("pause_ui",true).put("list_ui",true).put("filters_ui",true).put("music_handoff",true)
         report.put("empty_list_ui",true).put("partial_list_ui",true).put("list_retry_ui",true)
+        report.put("parallel_preference",true)
         if (audio) report.put("audio_ui",true).put("audio_playlist",true).put("copy_audio",true)
         println("GUI PASS")
     }

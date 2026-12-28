@@ -3,12 +3,15 @@
 set -euo pipefail
 test -f /.dockerenv && test -f /etc/fedora-release || exit 2
 test "$(id -u)" = 0 && test -d /src/desktop/build || exit 2
-rpm_file=(/src/desktop/build/youkach-*.x86_64.rpm)
-test "${#rpm_file[@]}" = 1
+rpm_file=/src/desktop/build/youkach-1.0-1.x86_64.rpm
+test -f "$rpm_file"
 cat /etc/fedora-release
-dnf -y -q --setopt=install_weak_deps=False install "${rpm_file[0]}" python3 desktop-file-utils diffutils which \
+dnf -y -q --setopt=install_weak_deps=False install "$rpm_file" python3 desktop-file-utils diffutils which \
     xorg-x11-server-Xvfb xorg-x11-xauth xdotool procps-ng shadow-utils util-linux
 rpm -V youkach
+evr=$(rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}' youkach)
+test "$evr" = '1:1.0-1'
+test "$(rpm --eval "%{lua:print(rpm.ver('$evr') > rpm.ver('0:1.0.2-17'))}")" = true
 cmp /src/desktop/build/youkach.jar /opt/youkach/lib/youkach.jar
 useradd --create-home ykcheck
 work=/home/ykcheck/project

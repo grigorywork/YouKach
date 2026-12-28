@@ -73,7 +73,7 @@ def execute(system,name):
     if name=='audio':
         run([PY,'desktop/test.py','--audio','--rows','500'] + (['--headless'] if system=='linux' else []))
         data=json.loads((ROOT/'desktop/build'/('checks-'+system)/'checks.json').read_text(encoding='utf-8'))
-        assert data['audio_ui'] and data['audio_playlist'] and data['copy_audio'] and data['filters_ui']
+        assert data['parallel_preference'] and data['audio_ui'] and data['audio_playlist'] and data['copy_audio'] and data['filters_ui']
         assert data['offline_audio_retry']==4 and data['offline_lookups']==0 and data['audio_tamper_rejected']
         return data
     if name=='resume-audio':

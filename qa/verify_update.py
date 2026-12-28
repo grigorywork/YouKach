@@ -48,10 +48,14 @@ def manifest_report(apk, code):
 
 def verify_update(folder):
     report={}
-    code, = [v for v in range(4, 18) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
+    if (folder / 'YouKach-1.0.apk').is_file():
+        code, version, base = 18, '1.0', 'YouKach-1.0'
+    else:
+        code, = [v for v in range(4, 18) if (folder / f'YouKach-1.0.2-r{v-2}.apk').is_file()]
+        version, base = '1.0.2', f'YouKach-1.0.2-r{code-2}'
     for suffix in ('','-arm64'):
-        file=folder/f'YouKach-1.0.2-r{code-2}{suffix}.apk'
-        entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, '1.0.2', code)
+        file=folder/f'{base}{suffix}.apk'
+        entry=inspect(file, {'arm64-v8a'} if suffix else ARCHES, version, code)
         entry['manifest']=manifest_report(file, code)
         if code >= 11:
             entry['launcher'] = launcher_report(file)

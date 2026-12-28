@@ -4,6 +4,12 @@ import java.net.URI
 import java.util.Locale
 import java.util.regex.Pattern
 
+internal fun URI.webHost(): String? {
+    if (!scheme.equals("https", true) && !scheme.equals("http", true)) return null
+    if (host == null || !host.equals(rawAuthority, true)) return null
+    return host.lowercase(Locale.ROOT).removePrefix("www.")
+}
+
 /** Match raw parameter boundaries without treating encoded separators as syntax. */
 internal fun URI.parameter(name: String): String? {
     val query = rawQuery ?: return null
@@ -77,8 +83,7 @@ object Links {
             val value = clean.substring(matcher.start(), end).trimEnd { it in ".,!?)]}…»;:" }
             val uri = runCatching { URI(if (value.contains("://")) value else "https://$value") }
                 .getOrNull() ?: continue
-            if (uri.rawUserInfo != null || uri.port != -1) continue
-            val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: continue
+            val host = uri.webHost() ?: continue
             if (official) {
                 val path = uri.rawPath ?: continue
                 if (host != "music.yandex.ru" || !musicPath.matches(path) ||

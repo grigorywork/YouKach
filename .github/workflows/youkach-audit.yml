@@ -1,7 +1,7 @@
 name: YouKach verification
 on:
   push:
-    branches: [feature/youkach-1.0.2]
+    branches: [release/1.0]
     paths:
       - '.github/workflows/youkach-audit.yml'
       - 'qa/two_hour.py'
@@ -9,6 +9,10 @@ on:
       - 'qa/emulator_checks.sh'
       - 'app/src/**'
       - 'app/build.gradle'
+      - 'qa/verify_update.py'
+      - 'qa/verify_release.py'
+      - 'desktop/build.py'
+      - 'desktop/windows/**'
       - 'desktop/src/**'
       - 'desktop/linux/**'
       - 'desktop/fedora/**'
@@ -195,6 +199,6 @@ jobs:
           from launcher import launcher_report
           print(collect('release'))
           apk=Path('app/build/outputs/apk/release/app-release-unsigned.apk')
-          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0.2',17),
-                manifest=manifest_report(apk,17),launcher=launcher_report(apk))))
+          print('YKUnsigned '+json.dumps(dict(payload=inspect_payload(apk,ARCHES,'1.0',18),
+                manifest=manifest_report(apk,18),launcher=launcher_report(apk))))
           PY

@@ -15,6 +15,7 @@ ROOT = HERE.parent
 ANDROID = ROOT / 'app/src/main/java/ru/youkach/app'
 CACHE = Path(os.environ.get('YOUKACH_CACHE', HERE / 'build/cache')).resolve()
 OUT = HERE / 'build'
+VERSION = '1.0'
 ICON = ROOT / 'verification/motion-1.0.2/launcher-system.png'
 SHARED = ('Links', 'VkLinks', 'VideoSites', 'VideoCollections', 'PublicCollections',
           'SocialCollections', 'VideoInfoReader', 'Media', 'Catalog', 'Transfers', 'DownloadProgress', 'Resume')
@@ -134,8 +135,10 @@ def launcher(root):
     if not resource.is_file():
         sp.run([go, 'install', 'github.com/tc-hib/go-winres@v0.3.3'],
                env=dict(os.environ, GOBIN=str(CACHE)), check=True)
+    windows_version = VERSION + '.0.0'
     sp.run([str(resource), 'simply', '--arch', 'amd64', '--manifest', 'gui', '--icon', str(ICON),
-            '--product-name', 'YouKach', '--file-description', 'YouKach', '--file-version', '1.0.2.1'],
+            '--product-name', 'YouKach', '--file-description', 'YouKach',
+            '--file-version', windows_version, '--product-version', windows_version],
            cwd=folder, check=True)
     sp.run([go, 'build', '-trimpath', '-ldflags=-H=windowsgui -s -w', '-o', str(root / 'YouKach.exe'), '.'],
            cwd=folder, env=dict(os.environ, GOOS='windows', GOARCH='amd64', GO111MODULE='off', CGO_ENABLED='0'), check=True)
@@ -152,7 +155,7 @@ def package(platform):
     shutil.copyfile(HERE / 'THIRD-PARTY.md', root / 'THIRD-PARTY.md')
     shutil.copytree(HERE / 'licenses', root / 'licenses', dirs_exist_ok=True)
     shutil.copyfile(HERE / 'artifacts.lock', root / 'licenses/artifacts.lock')
-    name = OUT / ('YouKach-1.0.2-' + platform + '-x64')
+    name = OUT / f'YouKach-{VERSION}-{platform}-x64'
     if platform == 'windows':
         target = Path(str(name) + '.zip')
         with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=5) as z:

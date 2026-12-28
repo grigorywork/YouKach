@@ -5,8 +5,10 @@
 %global debug_package %{nil}
 
 Name:           youkach
-Version:        1.0.2
-Release:        17
+# Keep the epoch for future releases so DNF can upgrade installations from the previous series.
+Epoch:          1
+Version:        1.0
+Release:        1
 Summary:        Save video and audio from links
 Summary(ru):    Загрузка видео и аудио по ссылке
 License:        LicenseRef-YouKach AND GPL-3.0-only AND (GPL-2.0-only WITH Classpath-exception-2.0) AND Apache-2.0 AND MIT

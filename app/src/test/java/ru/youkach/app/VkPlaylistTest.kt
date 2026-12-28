@@ -178,6 +178,18 @@ class VkPlaylistTest {
         }
     }
 
+    @Test fun unauthorizedDoesNotRequestAPublicPage() = runBlocking {
+        for (reason in listOf("HTTP Error 401", "failed: 401", "401 Unauthorized")) {
+            val failure = runCatching {
+                PublicCollections.list(playlist, { fail() }, read = { error("unexpected second request") }) {
+                    throw java.io.IOException(reason)
+                }
+            }.exceptionOrNull()
+            assertTrue(failure is UserProblem)
+            assertTrue(failure?.message.orEmpty().contains("без входа"))
+        }
+    }
+
     @Test fun noReplayAfterAValidRowOrConsumerFailure() = runBlocking {
         val row = """{"id":"-900_75"}"""
         val entries = mutableListOf<String>()

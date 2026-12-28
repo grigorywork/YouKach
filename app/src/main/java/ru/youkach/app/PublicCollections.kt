@@ -28,21 +28,16 @@ internal object PublicCollections {
     private const val PARTIAL = "Площадка показала только часть списка. Доступны ролики с открытых страниц."
     const val VK_PARTIAL = "Плейлист ВК · открытая часть"
     const val VK_EMPTY = "ВК не вернул список роликов. Проверьте, открывается ли плейлист без входа, или вставьте ссылку на отдельное видео."
+    private const val VK_LOGIN = "ВК ограничил доступ к плейлисту. Проверьте, открывается ли он без входа."
     private const val VK_DENIED = "Запрос списка ВК отклонён. Проверьте доступ к плейлисту или повторите позже."
     private const val VK_LIMIT = "ВК ограничил число запросов. Повторите позже."
-    private val httpFailure = Regex("""\b(?:http(?: error)?\s+|failed:\s*)(403|429)\b""")
+    private val httpFailure = Regex("""\b(?:http(?: error)?\s+|failed:\s*)(401|403|429)\b""")
     private val ok = Regex("""(?:video/[cg][1-9][0-9]{0,19}|(?:group|profile)/[1-9][0-9]{0,19}/video)""")
     private val mail = Regex("""(?:mail|inbox|list|bk|corp|v|community)/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}/video(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,149})?""")
     private val dzen = Regex("""(?:playlist|collection)/(?:[a-z0-9-]{1,140}-)?[a-f0-9]{24}""")
 
     private fun mailPath(path: String) = mail.matches(path) && !path.endsWith(".html", true) &&
         !path.endsWith("/embed") && ".." !in path
-
-    private fun URI.webHost(): String? {
-        if (!scheme.equals("https", true) && !scheme.equals("http", true)) return null
-        if (host == null || !host.equals(rawAuthority, true)) return null
-        return host.lowercase(Locale.ROOT).removePrefix("www.")
-    }
 
     fun canonical(uri: URI, host: String): String? {
         if (host != uri.webHost() || uri.rawPath.length > 512) return null
@@ -225,6 +220,7 @@ internal object PublicCollections {
                     status == 429 -> VK_LIMIT
                     status in 300..399 && host in setOf("login.vk.ru", "login.vk.com", "id.vk.com", "id.vk.ru") ->
                         "ВК перенаправил запрос на страницу входа. Попробуйте открыть плейлист в ВК и отправить ссылку на отдельное видео."
+                    status == 401 -> VK_LOGIN
                     status == 403 -> VK_DENIED
                     else -> VK_EMPTY
                 })
@@ -276,8 +272,8 @@ internal object PublicCollections {
                 when {
                     code == "429" || "rate-limit" in message || "too many requests" in message -> throw UserProblem(VK_LIMIT)
                     code == "403" || "forbidden" in message -> throw UserProblem(VK_DENIED)
-                    "private" in message || "log in" in message || "login" in message || "cookies" in message ->
-                        throw UserProblem("ВК ограничил доступ к плейлисту. Проверьте, открывается ли он без входа.")
+                    code == "401" || "unauthorized" in message || "private" in message || "log in" in message ||
+                        "login" in message || "cookies" in message -> throw UserProblem(VK_LOGIN)
                 }
             }
             if (delivered.get()) return

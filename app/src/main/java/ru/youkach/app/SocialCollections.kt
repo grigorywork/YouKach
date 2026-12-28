@@ -21,12 +21,6 @@ internal object SocialCollections {
         "settings", "share", "shop", "stories", "tags", "terms", "tv", "web"
     )
 
-    private fun URI.webHost(): String? {
-        if (!scheme.equals("https", true) && !scheme.equals("http", true)) return null
-        if (host == null || !host.equals(rawAuthority, true)) return null
-        return host.lowercase(Locale.ROOT).removePrefix("www.")
-    }
-
     private fun account(name: String) = tiktokUser.matches(name) && !name.endsWith('.')
     private fun profile(name: String) = instagramUser.matches(name) && ".." !in name &&
         name.lowercase(Locale.ROOT) !in reserved
