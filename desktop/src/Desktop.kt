@@ -100,6 +100,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
     private var historyFilter = MediaFilter.ALL
     private val visibleFilter get() = if (current == View.DOWNLOADS) historyFilter else MediaFilter.ALL
     private var catalogPage = 0
+    private var lookupGeneration = 0L
     private var folder = db.preference("folder") ?: location(Path.of(System.getProperty("user.home"))).toString()
     private var quality = db.preference("quality")?.toIntOrNull()?.takeIf { it in qualities } ?: 0
     private var light = db.preference("light") == "true"
@@ -193,11 +194,12 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val hp = if (current == View.DOWNLOADS) historyPage else 0
         val filter = visibleFilter
         val cp = catalogPage
+        val generation = lookupGeneration
         queue.action {
             try {
                 val data = Snapshot(library.shelf(hp, filter), library.catalog(cp), source, heading, inspecting, subscribed, video, problem)
                 Platform.runLater {
-                    if (filter != visibleFilter) return@runLater
+                    if (filter != visibleFilter || generation != lookupGeneration) return@runLater
                     last = data
                     paint(data)
                 }
@@ -324,9 +326,14 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
         val link = Links.firstPasted(sequenceOf(input.text))
         if (link == null) { message("Не удалось распознать ссылку на запись или подборку");return }
         fun check() {
+            // Drop old selections immediately, including a snapshot already queued on the FX thread.
+            lookupGeneration++
             marked.clear()
             catalogPage = 0
             input.text = link.original
+            last = last?.copy(source=link.canonical, busy=true, following=false, error="", video=null,
+                catalog=Page(emptyList(),0,0), heading="")
+            last?.let(::paint)
             queue.action { inspect(link.canonical) }
         }
         if (last?.following == true) confirm("Прервать поиск в текущем списке?", "Добавленные загрузки продолжатся.",
@@ -399,8 +406,11 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                 button("Остановить", Sign.STOP) { queue.action { cancelLookup() } }))
         }
         if (data.error.isNotBlank()) {
-            content.children.add(row(label(data.error,"bad").grow().apply { isWrapText=true },
-                button("Повторить", Sign.REPEAT) { input.text=url;checkInput() }))
+            // The form's check button and Enter retry the current input, including any edits.
+            content.children.add(label(data.error,"bad").apply {
+                id = "lookupError"
+                isWrapText = true
+            })
         }
         data.video?.let { video ->
             if (currentVideo != video) {
@@ -435,7 +445,7 @@ internal class WindowView(private val stage: StageFX, private val db: Library, t
                     queue.action { enqueueVideo(video, chosen, path) }
                 }.apply { id="download" }))
         }
-        if (data.catalog.count > 0) {
+        if (data.catalog.rows.isNotEmpty()) {
             val page = data.catalog
             val chosen = button("Скачать выбранные · ${marked.size}",sign=Sign.CHECK,kind="muted") {
                 val list = marked.values.toList()

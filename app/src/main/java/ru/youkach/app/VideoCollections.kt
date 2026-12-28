@@ -46,7 +46,7 @@ internal object VideoCollections {
     // Only a URL of a single video from the collection's own platform is eligible.
     fun entryUrl(source: String, id: String, candidate: String?): String? = when {
         source.startsWith("https://www.youtube.com/") -> id.takeIf { Links.isVideoId(it) }?.let { Links.WATCH + it }
-        source.startsWith("https://vkvideo.ru/") -> VkLinks.entryUrl(id)
+        source.startsWith("https://vkvideo.ru/") -> VkLinks.entryUrl(id, candidate)
         source.startsWith(RUTUBE) -> if (candidate.isNullOrEmpty()) {
             id.takeIf(rutubeId::matches)?.let { "${RUTUBE}video/$it/" }
         } else video(candidate, RUTUBE)

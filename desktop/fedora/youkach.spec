@@ -6,7 +6,7 @@
 
 Name:           youkach
 Version:        1.0.2
-Release:        16
+Release:        17
 Summary:        Save video and audio from links
 Summary(ru):    Загрузка видео и аудио по ссылке
 License:        LicenseRef-YouKach AND GPL-3.0-only AND (GPL-2.0-only WITH Classpath-exception-2.0) AND Apache-2.0 AND MIT

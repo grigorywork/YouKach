@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.graphics.Bitmap
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import android.os.Bundle
 import android.os.SystemClock
@@ -48,6 +49,12 @@ class InputProbe : Instrumentation() {
         return null
     }
 
+    private fun AccessibilityNodeInfo?.shows(label: String): Boolean {
+        this ?: return false
+        if (isVisibleToUser && (text?.contains(label) == true || contentDescription?.contains(label) == true)) return true
+        return (0 until childCount).any { getChild(it).shows(label) }
+    }
+
     private fun tap(bounds: Rect) {
         val start = SystemClock.uptimeMillis()
         for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -57,6 +64,16 @@ class InputProbe : Instrumentation() {
             event.recycle()
             SystemClock.sleep(80)
         }
+    }
+
+    private fun capture(name: String) {
+        uiAutomation.waitForIdle(800, 30_000)
+        val shot = checkNotNull(uiAutomation.takeScreenshot())
+        try {
+            File(targetContext.cacheDir, name).outputStream().use {
+                check(shot.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally { shot.recycle() }
     }
 
     private fun exercise() {
@@ -119,7 +136,7 @@ class InputProbe : Instrumentation() {
                 type = "text/plain"
                 clipData = ClipData.newRawUri("test", "content://example.test/data?source=$other".toUri())
             }.sharedLink() == null)
-            val playlist = "https://vk.com/video/playlist/-900_45"
+            val playlist = "https://vkvideo.ru/video/playlist/-900_45"
             runOnMainSync {
                 target.startActivity(Intent(target, ShareActivity::class.java).apply {
                     action = Intent.ACTION_SEND
@@ -139,27 +156,48 @@ class InputProbe : Instrumentation() {
             result.putString("back", "PASS")
             check(!Engine.ready)
             result.putString("engineIdle", "PASS")
-            // Fill the normal playlist UI from a synthetic local stream. Never open a live link.
+            // Show a local failure without contacting VK or triggering a live retry.
+            val reason = PublicCollections.VK_EMPTY
             runOnMainSync {
                 clip.setPrimaryClip(ClipData.newPlainText("sample", playlist))
                 model.paste(checkNotNull(home.clipboardLink()))
-                val feed = Catalog(checkNotNull(model.playlist))
-                model.catalog = feed
-                feed.loadFrom(Dispatchers.Main.immediate) { emit ->
-                    for (n in 1..4) emit("""{"id":"-900_$n","playlist_title":"Плейлист VK Видео"}""")
+                model.catalog = Catalog(checkNotNull(model.playlist)).apply {
+                    state.value = Listing("Плейлист VK Видео", loading = false, problem = reason)
                 }
             }
+            until("vkEmpty") {
+                val root = uiAutomation.rootInActiveWindow
+                root.shows(reason) && root.shows("Попробовать снова") && root.shows("Открыть ВК") && editor(root) != null
+            }
+            val empty = checkNotNull(uiAutomation.rootInActiveWindow)
+            check(model.input == playlist)
+            check(listOf("Снять все", "Выбрать все", "Выбрано", "Найдено", "Скачать").none { empty.shows(it) })
+            result.putString("vkEmpty", "PASS")
+            capture("vk-empty.png")
+            // The first result must allow downloading the entire list before enumeration finishes.
+            val more = CompletableDeferred<Unit>()
+            try {
+                runOnMainSync {
+                    model.paste(checkNotNull(home.clipboardLink()))
+                    val feed = Catalog(checkNotNull(model.playlist))
+                    model.catalog = feed
+                    feed.loadFrom(Dispatchers.Main.immediate) { emit ->
+                        for (n in 1..4) {
+                            emit("""{"id":"-900_$n","playlist_title":"Плейлист VK Видео"}""")
+                            if (n == 1) more.await()
+                        }
+                    }
+                }
+                until("vkStreaming") {
+                    val root = uiAutomation.rootInActiveWindow
+                    root.shows("Скачать весь список") && root.shows("Снять все") && !root.shows(reason)
+                }
+                result.putString("vkStreaming", "PASS")
+            } finally { more.complete(Unit) }
             until("vkPreview", 90_000) { model.catalog?.state?.value?.videos?.size == 4 && !model.hasPlaylistChoice }
             runOnMainSync { model.choose("https://vkvideo.ru/video-900_2") }
             check(model.catalog!!.state.value.videos.count { model.marked(it.url) } == 3)
-            uiAutomation.waitForIdle(800, 30_000)
-            SystemClock.sleep(3000)
-            val shot = checkNotNull(uiAutomation.takeScreenshot())
-            try {
-                File(targetContext.cacheDir, "vk-playlist.png").outputStream().use {
-                    check(shot.compress(Bitmap.CompressFormat.PNG, 100, it))
-                }
-            } finally { shot.recycle() }
+            capture("vk-playlist.png")
             check(!Engine.ready)
             result.putString("vkPasteSelection", "PASS")
         } finally {

@@ -141,8 +141,11 @@ internal open class Tools(val bin: Path) {
             if (delivered == 0 || batch.size >= if (delivered < 256) 20 else 256) flush()
         }
         try {
-            if (PublicCollections.handles(url)) runBlocking { PublicCollections.list(url, ::read) }
-            else run(url, listOf("--flat-playlist", "--lazy-playlist", "--skip-download", "--print", template), dir, stop, ::read)
+            runBlocking {
+                PublicCollections.list(url, ::read, check = stop::check) { emit ->
+                    run(url, listOf("--flat-playlist", "--lazy-playlist", "--skip-download", "--print", template), dir, stop, emit)
+                }
+            }
         } finally { flush() }
         if (delivered == 0) throw UserProblem("В открытой части списка видео не найдены.")
     }

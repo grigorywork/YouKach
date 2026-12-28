@@ -25,9 +25,26 @@ internal object VkLinks {
     private val number = Regex(NUMBER)
     private val embedHash = Regex("[a-zA-Z0-9_]{5,64}")
 
-    // The flat extractor emits owner_id and video_id. Do not follow arbitrary URLs from a row.
-    fun entryUrl(id: String): String? =
-        if (videoId.matches(id)) "https://vkvideo.ru/video$id" else null
+    // Some flat rows carry a VK URL without a separate id. Rebuild a clean video URL.
+    fun entryUrl(id: String, candidate: String? = null): String? {
+        val key = if (id.isNotBlank()) id else {
+            if (candidate.isNullOrEmpty() || candidate.length > Links.INPUT_LIMIT) return null
+            val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+            if (uri.scheme != "https" || uri.rawAuthority !in hosts ||
+                !uri.rawPath.startsWith("/video")) return null
+            uri.rawPath.removePrefix("/video").trimEnd('/')
+        }
+        return if (videoId.matches(key)) "https://vkvideo.ru/video$key" else null
+    }
+
+    // A public playlist page can include recommendations. Accept only links explicitly
+    // associated with this playlist, never a site-wide list of all the video links.
+    fun playlistCard(source: String, uri: URI): String? {
+        if (uri.scheme != "https" || uri.rawAuthority !in hosts) return null
+        val parsed = runCatching { parse(uri, uri.toString()) }.getOrNull() ?: return null
+        if (parsed.playlist != source) return null
+        return entryUrl("", parsed.canonical)
+    }
 
     private fun URI.decoded(key: String) = parameter(key)?.let { URLDecoder.decode(it, "UTF-8") }
 

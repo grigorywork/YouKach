@@ -16,21 +16,26 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
+import org.json.JSONArray
 import org.json.JSONObject
 
 private val video = "https://www.youtube.com/watch?v=abcdefghijk"
 private val playlist = "https://www.youtube.com/playlist?list=PLabcdefghij"
+private const val deniedPlaylist = VkLinks.PLAYLIST + "-900_45"
+private const val DENIED = "Доступ к этой подборке ограничен владельцем."
 private lateinit var dir: Path
 private lateinit var out: Path
 
 private class TestTools(bin: Path) : Tools(bin) {
     @Volatile var barrier: java.util.concurrent.CountDownLatch? = null
+    @Volatile var listing = "list.json"
     val sources = java.util.concurrent.atomic.AtomicInteger()
     override fun source(url: String): List<String> {
         sources.incrementAndGet()
         barrier?.let { check(it.await(60,TimeUnit.SECONDS)) }
         val json = when {
-            Links.collection(url) -> "list.json"
+            url == deniedPlaylist -> throw UserProblem(DENIED)
+            Links.collection(url) -> listing
             url.startsWith(Links.WATCH + "qa") -> url.takeLast(1) + ".json"
             else -> "clip.json"
         }
@@ -149,9 +154,45 @@ private fun ui(tools: TestTools, audio: Boolean) {
         choose("Список")
         capture(stage,"settings")
         hit("back")
-        fx { (stage.scene.lookup("#link") as TextField).text = playlist }
+        fun failedList(url: String, rows: Int): String {
+            waitFor("playlist error") { present("lookupError") }
+            return fx {
+                val reason = stage.scene.lookup("#lookupError") as Label
+                val field = stage.scene.lookup("#link") as TextField
+                check(reason.isVisible && reason.text.isNotBlank())
+                check(field.text == url && field.isEditable && !field.isDisabled)
+                check(!stage.scene.lookup("#inspect").isDisabled)
+                check(stage.scene.lookup("#download") == null)
+                check((stage.scene.lookup("#downloadAll") != null) == (rows > 0))
+                check(reason.parent.lookupAll(".check-box").size == rows)
+                check(reason.parent.lookupAll(".button").filterIsInstance<Button>().none { it.text == "Повторить" })
+                reason.text
+            }
+        }
+        val list = JSONObject(Files.readString(dir.resolve("list.json")))
+        val first = list.getJSONArray("entries").get(0)
+        // The extractor prints the first valid row and then fails on the next entry.
+        val partial = JSONArray().put(first).put(JSONObject().put("_type", "unavailable"))
+        Files.writeString(dir.resolve("partial.json"), list.put("entries", partial).toString())
+        Files.writeString(dir.resolve("empty.json"), list.put("entries", JSONArray()).toString())
+        tools.listing = "partial.json"
+        inspect(playlist)
+        failedList(playlist, 1)
+        fx { (stage.scene.lookup("#lookupError").parent.lookup(".check-box") as CheckBox).fire() }
+        tools.listing = "empty.json"
         hit("inspect")
+        failedList(playlist, 0)
+        tools.listing = "list.json"
+        inspect(deniedPlaylist)
+        check(failedList(deniedPlaylist, 0) == DENIED)
+        fx {
+            val field = stage.scene.lookup("#link") as TextField
+            field.text = playlist
+            field.fireEvent(javafx.event.ActionEvent())
+        }
         waitFor("playlist") { present("downloadAll") }
+        check(!present("lookupError"))
+        check(fx { stage.scene.root.lookupAll(".check-box").filterIsInstance<CheckBox>().none { it.isSelected } })
         Thread.sleep(1200)
         capture(stage,"playlist")
         hit("downloadAll")
@@ -572,6 +613,7 @@ fun main(args: Array<String>) {
     if (args[3] == "ui") {
         try { ui(tools,audio) } finally { Platform.exit() }
         report.put("ui",true).put("pause_ui",true).put("list_ui",true).put("filters_ui",true).put("music_handoff",true)
+        report.put("empty_list_ui",true).put("partial_list_ui",true).put("list_retry_ui",true)
         if (audio) report.put("audio_ui",true).put("audio_playlist",true).put("copy_audio",true)
         println("GUI PASS")
     }

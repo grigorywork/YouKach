@@ -37,6 +37,15 @@ package=ru.youkach.app.debug
 adb shell run-as "$package" mkdir -p shared_prefs
 printf '%s\n' '<map><string name="name">YouKachQA</string></map>' | adb shell -T "run-as $package sh -c 'cat > shared_prefs/download_location.xml'"
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
+# Check fresh link input and playlist states before any engine warm-up.
+PYTHONPATH=qa python3 -u - <<'PYINPUT'
+from two_hour import probe
+import json
+result=probe('InputProbe')
+assert result['vkEmpty']==result['vkStreaming']==result['vkPasteSelection']=='PASS'
+print("YKInput "+json.dumps(result,separators=(',',':')),flush=True)
+PYINPUT
+adb shell am force-stop "$package"
 python3 -u qa/notice_probe.py
 PYTHONPATH=qa python3 -u - <<'PYTEST'
 from two_hour import execute

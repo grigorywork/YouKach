@@ -104,6 +104,13 @@ internal fun Home(
     val selected=m.option
     val playlist = m.playlist
     val colors=MaterialTheme.colorScheme
+    fun openExternal(url: String) {
+        try {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(ctx, "Не найдено приложение для открытия ссылки", Toast.LENGTH_SHORT).show()
+        }
+    }
     val analyze:(String)->Unit = { value->keyboard?.hide();m.open(value) }
     val paste: (Boolean) -> Unit = { check ->
         val url = ctx.clipboardLink()
@@ -167,13 +174,7 @@ internal fun Home(
                 Panel {
                     Text("Яндекс Музыка", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Note("Для офлайн-прослушивания откройте запись в Яндекс Музыке. Сохранение зависит от подписки и доступности записи.")
-                    Button(onClick = {
-                        try {
-                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, official.toUri()))
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            Toast.makeText(ctx, "Не найдено приложение для открытия ссылки", Toast.LENGTH_SHORT).show()
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { openExternal(official) }, modifier = Modifier.fillMaxWidth()) {
                         LabelIcon(R.drawable.ic_track)
                         Text("Открыть в Яндекс Музыке")
                     }
@@ -210,7 +211,7 @@ internal fun Home(
                     recentSection(recent, frames, m.showAllRecent) { m.showAllRecent = !m.showAllRecent }
                 }
             }
-            if (video != null || listing != null) item(key = "media-mode") {
+            if (video != null || values.isNotEmpty() || listing?.loading == true) item(key = "media-mode") {
                 MediaMode(m.audioMode, video == null || video.options.isNotEmpty(), m::chooseAudio)
             }
             if (video != null && selected == null && m.audioMode) item(key = "silent") {
@@ -237,12 +238,39 @@ internal fun Home(
                     }
                 }
             }
-            if(listing!=null){
-                item {
-                    if(listing.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Line(listing.name){TextButton(onClick={m.selectAll(!m.all||m.exceptions.isNotEmpty())}){Text(if(m.all&&m.exceptions.isEmpty())"Снять все" else "Выбрать все")}}
-                    Note(if(listing.loading)"Найдено ${values.size} · выбрано $count" else "Выбрано $count из ${values.size}")
-                    listing.problem?.let {Text(it,color=colors.error)}
+            if (listing != null) {
+                item(key = "playlist-summary") {
+                    if (listing.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    when {
+                        values.isNotEmpty() -> {
+                            val full = m.all && m.exceptions.isEmpty()
+                            Line(listing.name) {
+                                TextButton(onClick = { m.selectAll(!full) }) {
+                                    Text(if (full) "Снять все" else "Выбрать все")
+                                }
+                            }
+                            Note(if (listing.loading) "Найдено ${values.size} · выбрано $count"
+                                else "Выбрано $count из ${values.size}")
+                            listing.problem?.let { Text(it, color = colors.error) }
+                        }
+                        listing.loading -> Line("Получаем список…") {
+                            TextButton(onClick = { m.edit(m.input) }) { Text("Отменить") }
+                        }
+                        else -> Panel {
+                            Text(listing.problem.orEmpty().ifBlank { "В списке нет доступных видео." },
+                                color = colors.error, fontSize = 14.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { analyze(m.input) }, modifier = Modifier.weight(1f, fill = false)) {
+                                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Попробовать снова")
+                                }
+                                if (catalog.url.startsWith(VkLinks.PLAYLIST) || catalog.url.startsWith(VkLinks.CHANNEL)) {
+                                    TextButton(onClick = { openExternal(catalog.url) }) { Text("Открыть ВК") }
+                                }
+                            }
+                        }
+                    }
                 }
                 items(values,key={it.url}) { entry->
                     Surface(onClick={m.choose(entry.url)},modifier=Modifier.semantics { this.selected = m.marked(entry.url) },shape=MaterialTheme.shapes.small,border=BorderStroke(1.dp,colors.outlineVariant),color=if(m.marked(entry.url))colors.primaryContainer else colors.surface){
